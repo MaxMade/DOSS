@@ -13,6 +13,7 @@ use core::fmt::Display;
 use core::marker::PhantomData;
 
 use crate::error;
+use crate::internal_bitcode::bitcode::Bitcode;
 use crate::internal_bitcode::blocks::r#type as ty;
 use crate::internal_bitcode::instructions::instruction;
 use crate::internal_bitcode::operand;
@@ -163,10 +164,9 @@ impl<'a> ProcessRecord<ExtractValue> for bitcode_reader::BitcodeReader<'a> {
     /// * `record`: Unabbreviated record.
     fn process_unabbrev_record(
         &mut self,
+        bitcode: &mut Bitcode,
         record: record::UnabbreviatedRecord,
     ) -> Result<core::marker::PhantomData<ExtractValue>, error::ParserError> {
-        let mut bitcode = self.bitcode.take().unwrap();
-
         /* Get surrounding function */
         let function = match bitcode.functions.get(self.current_function_idx) {
             Some(function) => function.clone(),
@@ -176,7 +176,7 @@ impl<'a> ProcessRecord<ExtractValue> for bitcode_reader::BitcodeReader<'a> {
                     "Unable to allocate local variable for result of extractvalue instruction: {}",
                     error
                 );
-                self.bitcode = Some(bitcode);
+
                 return Err(error);
             }
         };
@@ -190,7 +190,7 @@ impl<'a> ProcessRecord<ExtractValue> for bitcode_reader::BitcodeReader<'a> {
                     "Unable to process source operand of extractvalue instruction: {}",
                     error
                 );
-                self.bitcode = Some(bitcode);
+
                 return Err(error);
             }
         };
@@ -203,7 +203,7 @@ impl<'a> ProcessRecord<ExtractValue> for bitcode_reader::BitcodeReader<'a> {
                     "Unable to process source operand of extractvalue instruction: {}",
                     error
                 );
-                self.bitcode = Some(bitcode);
+
                 return Err(error);
             }
         };
@@ -219,7 +219,7 @@ impl<'a> ProcessRecord<ExtractValue> for bitcode_reader::BitcodeReader<'a> {
                         "Unable to process index of extractvalue instruction: {}",
                         error
                     );
-                    self.bitcode = Some(bitcode);
+
                     return Err(error);
                 }
             };
@@ -247,7 +247,7 @@ impl<'a> ProcessRecord<ExtractValue> for bitcode_reader::BitcodeReader<'a> {
                             dst_ty,
                             error
                         );
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
 
@@ -261,7 +261,7 @@ impl<'a> ProcessRecord<ExtractValue> for bitcode_reader::BitcodeReader<'a> {
                         dst_ty,
                         error
                     );
-                    self.bitcode = Some(bitcode);
+
                     return Err(error);
                 }
             }
@@ -275,7 +275,7 @@ impl<'a> ProcessRecord<ExtractValue> for bitcode_reader::BitcodeReader<'a> {
                     "Unable to allocate local variable for result of extractvalue instruction: {}",
                     error
                 );
-                self.bitcode = Some(bitcode);
+
                 return Err(error);
             }
         };
@@ -295,7 +295,6 @@ impl<'a> ProcessRecord<ExtractValue> for bitcode_reader::BitcodeReader<'a> {
         bitcode.instructions.push(extractvalue.clone());
         function.as_mut().add_instruction(extractvalue);
 
-        self.bitcode = Some(bitcode);
         return Ok(PhantomData::default());
     }
 }

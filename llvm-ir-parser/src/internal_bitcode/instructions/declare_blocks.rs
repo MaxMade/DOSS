@@ -4,6 +4,7 @@ use core::fmt::Display;
 use core::marker::PhantomData;
 
 use crate::error;
+use crate::internal_bitcode::bitcode::Bitcode;
 use crate::internal_bitcode::operand;
 use crate::internal_bitcode::record;
 use crate::internal_bitcode::record::ProcessRecord;
@@ -47,16 +48,15 @@ impl<'a> ProcessRecord<DeclareBlocks> for bitcode_reader::BitcodeReader<'a> {
     /// See [UnexpectedAbbreviatedRecord](https://www.llvm.org/docs/BitCodeFormat.html#blockinfo-block).
     fn process_unabbrev_record(
         &mut self,
+        bitcode: &mut Bitcode,
         record: record::UnabbreviatedRecord,
     ) -> Result<core::marker::PhantomData<DeclareBlocks>, error::ParserError> {
-        let bitcode = self.bitcode.take().unwrap();
-
         let n = match record.operands.get(0) {
             Some(n) => *n,
             None => {
                 let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!("Unable to process n of DeclareBlocks: {}", error);
-                self.bitcode = Some(bitcode);
+
                 return Err(error);
             }
         };
@@ -70,7 +70,7 @@ impl<'a> ProcessRecord<DeclareBlocks> for bitcode_reader::BitcodeReader<'a> {
             None => {
                 let error = error::ParserError::UnknownFunction;
                 log::error!("Unable to process DeclareBlocks: {}", error);
-                self.bitcode = Some(bitcode);
+
                 return Err(error);
             }
         };
@@ -79,7 +79,6 @@ impl<'a> ProcessRecord<DeclareBlocks> for bitcode_reader::BitcodeReader<'a> {
             self.add_operand(operand);
         }
 
-        self.bitcode = Some(bitcode);
         return Ok(PhantomData::default());
     }
 }

@@ -51,8 +51,6 @@ pub struct BitcodeReader<'a> {
     /// Underlying bit reader.
     bitreader: bit_reader::BitReader<'a>,
 
-    pub(crate) bitcode: Option<Bitcode>,
-
     /// String Table.
     ///
     /// See [Strtab](crate::internal_bitcode::blocks::strtab::Strtab) and [STRTAB_BLOCK
@@ -212,8 +210,6 @@ impl<'a> BitcodeReader<'a> {
         BitcodeReader {
             bitreader,
 
-            bitcode: Some(Bitcode::new()),
-
             ignore_metadata,
 
             instruction_count: 0,
@@ -266,6 +262,8 @@ impl<'a> BitcodeReader<'a> {
     pub fn parse(&mut self) -> Result<bitcode::bitcode::Bitcode, error::ParserError> {
         log::info!("Start parsing");
 
+        let mut bitcode = Bitcode::new();
+
         /* Verify magic string */
         if let Err(error) = Self::verify_magic_string(&mut self.bitreader) {
             log::error!("Unable to verify magic string: {}", error);
@@ -302,7 +300,7 @@ impl<'a> BitcodeReader<'a> {
                 abbreviation_id::AbbreviationID::EndBlock => {
                     log::trace!("Found abbreviation ID {}", abbreviation_id);
 
-                    if let Err(error) = self.process_end_block() {
+                    if let Err(error) = self.process_end_block(&mut bitcode) {
                         log::error!(
                             "Unable to process abbreviation ID {}: {}",
                             abbreviation_id,
@@ -351,9 +349,10 @@ impl<'a> BitcodeReader<'a> {
                     log::trace!("Found {}", record);
 
                     /* Further process unabbreviated record */
-                    if let Err(error) =
-                        self.process_generic_record(record::Record::UnabbreviatedRecord(record))
-                    {
+                    if let Err(error) = self.process_generic_record(
+                        &mut bitcode,
+                        record::Record::UnabbreviatedRecord(record),
+                    ) {
                         log::error!("Unable to parse abbreviated record: {}", error);
                         return Err(error);
                     }
@@ -398,9 +397,10 @@ impl<'a> BitcodeReader<'a> {
                     log::trace!("Found {}", record);
 
                     /* Further process abbreviated record */
-                    if let Err(error) =
-                        self.process_generic_record(record::Record::AbbreviatedRecord(record))
-                    {
+                    if let Err(error) = self.process_generic_record(
+                        &mut bitcode,
+                        record::Record::AbbreviatedRecord(record),
+                    ) {
                         log::error!("Unable to parse abbreviated record: {}", error);
                         return Err(error);
                     }
@@ -408,13 +408,10 @@ impl<'a> BitcodeReader<'a> {
             }
         }
 
-        if let Err(error) = self.sanitize() {
+        if let Err(error) = self.sanitize(&mut bitcode) {
             log::error!("Unable to sanize parsed LLVM IR: {}", error);
             return Err(error);
         }
-
-        /* Take Bitcode from parser */
-        let mut bitcode = self.bitcode.take().unwrap();
 
         /* Add remaining metadata entries */
         while let Some(metadata) = self.current_metadata.pop() {
@@ -441,9 +438,7 @@ impl<'a> BitcodeReader<'a> {
     /// * Allocate an unique (local) identifier for each label
     /// * Update basic block IDs
     /// * Resolve identifier names
-    fn sanitize(&mut self) -> Result<(), error::ParserError> {
-        let bitcode = self.bitcode.as_mut().unwrap();
-
+    fn sanitize(&mut self, bitcode: &mut Bitcode) -> Result<(), error::ParserError> {
         /* Preprocess all basic blocks: Remove empty basic blocks */
         for mut function in bitcode.functions.iter().map(|e| e.as_mut()) {
             function
@@ -892,9 +887,7 @@ impl<'a> BitcodeReader<'a> {
     /// * [`UnexpectedEOF`](crate::error::ParserError::UnexpectedEOF)
     ///
     /// See [END_BLOCK Encoding](https://www.llvm.org/docs/BitCodeFormat.html#end-block-encoding).
-    fn process_end_block(&mut self) -> Result<(), error::ParserError> {
-        let bitcode = self.bitcode.as_mut().unwrap();
-
+    fn process_end_block(&mut self, bitcode: &mut Bitcode) -> Result<(), error::ParserError> {
         /* Update internals */
         if self.abbreviation_id_width_stack.pop().is_none() {
             let error = error::ParserError::UnexpectedEndBlock;
@@ -956,7 +949,11 @@ impl<'a> BitcodeReader<'a> {
     /// Process the given record within as part of the current block scope.
     ///
     /// * `record`: Bitstream reader
-    fn process_generic_record(&mut self, record: record::Record) -> Result<(), error::ParserError> {
+    fn process_generic_record(
+        &mut self,
+        bitcode: &mut Bitcode,
+        record: record::Record,
+    ) -> Result<(), error::ParserError> {
         /* Get current block id */
         let block_id = match self.block_id_stack.last() {
             Some(id) => id,
@@ -977,17 +974,18 @@ impl<'a> BitcodeReader<'a> {
         /* Process block-specific unabbreviated record */
         match block_id {
             codes::block_id::BlockID::BlockInfo => {
-                let _: PhantomData<block_info::BlockInfo> = match self.process_record(record) {
-                    Ok(marker) => marker,
-                    Err(error) => {
-                        log::error!("Unable to process blockinfo entry: {}", error);
-                        return Err(error);
-                    }
-                };
+                let _: PhantomData<block_info::BlockInfo> =
+                    match self.process_record(bitcode, record) {
+                        Ok(marker) => marker,
+                        Err(error) => {
+                            log::error!("Unable to process blockinfo entry: {}", error);
+                            return Err(error);
+                        }
+                    };
             }
 
             codes::block_id::BlockID::Module => {
-                let _: PhantomData<module::Module> = match self.process_record(record) {
+                let _: PhantomData<module::Module> = match self.process_record(bitcode, record) {
                     Ok(marker) => marker,
                     Err(error) => {
                         log::error!("Unable to process module entry: {}", error);
@@ -1023,16 +1021,18 @@ impl<'a> BitcodeReader<'a> {
                 }
             }
             codes::block_id::BlockID::ParamAttrGroup => {
-                let _: PhantomData<attribute::AttributeGroup> = match self.process_record(record) {
-                    Ok(attribute_group) => attribute_group,
-                    Err(error) => {
-                        log::error!("Unable to process attribute group entry: {}", error);
-                        return Err(error);
-                    }
-                };
+                let _: PhantomData<attribute::AttributeGroup> =
+                    match self.process_record(bitcode, record) {
+                        Ok(attribute_group) => attribute_group,
+                        Err(error) => {
+                            log::error!("Unable to process attribute group entry: {}", error);
+                            return Err(error);
+                        }
+                    };
             }
             codes::block_id::BlockID::Constants => {
-                let _: PhantomData<constant::Constant> = match self.process_record(record) {
+                let _: PhantomData<constant::Constant> = match self.process_record(bitcode, record)
+                {
                     Ok(marker) => marker,
                     Err(error) => {
                         log::error!("Unable to process constants entry: {}", error);
@@ -1041,18 +1041,19 @@ impl<'a> BitcodeReader<'a> {
                 };
             }
             codes::block_id::BlockID::Function => {
-                let _: PhantomData<instruction::Instruction> = match self.process_record(record) {
-                    Ok(marker) => marker,
-                    Err(error) => {
-                        log::error!("Unable to process function entry: {}", error);
-                        return Err(error);
-                    }
-                };
+                let _: PhantomData<instruction::Instruction> =
+                    match self.process_record(bitcode, record) {
+                        Ok(marker) => marker,
+                        Err(error) => {
+                            log::error!("Unable to process function entry: {}", error);
+                            return Err(error);
+                        }
+                    };
             }
 
             codes::block_id::BlockID::Identification => {
                 let _: PhantomData<identification::Identification> =
-                    match self.process_record(record) {
+                    match self.process_record(bitcode, record) {
                         Ok(marker) => marker,
                         Err(error) => {
                             log::error!("Unable to process identification entry: {}", error);
@@ -1066,13 +1067,14 @@ impl<'a> BitcodeReader<'a> {
             }
             codes::block_id::BlockID::Metadata => {
                 if !self.ignore_metadata {
-                    let _: PhantomData<metadata::Metadata> = match self.process_record(record) {
-                        Ok(marker) => marker,
-                        Err(error) => {
-                            log::error!("Unable to process identification entry: {}", error);
-                            return Err(error);
-                        }
-                    };
+                    let _: PhantomData<metadata::Metadata> =
+                        match self.process_record(bitcode, record) {
+                            Ok(marker) => marker,
+                            Err(error) => {
+                                log::error!("Unable to process identification entry: {}", error);
+                                return Err(error);
+                            }
+                        };
                 }
             }
             codes::block_id::BlockID::MetadataAttachment => {
@@ -1082,7 +1084,7 @@ impl<'a> BitcodeReader<'a> {
             }
 
             codes::block_id::BlockID::Type => {
-                let _: PhantomData<ty::Type> = match self.process_record(record) {
+                let _: PhantomData<ty::Type> = match self.process_record(bitcode, record) {
                     Ok(marker) => marker,
                     Err(error) => {
                         log::error!("Unable to process type entry: {}", error);
@@ -1110,7 +1112,7 @@ impl<'a> BitcodeReader<'a> {
             }
 
             codes::block_id::BlockID::Strtab => {
-                let _: PhantomData<strtab::Strtab> = match self.process_record(record) {
+                let _: PhantomData<strtab::Strtab> = match self.process_record(bitcode, record) {
                     Ok(marker) => marker,
                     Err(error) => {
                         log::error!("Unable to process strtab entry: {}", error);
@@ -1126,7 +1128,7 @@ impl<'a> BitcodeReader<'a> {
                 );
             }
             codes::block_id::BlockID::Symtab => {
-                let _: PhantomData<strtab::Strtab> = match self.process_record(record) {
+                let _: PhantomData<strtab::Strtab> = match self.process_record(bitcode, record) {
                     Ok(marker) => marker,
                     Err(error) => {
                         log::error!("Unable to process strtab entry: {}", error);

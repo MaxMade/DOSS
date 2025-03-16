@@ -15,6 +15,7 @@ use core::fmt::Display;
 use core::marker::PhantomData;
 
 use crate::error;
+use crate::internal_bitcode::bitcode::Bitcode;
 use crate::internal_bitcode::instructions::instruction;
 use crate::internal_bitcode::operand;
 use crate::internal_bitcode::record;
@@ -214,10 +215,9 @@ impl<'a> ProcessRecord<CompareExchange> for bitcode_reader::BitcodeReader<'a> {
     /// * [UnknownFunction](crate::error::ParserError::UnknownFunction)
     fn process_unabbrev_record(
         &mut self,
+        bitcode: &mut Bitcode,
         record: record::UnabbreviatedRecord,
     ) -> Result<core::marker::PhantomData<CompareExchange>, error::ParserError> {
-        let mut bitcode = self.bitcode.take().unwrap();
-
         /* Get surrounding function */
         let function = match bitcode.functions.get(self.current_function_idx) {
             Some(function) => function.clone(),
@@ -227,7 +227,7 @@ impl<'a> ProcessRecord<CompareExchange> for bitcode_reader::BitcodeReader<'a> {
                     "Unable to allocate local variable for result of cmpxchg: {}",
                     error
                 );
-                self.bitcode = Some(bitcode);
+
                 return Err(error);
             }
         };
@@ -238,7 +238,7 @@ impl<'a> ProcessRecord<CompareExchange> for bitcode_reader::BitcodeReader<'a> {
             None => {
                 let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!("Unable to read pointer of cmpxchg: {}", error);
-                self.bitcode = Some(bitcode);
+
                 return Err(error);
             }
         };
@@ -256,7 +256,7 @@ impl<'a> ProcessRecord<CompareExchange> for bitcode_reader::BitcodeReader<'a> {
                     "Unable to read (expected) expectedrent value operand of cmpxchg: {}",
                     error
                 );
-                self.bitcode = Some(bitcode);
+
                 return Err(error);
             }
         };
@@ -274,7 +274,7 @@ impl<'a> ProcessRecord<CompareExchange> for bitcode_reader::BitcodeReader<'a> {
                     "Unable to read (expected) next value operand of cmpxchg: {}",
                     error
                 );
-                self.bitcode = Some(bitcode);
+
                 return Err(error);
             }
         };
@@ -288,7 +288,7 @@ impl<'a> ProcessRecord<CompareExchange> for bitcode_reader::BitcodeReader<'a> {
             None => {
                 let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!("Unable to read volatile flag of cmpxchg: {}", error);
-                self.bitcode = Some(bitcode);
+
                 return Err(error);
             }
         };
@@ -299,7 +299,7 @@ impl<'a> ProcessRecord<CompareExchange> for bitcode_reader::BitcodeReader<'a> {
             None => {
                 let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!("Unable to read success-ordering flag of cmpxchg: {}", error);
-                self.bitcode = Some(bitcode);
+
                 return Err(error);
             }
         };
@@ -312,7 +312,7 @@ impl<'a> ProcessRecord<CompareExchange> for bitcode_reader::BitcodeReader<'a> {
                         "Unable to process success-ordering flag of cmpxchg: {}",
                         error
                     );
-                    self.bitcode = Some(bitcode);
+
                     return Err(error);
                 }
             };
@@ -323,7 +323,7 @@ impl<'a> ProcessRecord<CompareExchange> for bitcode_reader::BitcodeReader<'a> {
             None => {
                 let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!("Unable to read sync scope ID of cmpxchg: {}", error);
-                self.bitcode = Some(bitcode);
+
                 return Err(error);
             }
         };
@@ -332,7 +332,7 @@ impl<'a> ProcessRecord<CompareExchange> for bitcode_reader::BitcodeReader<'a> {
             Ok(ssid) => ssid,
             Err(error) => {
                 log::error!("Unable to process sync scope ID of cmpxchg: {}", error);
-                self.bitcode = Some(bitcode);
+
                 return Err(error);
             }
         };
@@ -343,7 +343,7 @@ impl<'a> ProcessRecord<CompareExchange> for bitcode_reader::BitcodeReader<'a> {
             None => {
                 let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!("Unable to read failure-ordering flag of cmpxchg: {}", error);
-                self.bitcode = Some(bitcode);
+
                 return Err(error);
             }
         };
@@ -356,7 +356,7 @@ impl<'a> ProcessRecord<CompareExchange> for bitcode_reader::BitcodeReader<'a> {
                         "Unable to process failure-ordering flag of cmpxchg: {}",
                         error
                     );
-                    self.bitcode = Some(bitcode);
+
                     return Err(error);
                 }
             };
@@ -367,7 +367,7 @@ impl<'a> ProcessRecord<CompareExchange> for bitcode_reader::BitcodeReader<'a> {
             None => {
                 let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!("Unable to read weak flag of cmpxchg: {}", error);
-                self.bitcode = Some(bitcode);
+
                 return Err(error);
             }
         };
@@ -378,7 +378,7 @@ impl<'a> ProcessRecord<CompareExchange> for bitcode_reader::BitcodeReader<'a> {
             None => {
                 let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!("Unable to read alignment of cmpxchg: {}", error);
-                self.bitcode = Some(bitcode);
+
                 return Err(error);
             }
         };
@@ -399,7 +399,7 @@ impl<'a> ProcessRecord<CompareExchange> for bitcode_reader::BitcodeReader<'a> {
                     "Unable to allocate local variable for result of cmpxchg: {}",
                     error
                 );
-                self.bitcode = Some(bitcode);
+
                 return Err(error);
             }
         };
@@ -426,7 +426,6 @@ impl<'a> ProcessRecord<CompareExchange> for bitcode_reader::BitcodeReader<'a> {
         bitcode.instructions.push(cmpxchg.clone());
         function.as_mut().add_instruction(cmpxchg);
 
-        self.bitcode = Some(bitcode);
         return Ok(PhantomData::default());
     }
 }

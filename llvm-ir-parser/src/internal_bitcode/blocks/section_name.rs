@@ -5,6 +5,7 @@ use alloc::string::ToString;
 use core::fmt;
 use core::marker::PhantomData;
 
+use crate::internal_bitcode::bitcode::Bitcode;
 use crate::internal_bitcode::record::ProcessRecord;
 use crate::internal_bitcode::reference::InternalReference;
 use crate::parser::bitcode_reader;
@@ -32,10 +33,9 @@ impl fmt::Display for SectionName {
 impl<'a> ProcessRecord<SectionName> for bitcode_reader::BitcodeReader<'a> {
     fn process_unabbrev_record(
         &mut self,
+        bitcode: &mut Bitcode,
         record: crate::internal_bitcode::record::UnabbreviatedRecord,
     ) -> Result<core::marker::PhantomData<SectionName>, crate::error::ParserError> {
-        let mut bitcode = self.bitcode.take().unwrap();
-
         /* Try to parse assembler string */
         let assembler =
             String::from_utf8(record.operands.iter().map(|c| *c as u8).collect()).unwrap();
@@ -44,7 +44,6 @@ impl<'a> ProcessRecord<SectionName> for bitcode_reader::BitcodeReader<'a> {
         log::debug!("{}", section_name);
         bitcode.section_names.push(section_name);
 
-        self.bitcode = Some(bitcode);
         return Ok(PhantomData::default());
     }
 }

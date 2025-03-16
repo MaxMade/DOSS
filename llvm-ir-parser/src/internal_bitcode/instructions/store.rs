@@ -12,6 +12,7 @@ use core::fmt::Display;
 use core::marker::PhantomData;
 
 use crate::error;
+use crate::internal_bitcode::bitcode::Bitcode;
 use crate::internal_bitcode::instructions::instruction;
 use crate::internal_bitcode::operand;
 use crate::internal_bitcode::record;
@@ -171,17 +172,16 @@ impl<'a> ProcessRecord<Store> for bitcode_reader::BitcodeReader<'a> {
     /// * [NonCompatibleType](crate::error::ParserError::NonCompatibleType)
     fn process_unabbrev_record(
         &mut self,
+        bitcode: &mut Bitcode,
         record: record::UnabbreviatedRecord,
     ) -> Result<core::marker::PhantomData<Store>, error::ParserError> {
-        let mut bitcode = self.bitcode.take().unwrap();
-
         /* Parse destination operand */
         let dst_operand = match record.operands.get(0) {
             Some(dst_operand) => *dst_operand,
             None => {
                 let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!("Unable to process destination operand of store: {}", error);
-                self.bitcode = Some(bitcode);
+
                 return Err(error);
             }
         };
@@ -193,7 +193,7 @@ impl<'a> ProcessRecord<Store> for bitcode_reader::BitcodeReader<'a> {
                     "Unable to process destination operand type of store: {}",
                     error
                 );
-                self.bitcode = Some(bitcode);
+
                 return Err(error);
             }
         };
@@ -204,7 +204,7 @@ impl<'a> ProcessRecord<Store> for bitcode_reader::BitcodeReader<'a> {
             None => {
                 let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!("Unable to process source operand of store: {}", error);
-                self.bitcode = Some(bitcode);
+
                 return Err(error);
             }
         };
@@ -214,7 +214,7 @@ impl<'a> ProcessRecord<Store> for bitcode_reader::BitcodeReader<'a> {
             None => {
                 let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!("Unable to process source operand of store: {}", error);
-                self.bitcode = Some(bitcode);
+
                 return Err(error);
             }
         };
@@ -227,7 +227,7 @@ impl<'a> ProcessRecord<Store> for bitcode_reader::BitcodeReader<'a> {
         //             "Unable to store source operand to destination operand: {}",
         //             error
         //         );
-        //         self.bitcode = Some(bitcode); return Err(error);
+        //          return Err(error);
         //     }
         // }
 
@@ -237,7 +237,7 @@ impl<'a> ProcessRecord<Store> for bitcode_reader::BitcodeReader<'a> {
             None => {
                 let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!("Unable to process alignment of store: {}", error);
-                self.bitcode = Some(bitcode);
+
                 return Err(error);
             }
         };
@@ -248,7 +248,7 @@ impl<'a> ProcessRecord<Store> for bitcode_reader::BitcodeReader<'a> {
             None => {
                 let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!("Unable to process volatile flag of store: {}", error);
-                self.bitcode = Some(bitcode);
+
                 return Err(error);
             }
         };
@@ -271,7 +271,7 @@ impl<'a> ProcessRecord<Store> for bitcode_reader::BitcodeReader<'a> {
                     "Unable to identify surrounding function of store: {}",
                     error
                 );
-                self.bitcode = Some(bitcode);
+
                 return Err(error);
             }
         };
@@ -280,7 +280,6 @@ impl<'a> ProcessRecord<Store> for bitcode_reader::BitcodeReader<'a> {
         bitcode.instructions.push(store.clone());
         function.as_mut().add_instruction(store);
 
-        self.bitcode = Some(bitcode);
         return Ok(PhantomData::default());
     }
 }

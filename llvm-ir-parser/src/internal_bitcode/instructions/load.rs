@@ -12,6 +12,7 @@ use core::fmt::Display;
 use core::marker::PhantomData;
 
 use crate::error;
+use crate::internal_bitcode::bitcode::Bitcode;
 use crate::internal_bitcode::instructions::instruction;
 use crate::internal_bitcode::operand;
 use crate::internal_bitcode::record;
@@ -172,17 +173,16 @@ impl<'a> ProcessRecord<Load> for bitcode_reader::BitcodeReader<'a> {
     /// * [NonCompatibleType](crate::error::ParserError::NonCompatibleType)
     fn process_abbrev_record(
         &mut self,
+        bitcode: &mut Bitcode,
         record: record::AbbreviatedRecord,
     ) -> Result<core::marker::PhantomData<Load>, error::ParserError> {
-        let mut bitcode = self.bitcode.take().unwrap();
-
         /* Parse source operand */
         let src_operand_idx = match record.values.get(1) {
             Some(src_operand_idx) => src_operand_idx,
             None => {
                 let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!("Unable to process source operand of load: {}", error);
-                self.bitcode = Some(bitcode);
+
                 return Err(error);
             }
         };
@@ -193,7 +193,7 @@ impl<'a> ProcessRecord<Load> for bitcode_reader::BitcodeReader<'a> {
             _ => {
                 let error = error::ParserError::InvalidRecordOperandType;
                 log::error!("Unable to process source operand of load: {}", error);
-                self.bitcode = Some(bitcode);
+
                 return Err(error);
             }
         };
@@ -203,7 +203,7 @@ impl<'a> ProcessRecord<Load> for bitcode_reader::BitcodeReader<'a> {
                 None => {
                     let error = error::ParserError::UnknownOperand;
                     log::error!("Unable to process source operand type of load: {}", error);
-                    self.bitcode = Some(bitcode);
+
                     return Err(error);
                 }
             };
@@ -214,7 +214,7 @@ impl<'a> ProcessRecord<Load> for bitcode_reader::BitcodeReader<'a> {
             None => {
                 let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!("Unable to process destination type of load: {}", error);
-                self.bitcode = Some(bitcode);
+
                 return Err(error);
             }
         };
@@ -225,16 +225,16 @@ impl<'a> ProcessRecord<Load> for bitcode_reader::BitcodeReader<'a> {
             _ => {
                 let error = error::ParserError::InvalidRecordOperandType;
                 log::error!("Unable to process destination type of load: {}", error);
-                self.bitcode = Some(bitcode);
+
                 return Err(error);
             }
         };
-        let dst_type = match self.get_type(&mut bitcode, *dst_type) {
+        let dst_type = match self.get_type(bitcode, *dst_type) {
             Some(dst_type) => dst_type.clone(),
             None => {
                 let error = error::ParserError::UnknownOperand;
                 log::error!("Unable to process destination type of load: {}", error);
-                self.bitcode = Some(bitcode);
+
                 return Err(error);
             }
         };
@@ -249,7 +249,7 @@ impl<'a> ProcessRecord<Load> for bitcode_reader::BitcodeReader<'a> {
         //             ty,
         //             dst_type
         //         );
-        //         self.bitcode = Some(bitcode); return Err(error);
+        //          return Err(error);
         //     }
         // } else if let ty::Type::OpaquePointer { addr_space: _ } =
         //     &*src_operand.as_ref().typed().as_ref()
@@ -261,7 +261,7 @@ impl<'a> ProcessRecord<Load> for bitcode_reader::BitcodeReader<'a> {
         //         "Unable to load destination operand from source operand: {}",
         //         error
         //     );
-        //     self.bitcode = Some(bitcode); return Err(error);
+        //      return Err(error);
         // }
 
         /* Parse alignment */
@@ -270,7 +270,7 @@ impl<'a> ProcessRecord<Load> for bitcode_reader::BitcodeReader<'a> {
             None => {
                 let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!("Unable to process alignment of load: {}", error);
-                self.bitcode = Some(bitcode);
+
                 return Err(error);
             }
         };
@@ -281,7 +281,7 @@ impl<'a> ProcessRecord<Load> for bitcode_reader::BitcodeReader<'a> {
             _ => {
                 let error = error::ParserError::InvalidRecordOperandType;
                 log::error!("Unable to process alignment of load: {}", error);
-                self.bitcode = Some(bitcode);
+
                 return Err(error);
             }
         };
@@ -292,7 +292,7 @@ impl<'a> ProcessRecord<Load> for bitcode_reader::BitcodeReader<'a> {
             None => {
                 let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!("Unable to process volatile flag of load: {}", error);
-                self.bitcode = Some(bitcode);
+
                 return Err(error);
             }
         };
@@ -303,7 +303,7 @@ impl<'a> ProcessRecord<Load> for bitcode_reader::BitcodeReader<'a> {
             _ => {
                 let error = error::ParserError::InvalidRecordOperandType;
                 log::error!("Unable to process destination operand of load: {}", error);
-                self.bitcode = Some(bitcode);
+
                 return Err(error);
             }
         };
@@ -319,7 +319,7 @@ impl<'a> ProcessRecord<Load> for bitcode_reader::BitcodeReader<'a> {
                     "Unable to allocate local variable for result of load: {}",
                     error
                 );
-                self.bitcode = Some(bitcode);
+
                 return Err(error);
             }
         };
@@ -331,7 +331,7 @@ impl<'a> ProcessRecord<Load> for bitcode_reader::BitcodeReader<'a> {
                     "Unable to allocate local variable for result of load: {}",
                     error
                 );
-                self.bitcode = Some(bitcode);
+
                 return Err(error);
             }
         };
@@ -352,7 +352,6 @@ impl<'a> ProcessRecord<Load> for bitcode_reader::BitcodeReader<'a> {
         bitcode.instructions.push(load.clone());
         function.as_mut().add_instruction(load);
 
-        self.bitcode = Some(bitcode);
         return Ok(PhantomData::default());
     }
 }
