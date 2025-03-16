@@ -4,6 +4,7 @@ use crate::bitcode;
 use crate::bitcode::global_variable::GlobalVariableRef;
 use crate::bitcode::reference::Reference;
 
+use crate::internal_bitcode::bitcode::Bitcode as InternalBitcode;
 use crate::internal_bitcode::blocks::global_variable::GlobalVariableInternalRef;
 use crate::resolve::resolver::BitcodeResolver;
 
@@ -12,6 +13,7 @@ use crate::resolve::resolver::LookupWrapper;
 impl BitcodeResolver {
     pub(in crate::resolve) fn create_and_resolve_global_variable(
         &mut self,
+        internal_bitcode: &InternalBitcode,
         internal_reference: GlobalVariableInternalRef,
     ) -> GlobalVariableRef {
         log::trace!(
@@ -33,7 +35,7 @@ impl BitcodeResolver {
                 .as_ref()
                 .initializer
                 .clone()
-                .map(|initializer| self.resolve_operand(initializer)),
+                .map(|initializer| self.resolve_operand(internal_bitcode, initializer)),
             explicit_ty: self.resolve_type(internal_reference.as_ref().explicit_ty.clone()),
             alignment: internal_reference.as_ref().alignment.clone(),
             linkage: internal_reference.as_ref().linkage.clone(),
@@ -49,7 +51,7 @@ impl BitcodeResolver {
                 .as_ref()
                 .section_name
                 .clone()
-                .map(|section_name| self.resolve_section_name(section_name)),
+                .map(|section_name| self.resolve_section_name(internal_bitcode, section_name)),
         });
 
         self.global_variables.insert(

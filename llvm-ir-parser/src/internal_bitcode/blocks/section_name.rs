@@ -7,7 +7,7 @@ use core::marker::PhantomData;
 
 use crate::internal_bitcode::bitcode::Bitcode;
 use crate::internal_bitcode::record::ProcessRecord;
-use crate::internal_bitcode::reference::InternalReference;
+use crate::internal_bitcode::storage::Index;
 use crate::parser::bitcode_reader;
 
 /// Section name.
@@ -40,13 +40,13 @@ impl<'a> ProcessRecord<SectionName> for bitcode_reader::BitcodeReader<'a> {
         let assembler =
             String::from_utf8(record.operands.iter().map(|c| *c as u8).collect()).unwrap();
 
-        let section_name = SectionNameInternalRef::new(SectionName::new(assembler.to_string()));
+        let section_name = SectionName::new(assembler.to_string());
         log::debug!("{}", section_name);
-        bitcode.section_names.push(section_name);
+        bitcode.section_names.add(section_name);
 
         return Ok(PhantomData::default());
     }
 }
 
 /// Mutable-shared section name referene.
-pub type SectionNameInternalRef = InternalReference<SectionName>;
+pub type SectionNameIndex = Index<SectionName>;

@@ -5,6 +5,7 @@ use crate::bitcode::constant::ConstantRef;
 use crate::bitcode::reference::Reference;
 
 use crate::internal_bitcode;
+use crate::internal_bitcode::bitcode::Bitcode as InternalBitcode;
 use crate::internal_bitcode::blocks::constant::ConstantInternalRef;
 use crate::resolve::resolver::BitcodeResolver;
 
@@ -13,6 +14,7 @@ use crate::resolve::resolver::LookupWrapper;
 impl BitcodeResolver {
     pub(in crate::resolve) fn create_and_resolve_constant(
         &mut self,
+        internal_bitcode: &InternalBitcode,
         internal_reference: ConstantInternalRef,
     ) -> ConstantRef {
         log::trace!(
@@ -63,7 +65,7 @@ impl BitcodeResolver {
                     ty: self.resolve_type(ty.clone()),
                     values: values
                         .iter()
-                        .map(|value| self.resolve_operand(value.clone()))
+                        .map(|value| self.resolve_operand(internal_bitcode, value.clone()))
                         .collect(),
                 })
             }
@@ -79,8 +81,9 @@ impl BitcodeResolver {
                 right_src_operand,
             } => Reference::new(bitcode::constant::Constant::CeBinop {
                 opcode: opcode.clone(),
-                left_src_operand: self.resolve_operand(left_src_operand.clone()),
-                right_src_operand: self.resolve_operand(right_src_operand.clone()),
+                left_src_operand: self.resolve_operand(internal_bitcode, left_src_operand.clone()),
+                right_src_operand: self
+                    .resolve_operand(internal_bitcode, right_src_operand.clone()),
             }),
             internal_bitcode::blocks::constant::Constant::CeCast {
                 opcode,
@@ -89,7 +92,7 @@ impl BitcodeResolver {
             } => Reference::new(bitcode::constant::Constant::CeCast {
                 opcode: opcode.clone(),
                 ty: self.resolve_type(ty.clone()),
-                operand: self.resolve_operand(operand.clone()),
+                operand: self.resolve_operand(internal_bitcode, operand.clone()),
             }),
             internal_bitcode::blocks::constant::Constant::CeGep {
                 ty,
@@ -99,10 +102,10 @@ impl BitcodeResolver {
             } => Reference::new(bitcode::constant::Constant::CeGep {
                 ty: self.resolve_type(ty.clone()),
                 base_ty: self.resolve_type(base_ty.clone()),
-                src_operand: self.resolve_operand(src_operand.clone()),
+                src_operand: self.resolve_operand(internal_bitcode, src_operand.clone()),
                 offsets: offsets
                     .iter()
-                    .map(|offset| self.resolve_operand(offset.clone()))
+                    .map(|offset| self.resolve_operand(internal_bitcode, offset.clone()))
                     .collect(),
             }),
             internal_bitcode::blocks::constant::Constant::CeInboundsGep {
@@ -113,10 +116,10 @@ impl BitcodeResolver {
             } => Reference::new(bitcode::constant::Constant::CeInboundsGep {
                 ty: self.resolve_type(ty.clone()),
                 base_ty: self.resolve_type(base_ty.clone()),
-                src_operand: self.resolve_operand(src_operand.clone()),
+                src_operand: self.resolve_operand(internal_bitcode, src_operand.clone()),
                 offsets: offsets
                     .iter()
-                    .map(|offset| self.resolve_operand(offset.clone()))
+                    .map(|offset| self.resolve_operand(internal_bitcode, offset.clone()))
                     .collect(),
             }),
             internal_bitcode::blocks::constant::Constant::Data { ty, values } => {
@@ -124,7 +127,7 @@ impl BitcodeResolver {
                     ty: self.resolve_type(ty.clone()),
                     values: values
                         .iter()
-                        .map(|value| self.resolve_operand(value.clone()))
+                        .map(|value| self.resolve_operand(internal_bitcode, value.clone()))
                         .collect(),
                 })
             }

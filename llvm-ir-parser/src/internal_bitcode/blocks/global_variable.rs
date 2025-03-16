@@ -2,6 +2,7 @@
 
 use crate::internal_bitcode::blocks::r#type::InternalTyped;
 use crate::internal_bitcode::blocks::section_name;
+use crate::internal_bitcode::blocks::section_name::SectionNameIndex;
 use crate::internal_bitcode::operand;
 
 use alloc::string::String;
@@ -70,7 +71,7 @@ pub struct GlobalVariable {
     /// Preemption specifier.
     pub preemption_specifier: Option<codes::preemption_specifier_code::PreemptionSpecifierCode>,
     /// Name of assocaited section.
-    pub section_name: Option<section_name::SectionNameInternalRef>,
+    pub section_name: Option<section_name::SectionNameIndex>,
 }
 
 impl GlobalVariable {
@@ -89,7 +90,7 @@ impl GlobalVariable {
         unnamed_addr: Option<codes::unnamed_addr_code::UnnamedAddrCode>,
         dll_storage_class: Option<codes::dll_storage_class_clode::DLLStorageClassCode>,
         preemption_specifier: Option<codes::preemption_specifier_code::PreemptionSpecifierCode>,
-        section_name: Option<section_name::SectionNameInternalRef>,
+        section_name: Option<section_name::SectionNameIndex>,
     ) -> Self {
         Self {
             strtab_offset: 0,
@@ -274,8 +275,8 @@ impl<'a> ProcessRecord<GlobalVariable> for bitcode_reader::BitcodeReader<'a> {
         };
 
         /* Try to parse section_idx */
-        let section_idx = match record.operands.get(7) {
-            Some(section_idx) => *section_idx,
+        let raw_section_idx = match record.operands.get(7) {
+            Some(raw_section_idx) => *raw_section_idx,
             None => {
                 let error = error::ParserError::InvalidRecordOperandNumber;
                 log::warn!("Unable to read section of global variable entry: {}", error);
@@ -283,9 +284,9 @@ impl<'a> ProcessRecord<GlobalVariable> for bitcode_reader::BitcodeReader<'a> {
                 return Err(error);
             }
         };
-        let section_name = match section_idx {
+        let section_name = match raw_section_idx {
             0 => None,
-            _ => Some(bitcode.section_names.get(section_idx - 1).unwrap().clone()),
+            _ => unsafe { Some(SectionNameIndex::from_raw(raw_section_idx - 1)) },
         };
 
         /* Try to parse visibility */
@@ -692,7 +693,7 @@ impl<'a> ProcessRecord<GlobalVariable> for bitcode_reader::BitcodeReader<'a> {
             }
         };
 
-        let section_idx = match section_idx {
+        let raw_section_idx = match section_idx {
             record::AbbreviatedRecordOperand::LiteralOperand { value } => *value,
             record::AbbreviatedRecordOperand::FixedWidthOperand { value } => *value,
             record::AbbreviatedRecordOperand::VariableWidthOperand { value } => *value,
@@ -703,11 +704,18 @@ impl<'a> ProcessRecord<GlobalVariable> for bitcode_reader::BitcodeReader<'a> {
                 return Err(error);
             }
         };
-        let section_name = match section_idx {
+        let section_name = match raw_section_idx {
             0 => None,
-            _ => match bitcode.section_names.get(section_idx) {
-                Some(section_name) => Some(section_name.clone()),
-                None => {
+            // _ => match bitcode.section_names.get(section_idx) {
+            //     Some(section_name) => Some(section_name.clone()),
+            //     None => {
+            //         log::warn!("Unable to determine section name!");
+            //         None
+            //     }
+            // },
+            _ => match raw_section_idx < bitcode.section_names.num_elements() {
+                true => unsafe { Some(SectionNameIndex::from_raw(raw_section_idx)) },
+                false => {
                     log::warn!("Unable to determine section name!");
                     None
                 }
