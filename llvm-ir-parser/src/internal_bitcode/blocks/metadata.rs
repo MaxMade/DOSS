@@ -8,6 +8,7 @@ use core::marker::PhantomData;
 use alloc::string::ToString;
 
 use crate::error;
+use crate::internal_bitcode::bitcode::Bitcode;
 use crate::internal_bitcode::operand;
 use crate::internal_bitcode::record;
 use crate::internal_bitcode::record::ProcessRecord;
@@ -981,11 +982,16 @@ impl Display for Metadata {
 impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
     fn process_record(
         &mut self,
+        bitcode: &mut Bitcode,
         record: record::Record,
     ) -> Result<PhantomData<Metadata>, error::ParserError> {
         match record {
-            record::Record::AbbreviatedRecord(record) => self.process_abbrev_record(record),
-            record::Record::UnabbreviatedRecord(record) => self.process_unabbrev_record(record),
+            record::Record::AbbreviatedRecord(record) => {
+                self.process_abbrev_record(bitcode, record)
+            }
+            record::Record::UnabbreviatedRecord(record) => {
+                self.process_unabbrev_record(bitcode, record)
+            }
         }
     }
 
@@ -994,6 +1000,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
     /// * `record`: Abbreviated record
     fn process_abbrev_record(
         &mut self,
+        _: &mut Bitcode,
         record: record::AbbreviatedRecord,
     ) -> Result<core::marker::PhantomData<Metadata>, error::ParserError> {
         /* Parse record code */
@@ -1315,15 +1322,14 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
 
     fn process_unabbrev_record(
         &mut self,
+        bitcode: &mut Bitcode,
         record: record::UnabbreviatedRecord,
     ) -> Result<core::marker::PhantomData<Metadata>, error::ParserError> {
-        let mut bitcode = self.bitcode.take().unwrap();
-
         let code = match codes::metadata_code::MetadataCode::try_from(record.code) {
             Ok(code) => code,
             Err(error) => {
                 log::error!("Unable to parse code of metadata entry: {}", error);
-                self.bitcode = Some(bitcode);
+
                 return Err(error);
             }
         };
@@ -1336,17 +1342,17 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     None => {
                         let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to parse type of {}: {}", code, error);
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
 
-                let _ty = match self.get_type(&mut bitcode, type_idx) {
+                let _ty = match self.get_type(bitcode, type_idx) {
                     Some(ty) => ty.clone(),
                     None => {
                         let error = error::ParserError::UnknownType;
                         log::error!("Unable to parse type of {}: {}", code, error);
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -1357,7 +1363,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     None => {
                         let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to parse value metadata entry: {}", error);
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -1385,7 +1391,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                                 code,
                                 error
                             );
-                            self.bitcode = Some(bitcode);
+
                             return Err(error);
                         }
                     };
@@ -1409,7 +1415,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                         None => {
                             let error = error::ParserError::UnknownMetadata;
                             log::error!("Unable to parse value of {}: {}", code, error);
-                            self.bitcode = Some(bitcode);
+
                             return Err(error);
                         }
                     };
@@ -1434,7 +1440,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                         None => {
                             let error = error::ParserError::UnknownMetadata;
                             log::error!("Unable to parse value of {}: {}", code, error);
-                            self.bitcode = Some(bitcode);
+
                             return Err(error);
                         }
                     };
@@ -1462,7 +1468,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     None => {
                         let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to parse distinct flag of {}: {}", code, error);
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -1477,7 +1483,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                             None => {
                                 let error = error::ParserError::InvalidRecordOperandNumber;
                                 log::error!("Unable to parse value metadata entry: {}", error);
-                                self.bitcode = Some(bitcode);
+
                                 return Err(error);
                             }
                         };
@@ -1487,7 +1493,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                             None => {
                                 let error = error::ParserError::UnknownMetadata;
                                 log::error!("Unable to parse count of {}: {}", code, error);
-                                self.bitcode = Some(bitcode);
+
                                 return Err(error);
                             }
                         };
@@ -1498,7 +1504,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                             None => {
                                 let error = error::ParserError::InvalidRecordOperandNumber;
                                 log::error!("Unable to parse value metadata entry: {}", error);
-                                self.bitcode = Some(bitcode);
+
                                 return Err(error);
                             }
                         };
@@ -1511,7 +1517,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                             None => {
                                 let error = error::ParserError::InvalidRecordOperandNumber;
                                 log::error!("Unable to parse value metadata entry: {}", error);
-                                self.bitcode = Some(bitcode);
+
                                 return Err(error);
                             }
                         };
@@ -1524,7 +1530,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                             None => {
                                 let error = error::ParserError::InvalidRecordOperandNumber;
                                 log::error!("Unable to parse value metadata entry: {}", error);
-                                self.bitcode = Some(bitcode);
+
                                 return Err(error);
                             }
                         };
@@ -1559,7 +1565,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                             code,
                             error
                         );
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -1576,7 +1582,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                                     code,
                                     error
                                 );
-                                self.bitcode = Some(bitcode);
+
                                 return Err(error);
                             }
                         };
@@ -1590,7 +1596,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                                 None => {
                                     let error = error::ParserError::InvalidRecordOperandNumber;
                                     log::error!("Unable to parse value of {}: {}", code, error);
-                                    self.bitcode = Some(bitcode);
+
                                     return Err(error);
                                 }
                             };
@@ -1613,7 +1619,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     None => {
                         let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to parse number of bits of {}: {}", code, error);
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -1634,7 +1640,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     None => {
                         let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to parse distinct flag of {}: {}", code, error);
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -1645,7 +1651,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     None => {
                         let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to parse tag of {}: {}", code, error);
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -1653,7 +1659,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     Ok(tag) => tag,
                     Err(error) => {
                         log::error!("Unable to parse tag of {}: {}", code, error);
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -1664,7 +1670,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     None => {
                         let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to parse name of {}: {}", code, error);
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -1673,7 +1679,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     None => {
                         let error = error::ParserError::UnknownMetadata;
                         log::error!("Unable to parse name of {}: {}", code, error);
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -1684,7 +1690,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     None => {
                         let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to parse size of {}: {}", code, error);
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -1695,7 +1701,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     None => {
                         let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to parse alignment of {}: {}", code, error);
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -1706,7 +1712,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     None => {
                         let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to parse encoding of {}: {}", code, error);
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -1714,7 +1720,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     Ok(encoding) => encoding,
                     Err(error) => {
                         log::error!("Unable to parse encoding of {}: {}", code, error);
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -1730,7 +1736,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                                     code,
                                     error
                                 );
-                                self.bitcode = Some(bitcode);
+
                                 return Err(error);
                             }
                         }
@@ -1757,7 +1763,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     None => {
                         let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to parse distinct of {}: {}", code, error);
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -1768,7 +1774,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     None => {
                         let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to parse filename of {}: {}", code, error);
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -1777,7 +1783,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     None => {
                         let error = error::ParserError::UnknownMetadata;
                         log::error!("Unable to parse filename of {}: {}", code, error);
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -1788,7 +1794,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     None => {
                         let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to parse directory of {}: {}", code, error);
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -1814,7 +1820,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                         None => {
                             let error = error::ParserError::InvalidRecordOperandNumber;
                             log::error!("Unable to parse checksum kind of {}: {}", code, error);
-                            self.bitcode = Some(bitcode);
+
                             return Err(error);
                         }
                     };
@@ -1824,7 +1830,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                         None => {
                             let error = error::ParserError::InvalidRecordOperandNumber;
                             log::error!("Unable to parse checksum of {}: {}", code, error);
-                            self.bitcode = Some(bitcode);
+
                             return Err(error);
                         }
                     };
@@ -1835,7 +1841,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                             Ok(checksum_kind) => Some(checksum_kind),
                             Err(error) => {
                                 log::error!("Unable to parse checksum kind of {}: {}", code, error);
-                                self.bitcode = Some(bitcode);
+
                                 return Err(error);
                             }
                         };
@@ -1852,7 +1858,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                         None => {
                             let error = error::ParserError::InvalidRecordOperandNumber;
                             log::error!("Unable to parse source of {}: {}", code, error);
-                            self.bitcode = Some(bitcode);
+
                             return Err(error);
                         }
                     };
@@ -1861,7 +1867,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                         None => {
                             let error = error::ParserError::UnknownMetadata;
                             log::error!("Unable to parse source of {}: {}", code, error);
-                            self.bitcode = Some(bitcode);
+
                             return Err(error);
                         }
                     };
@@ -1885,7 +1891,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     None => {
                         let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to parse distinct flag of {}: {}", code, error);
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -1896,7 +1902,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     None => {
                         let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to parse tag of {}: {}", code, error);
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -1904,7 +1910,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     Ok(tag) => tag,
                     Err(error) => {
                         log::error!("Unable to parse tag of {}: {}", code, error);
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -1915,7 +1921,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     None => {
                         let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to parse name of {}: {}", code, error);
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -1927,7 +1933,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     None => {
                         let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to parse file of {}: {}", code, error);
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -1939,7 +1945,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     None => {
                         let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to parse line of {}: {}", code, error);
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -1950,7 +1956,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     None => {
                         let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to parse scope of {}: {}", code, error);
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -1962,7 +1968,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     None => {
                         let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to parse base type of {}: {}", code, error);
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -1974,7 +1980,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     None => {
                         let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to parse size of {}: {}", code, error);
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -1985,7 +1991,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     None => {
                         let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to parse alignment of {}: {}", code, error);
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -1996,7 +2002,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     None => {
                         let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to parse offset of {}: {}", code, error);
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -2012,7 +2018,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                                     code,
                                     error
                                 );
-                                self.bitcode = Some(bitcode);
+
                                 return Err(error);
                             }
                         }
@@ -2026,7 +2032,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     None => {
                         let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to parse extra data of {}: {}", code, error);
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -2041,7 +2047,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     None => {
                         let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to parse address space of {}: {}", code, error);
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -2052,7 +2058,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     None => {
                         let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to parse annotations of {}: {}", code, error);
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -2084,7 +2090,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     None => {
                         let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to parse distinct flag of {}: {}", code, error);
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -2095,7 +2101,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     None => {
                         let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to parse tag of {}: {}", code, error);
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -2103,7 +2109,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     Ok(tag) => tag,
                     Err(error) => {
                         log::error!("Unable to parse tag of {}: {}", code, error);
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -2114,7 +2120,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     None => {
                         let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to parse name of {}: {}", code, error);
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -2126,7 +2132,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     None => {
                         let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to parse file of {}: {}", code, error);
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -2138,7 +2144,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     None => {
                         let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to parse line of {}: {}", code, error);
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -2149,7 +2155,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     None => {
                         let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to parse scope of {}: {}", code, error);
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -2161,7 +2167,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     None => {
                         let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to parse base type of {}: {}", code, error);
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -2173,7 +2179,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     None => {
                         let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to parse size of {}: {}", code, error);
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -2184,7 +2190,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     None => {
                         let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to parse alignment of {}: {}", code, error);
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -2195,7 +2201,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     None => {
                         let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to parse offset of {}: {}", code, error);
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -2206,7 +2212,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     None => {
                         let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to parse offset of {}: {}", code, error);
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -2217,7 +2223,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     None => {
                         let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to parse elements of {}: {}", code, error);
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -2229,7 +2235,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     None => {
                         let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to parse runtime language of {}: {}", code, error);
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -2241,7 +2247,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     None => {
                         let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to parse vtable holder of {}: {}", code, error);
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -2253,7 +2259,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     None => {
                         let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to parse template parameters of {}: {}", code, error);
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -2265,7 +2271,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     None => {
                         let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to parse identifier of {}: {}", code, error);
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -2313,7 +2319,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     None => {
                         let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to parse distinct flag of {}: {}", code, error);
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -2329,7 +2335,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                                     code,
                                     error
                                 );
-                                self.bitcode = Some(bitcode);
+
                                 return Err(error);
                             }
                         }
@@ -2337,7 +2343,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     None => {
                         let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to parse distinct flag of {}: {}", code, error);
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -2348,7 +2354,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     None => {
                         let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to parse type of {}: {}", code, error);
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -2357,7 +2363,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     None => {
                         let error = error::ParserError::UnknownMetadata;
                         log::error!("Unable to parse type of {}: {}", code, error);
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -2386,7 +2392,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     None => {
                         let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to parse source language of {}: {}", code, error);
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -2394,7 +2400,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     Ok(source_language) => source_language,
                     Err(error) => {
                         log::error!("Unable to parse source language of {}: {}", code, error);
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -2405,7 +2411,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     None => {
                         let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to parse file name of {}: {}", code, error);
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -2414,7 +2420,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     None => {
                         let error = error::ParserError::UnknownMetadata;
                         log::error!("Unable to parse file name of {}: {}", code, error);
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -2431,7 +2437,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     None => {
                         let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to parse optimization flag of {}: {}", code, error);
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -2442,7 +2448,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     None => {
                         let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to parse flags of {}: {}", code, error);
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -2454,7 +2460,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     None => {
                         let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to parse runtime version of {}: {}", code, error);
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -2469,7 +2475,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                             code,
                             error
                         );
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -2481,7 +2487,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     None => {
                         let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to parse emisson kind of {}: {}", code, error);
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -2490,7 +2496,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                         Ok(emission_kind) => emission_kind,
                         Err(error) => {
                             log::error!("Unable to parse emisson kind of {}: {}", code, error);
-                            self.bitcode = Some(bitcode);
+
                             return Err(error);
                         }
                     };
@@ -2505,7 +2511,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                             code,
                             error
                         );
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -2521,7 +2527,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                             code,
                             error
                         );
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -2533,7 +2539,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     None => {
                         let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to parse list subprograms of {}: {}", code, error);
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -2549,7 +2555,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                             code,
                             error
                         );
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -2565,7 +2571,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                             code,
                             error
                         );
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -2604,7 +2610,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     None => {
                         let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to parse distinct flag of {}: {}", code, error);
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -2615,7 +2621,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     None => {
                         let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to parse scope of {}: {}", code, error);
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -2624,7 +2630,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     None => {
                         let error = error::ParserError::UnknownMetadata;
                         log::error!("Unable to parse scope of {}: {}", code, error);
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -2635,7 +2641,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     None => {
                         let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to parse name of {}: {}", code, error);
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -2644,7 +2650,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     None => {
                         let error = error::ParserError::UnknownMetadata;
                         log::error!("Unable to parse name of {}: {}", code, error);
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -2655,7 +2661,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     None => {
                         let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to parse linkage name of {}: {}", code, error);
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -2667,7 +2673,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     None => {
                         let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to parse file of {}: {}", code, error);
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -2679,7 +2685,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     None => {
                         let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to parse line of {}: {}", code, error);
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -2690,7 +2696,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     None => {
                         let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to parse ty of {}: {}", code, error);
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -2723,7 +2729,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     None => {
                         let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to parse distinct flag of {}: {}", code, error);
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -2734,7 +2740,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     None => {
                         let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to parse scope of {}: {}", code, error);
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -2746,7 +2752,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     None => {
                         let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to parse file of {}: {}", code, error);
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -2758,7 +2764,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     None => {
                         let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to parse line of {}: {}", code, error);
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -2769,7 +2775,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     None => {
                         let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to parse column of {}: {}", code, error);
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -2794,7 +2800,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     None => {
                         let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to parse distinct flag of {}: {}", code, error);
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -2809,7 +2815,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                             None => {
                                 let error = error::ParserError::InvalidRecordOperandNumber;
                                 log::error!("Unable to parse scope of {}: {}", code, error);
-                                self.bitcode = Some(bitcode);
+
                                 return Err(error);
                             }
                         };
@@ -2820,7 +2826,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                             None => {
                                 let error = error::ParserError::InvalidRecordOperandNumber;
                                 log::error!("Unable to parse name of {}: {}", code, error);
-                                self.bitcode = Some(bitcode);
+
                                 return Err(error);
                             }
                         };
@@ -2831,7 +2837,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                             None => {
                                 let error = error::ParserError::InvalidRecordOperandNumber;
                                 log::error!("Unable to parse linkage name of {}: {}", code, error);
-                                self.bitcode = Some(bitcode);
+
                                 return Err(error);
                             }
                         };
@@ -2842,7 +2848,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                             None => {
                                 let error = error::ParserError::InvalidRecordOperandNumber;
                                 log::error!("Unable to parse file of {}: {}", code, error);
-                                self.bitcode = Some(bitcode);
+
                                 return Err(error);
                             }
                         };
@@ -2853,7 +2859,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                             None => {
                                 let error = error::ParserError::InvalidRecordOperandNumber;
                                 log::error!("Unable to parse line of {}: {}", code, error);
-                                self.bitcode = Some(bitcode);
+
                                 return Err(error);
                             }
                         };
@@ -2864,7 +2870,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                             None => {
                                 let error = error::ParserError::InvalidRecordOperandNumber;
                                 log::error!("Unable to parse type of {}: {}", code, error);
-                                self.bitcode = Some(bitcode);
+
                                 return Err(error);
                             }
                         };
@@ -2875,7 +2881,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                             None => {
                                 let error = error::ParserError::InvalidRecordOperandNumber;
                                 log::error!("Unable to parse local of {}: {}", code, error);
-                                self.bitcode = Some(bitcode);
+
                                 return Err(error);
                             }
                         };
@@ -2886,7 +2892,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                             None => {
                                 let error = error::ParserError::InvalidRecordOperandNumber;
                                 log::error!("Unable to parse definition of {}: {}", code, error);
-                                self.bitcode = Some(bitcode);
+
                                 return Err(error);
                             }
                         };
@@ -2897,7 +2903,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                             None => {
                                 let error = error::ParserError::InvalidRecordOperandNumber;
                                 log::error!("Unable to parse declaration of {}: {}", code, error);
-                                self.bitcode = Some(bitcode);
+
                                 return Err(error);
                             }
                         };
@@ -2914,7 +2920,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                                     code,
                                     error
                                 );
-                                self.bitcode = Some(bitcode);
+
                                 return Err(error);
                             }
                         };
@@ -2925,7 +2931,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                             None => {
                                 let error = error::ParserError::InvalidRecordOperandNumber;
                                 log::error!("Unable to parse alignment of {}: {}", code, error);
-                                self.bitcode = Some(bitcode);
+
                                 return Err(error);
                             }
                         };
@@ -2964,7 +2970,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     None => {
                         let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to parse distinct flag of {}: {}", code, error);
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -2975,7 +2981,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     None => {
                         let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to parse scope of {}: {}", code, error);
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -2987,7 +2993,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     None => {
                         let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to parse name of {}: {}", code, error);
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -2996,7 +3002,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     None => {
                         let error = error::ParserError::UnknownMetadata;
                         log::error!("Unable to parse name of {}: {}", code, error);
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -3007,7 +3013,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     None => {
                         let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to parse file of {}: {}", code, error);
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -3019,7 +3025,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     None => {
                         let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to parse line of {}: {}", code, error);
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -3030,7 +3036,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     None => {
                         let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to parse ty of {}: {}", code, error);
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -3042,7 +3048,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     None => {
                         let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to parse arg_nr of {}: {}", code, error);
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -3058,7 +3064,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                                     code,
                                     error
                                 );
-                                self.bitcode = Some(bitcode);
+
                                 return Err(error);
                             }
                         }
@@ -3066,7 +3072,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     None => {
                         let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to parse debug info flag of {}: {}", code, error);
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -3077,7 +3083,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     None => {
                         let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to parse alignment of {}: {}", code, error);
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -3088,7 +3094,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     None => {
                         let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to parse annotations of {}: {}", code, error);
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -3116,7 +3122,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     None => {
                         let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to parse distinct flag of {}: {}", code, error);
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -3141,7 +3147,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     None => {
                         let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to parse distinct flag of {}: {}", code, error);
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -3152,7 +3158,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     None => {
                         let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to parse variable of {}: {}", code, error);
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -3161,7 +3167,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     None => {
                         let error = error::ParserError::UnknownMetadata;
                         log::error!("Unable to parse variable of {}: {}", code, error);
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -3172,7 +3178,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     None => {
                         let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to parse expression of {}: {}", code, error);
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -3181,7 +3187,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     None => {
                         let error = error::ParserError::UnknownMetadata;
                         log::error!("Unable to parse expression of {}: {}", code, error);
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -3203,7 +3209,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     None => {
                         let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to parse distinct flag of {}: {}", code, error);
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -3214,7 +3220,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     None => {
                         let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to parse scope of {}: {}", code, error);
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -3225,7 +3231,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     None => {
                         let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to parse name of {}: {}", code, error);
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -3236,7 +3242,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     None => {
                         let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to parse file of {}: {}", code, error);
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -3247,7 +3253,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     None => {
                         let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to parse line of {}: {}", code, error);
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -3268,7 +3274,6 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
             codes::metadata_code::MetadataCode::ArgList => todo!(),
         }
 
-        self.bitcode = Some(bitcode);
         return Ok(PhantomData::default());
     }
 }

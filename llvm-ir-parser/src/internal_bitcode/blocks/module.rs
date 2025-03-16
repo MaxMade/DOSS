@@ -4,6 +4,7 @@ use alloc::string::String;
 use core::marker::PhantomData;
 
 use crate::error;
+use crate::internal_bitcode::bitcode::Bitcode;
 use crate::internal_bitcode::blocks::asm;
 use crate::internal_bitcode::blocks::comdat;
 use crate::internal_bitcode::blocks::function;
@@ -45,6 +46,7 @@ impl<'a> ProcessRecord<Module> for bitcode_reader::BitcodeReader<'a> {
     /// See [MODULE_BLOCK Contents](https://www.llvm.org/docs/BitCodeFormat.html#module-block-contents).
     fn process_abbrev_record(
         &mut self,
+        bitcode: &mut Bitcode,
         record: record::AbbreviatedRecord,
     ) -> Result<core::marker::PhantomData<Module>, error::ParserError> {
         let code = match record.values.get(0) {
@@ -83,7 +85,7 @@ impl<'a> ProcessRecord<Module> for bitcode_reader::BitcodeReader<'a> {
             codes::module_code::ModuleCode::Deplib => todo!("TODO: Implement Deplib"),
             codes::module_code::ModuleCode::GlobalVar => {
                 let _: PhantomData<global_variable::GlobalVariable> =
-                    match self.process_abbrev_record(record) {
+                    match self.process_abbrev_record(bitcode, record) {
                         Ok(function) => function,
                         Err(error) => {
                             log::error!("Unable to read global variable: {}", error);
@@ -94,13 +96,14 @@ impl<'a> ProcessRecord<Module> for bitcode_reader::BitcodeReader<'a> {
                 return Ok(PhantomData::default());
             }
             codes::module_code::ModuleCode::Function => {
-                let _: PhantomData<function::Function> = match self.process_abbrev_record(record) {
-                    Ok(function) => function,
-                    Err(error) => {
-                        log::error!("Unable to read function: {}", error);
-                        return Err(error);
-                    }
-                };
+                let _: PhantomData<function::Function> =
+                    match self.process_abbrev_record(bitcode, record) {
+                        Ok(function) => function,
+                        Err(error) => {
+                            log::error!("Unable to read function: {}", error);
+                            return Err(error);
+                        }
+                    };
 
                 return Ok(PhantomData::default());
             }
@@ -126,7 +129,7 @@ impl<'a> ProcessRecord<Module> for bitcode_reader::BitcodeReader<'a> {
                 };
                 log::debug!("VSTOffset: {}", vstoffset);
 
-                self.bitcode.as_mut().unwrap().vstoffset = Some(vstoffset);
+                bitcode.vstoffset = Some(vstoffset);
                 return Ok(PhantomData::default());
             }
             codes::module_code::ModuleCode::Alias => todo!("TODO: Implement Alias"),
@@ -181,7 +184,7 @@ impl<'a> ProcessRecord<Module> for bitcode_reader::BitcodeReader<'a> {
                 }
                 log::debug!("Source Filename: {}", src_filename);
 
-                self.bitcode.as_mut().unwrap().source_filename = Some(src_filename);
+                bitcode.source_filename = Some(src_filename);
                 return Ok(PhantomData::default());
             }
             codes::module_code::ModuleCode::Hash => todo!("TODO: Implement Hash"),
@@ -196,6 +199,7 @@ impl<'a> ProcessRecord<Module> for bitcode_reader::BitcodeReader<'a> {
     /// See [MODULE_BLOCK Contents](https://www.llvm.org/docs/BitCodeFormat.html#module-block-contents).
     fn process_unabbrev_record(
         &mut self,
+        bitcode: &mut Bitcode,
         record: record::UnabbreviatedRecord,
     ) -> Result<core::marker::PhantomData<Module>, error::ParserError> {
         /* Parse record code */
@@ -220,7 +224,7 @@ impl<'a> ProcessRecord<Module> for bitcode_reader::BitcodeReader<'a> {
                 };
                 log::debug!("Version: {}", version);
 
-                self.bitcode.as_mut().unwrap().version = Some(version);
+                bitcode.version = Some(version);
                 return Ok(PhantomData::default());
             }
 
@@ -236,7 +240,7 @@ impl<'a> ProcessRecord<Module> for bitcode_reader::BitcodeReader<'a> {
                 }
                 log::debug!("Triple: {}", triple);
 
-                self.bitcode.as_mut().unwrap().triple = Some(triple);
+                bitcode.triple = Some(triple);
                 return Ok(PhantomData::default());
             }
             codes::module_code::ModuleCode::DataLayout => {
@@ -251,11 +255,11 @@ impl<'a> ProcessRecord<Module> for bitcode_reader::BitcodeReader<'a> {
                 }
                 log::debug!("Datalayout: {}", data_layout);
 
-                self.bitcode.as_mut().unwrap().data_layout = Some(data_layout);
+                bitcode.data_layout = Some(data_layout);
                 return Ok(PhantomData::default());
             }
             codes::module_code::ModuleCode::Asm => {
-                let _: PhantomData<asm::Asm> = match self.process_unabbrev_record(record) {
+                let _: PhantomData<asm::Asm> = match self.process_unabbrev_record(bitcode, record) {
                     Ok(marker) => marker,
                     Err(error) => {
                         log::error!("Unable to read global variable: {}", error);
@@ -267,7 +271,7 @@ impl<'a> ProcessRecord<Module> for bitcode_reader::BitcodeReader<'a> {
             }
             codes::module_code::ModuleCode::SectionName => {
                 let _: PhantomData<section_name::SectionName> =
-                    match self.process_unabbrev_record(record) {
+                    match self.process_unabbrev_record(bitcode, record) {
                         Ok(marker) => marker,
                         Err(error) => {
                             log::error!("Unable to read global variable: {}", error);
@@ -280,7 +284,7 @@ impl<'a> ProcessRecord<Module> for bitcode_reader::BitcodeReader<'a> {
             codes::module_code::ModuleCode::Deplib => todo!("TODO: Implement Deplib"),
             codes::module_code::ModuleCode::GlobalVar => {
                 let _: PhantomData<global_variable::GlobalVariable> =
-                    match self.process_unabbrev_record(record) {
+                    match self.process_unabbrev_record(bitcode, record) {
                         Ok(marker) => marker,
                         Err(error) => {
                             log::error!("Unable to read global variable: {}", error);
@@ -291,26 +295,27 @@ impl<'a> ProcessRecord<Module> for bitcode_reader::BitcodeReader<'a> {
                 return Ok(PhantomData::default());
             }
             codes::module_code::ModuleCode::Function => {
-                let _: PhantomData<function::Function> = match self.process_unabbrev_record(record)
-                {
-                    Ok(marker) => marker,
-                    Err(error) => {
-                        log::error!("Unable to read function: {}", error);
-                        return Err(error);
-                    }
-                };
+                let _: PhantomData<function::Function> =
+                    match self.process_unabbrev_record(bitcode, record) {
+                        Ok(marker) => marker,
+                        Err(error) => {
+                            log::error!("Unable to read function: {}", error);
+                            return Err(error);
+                        }
+                    };
 
                 return Ok(PhantomData::default());
             }
             codes::module_code::ModuleCode::GCName => todo!("TODO: Implement Gcname"),
             codes::module_code::ModuleCode::Comdat => {
-                let _: PhantomData<comdat::Comdat> = match self.process_unabbrev_record(record) {
-                    Ok(marker) => marker,
-                    Err(error) => {
-                        log::error!("Unable to read function: {}", error);
-                        return Err(error);
-                    }
-                };
+                let _: PhantomData<comdat::Comdat> =
+                    match self.process_unabbrev_record(bitcode, record) {
+                        Ok(marker) => marker,
+                        Err(error) => {
+                            log::error!("Unable to read function: {}", error);
+                            return Err(error);
+                        }
+                    };
 
                 return Ok(PhantomData::default());
             }

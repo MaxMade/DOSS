@@ -349,17 +349,16 @@ impl<'a> ProcessRecord<Type> for bitcode_reader::BitcodeReader<'a> {
     /// * `record`: Abbreviated record
     fn process_abbrev_record(
         &mut self,
+        bitcode: &mut Bitcode,
         record: record::AbbreviatedRecord,
     ) -> Result<core::marker::PhantomData<Type>, error::ParserError> {
-        let mut bitcode = self.bitcode.take().unwrap();
-
         /* Parse record code */
         let code = match record.values.get(0) {
             Some(code) => code,
             None => {
                 let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!("Unable to parse code of module entry: {}", error);
-                self.bitcode = Some(bitcode);
+
                 return Err(error);
             }
         };
@@ -368,7 +367,7 @@ impl<'a> ProcessRecord<Type> for bitcode_reader::BitcodeReader<'a> {
             _ => {
                 let error = error::ParserError::InvalidRecordOperandType;
                 log::error!("Unable to parse code of module entry: {}", error);
-                self.bitcode = Some(bitcode);
+
                 return Err(error);
             }
         };
@@ -376,7 +375,7 @@ impl<'a> ProcessRecord<Type> for bitcode_reader::BitcodeReader<'a> {
             Ok(code) => code,
             Err(error) => {
                 log::error!("Unable to parse code of module entry: {}", error);
-                self.bitcode = Some(bitcode);
+
                 return Err(error);
             }
         };
@@ -397,7 +396,7 @@ impl<'a> ProcessRecord<Type> for bitcode_reader::BitcodeReader<'a> {
                     None => {
                         let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to read pointer type of type entry: {}", error);
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -407,12 +406,12 @@ impl<'a> ProcessRecord<Type> for bitcode_reader::BitcodeReader<'a> {
                     _ => {
                         let error = error::ParserError::InvalidRecordOperandType;
                         log::error!("Unable to read pointer type of type entry: {}", error);
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
 
-                let ty = self.get_or_create_type(&mut bitcode, ty_idx);
+                let ty = self.get_or_create_type(bitcode, ty_idx);
 
                 /* Parse address space */
                 let addr_space = match record.values.get(2) {
@@ -420,7 +419,7 @@ impl<'a> ProcessRecord<Type> for bitcode_reader::BitcodeReader<'a> {
                     None => {
                         let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to read address space of type entry: {}", error);
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -430,7 +429,7 @@ impl<'a> ProcessRecord<Type> for bitcode_reader::BitcodeReader<'a> {
                     _ => {
                         let error = error::ParserError::UnknownType;
                         log::error!("Unable to read pointer type of type entry: {}", error);
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -439,8 +438,8 @@ impl<'a> ProcessRecord<Type> for bitcode_reader::BitcodeReader<'a> {
                 log::debug!("{}", pointer);
 
                 let pointer = TypeInternalRef::new(pointer);
-                self.add_type_definition(&mut bitcode, pointer);
-                self.bitcode = Some(bitcode);
+                self.add_type_definition(bitcode, pointer);
+
                 return Ok(PhantomData::default());
             }
             codes::type_code::TypeCode::Half => todo!("TODO: Implement Half"),
@@ -451,7 +450,7 @@ impl<'a> ProcessRecord<Type> for bitcode_reader::BitcodeReader<'a> {
                     None => {
                         let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to read array length of type entry: {}", error);
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -462,7 +461,7 @@ impl<'a> ProcessRecord<Type> for bitcode_reader::BitcodeReader<'a> {
                     _ => {
                         let error = error::ParserError::InvalidRecordOperandType;
                         log::error!("Unable to read array length of type entry: {}", error);
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -473,7 +472,7 @@ impl<'a> ProcessRecord<Type> for bitcode_reader::BitcodeReader<'a> {
                     None => {
                         let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to read array type of type entry: {}", error);
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -484,19 +483,19 @@ impl<'a> ProcessRecord<Type> for bitcode_reader::BitcodeReader<'a> {
                     _ => {
                         let error = error::ParserError::InvalidRecordOperandType;
                         log::error!("Unable to read array type of type entry: {}", error);
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
 
-                let ty = self.get_or_create_type(&mut bitcode, ty_idx);
+                let ty = self.get_or_create_type(bitcode, ty_idx);
 
                 let array = Type::Array { len, ty };
                 log::debug!("{}", array);
 
                 let array = TypeInternalRef::new(array);
-                self.add_type_definition(&mut bitcode, array);
-                self.bitcode = Some(bitcode);
+                self.add_type_definition(bitcode, array);
+
                 return Ok(PhantomData::default());
             }
             codes::type_code::TypeCode::Vector => todo!("TODO: Implement Vector"),
@@ -508,8 +507,8 @@ impl<'a> ProcessRecord<Type> for bitcode_reader::BitcodeReader<'a> {
                 log::debug!("{}", metadata);
 
                 let metadata = TypeInternalRef::new(metadata);
-                self.add_type_definition(&mut bitcode, metadata);
-                self.bitcode = Some(bitcode);
+                self.add_type_definition(bitcode, metadata);
+
                 return Ok(PhantomData::default());
             }
             codes::type_code::TypeCode::X86MMX => todo!("TODO: Implement X86MMX"),
@@ -520,7 +519,7 @@ impl<'a> ProcessRecord<Type> for bitcode_reader::BitcodeReader<'a> {
                     None => {
                         let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to read packed flag of type entry: {}", error);
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -530,7 +529,7 @@ impl<'a> ProcessRecord<Type> for bitcode_reader::BitcodeReader<'a> {
                     _ => {
                         let error = error::ParserError::InvalidRecordOperandType;
                         log::error!("Unable to read packed flag of type entry: {}", error);
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -544,7 +543,7 @@ impl<'a> ProcessRecord<Type> for bitcode_reader::BitcodeReader<'a> {
                             "Unable to read struct member types of type entry: {}",
                             error
                         );
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -557,7 +556,7 @@ impl<'a> ProcessRecord<Type> for bitcode_reader::BitcodeReader<'a> {
                             "Unable to read struct member types of type entry: {}",
                             error
                         );
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -568,7 +567,7 @@ impl<'a> ProcessRecord<Type> for bitcode_reader::BitcodeReader<'a> {
                         record::AbbreviatedRecordOperand::LiteralOperand { value }
                         | record::AbbreviatedRecordOperand::FixedWidthOperand { value }
                         | record::AbbreviatedRecordOperand::VariableWidthOperand { value } => {
-                            let ty = self.get_or_create_type(&mut bitcode, *value);
+                            let ty = self.get_or_create_type(bitcode, *value);
 
                             member_types.push(ty);
                         }
@@ -576,7 +575,7 @@ impl<'a> ProcessRecord<Type> for bitcode_reader::BitcodeReader<'a> {
                         _ => {
                             let error = error::ParserError::InvalidRecordOperandType;
                             log::error!("Unable to read member type of type entry: {}", error);
-                            self.bitcode = Some(bitcode);
+
                             return Err(error);
                         }
                     }
@@ -590,8 +589,8 @@ impl<'a> ProcessRecord<Type> for bitcode_reader::BitcodeReader<'a> {
                 log::debug!("{}", structure);
 
                 let structure = TypeInternalRef::new(structure);
-                self.add_type_definition(&mut bitcode, structure);
-                self.bitcode = Some(bitcode);
+                self.add_type_definition(bitcode, structure);
+
                 return Ok(PhantomData::default());
             }
             codes::type_code::TypeCode::StructName => {
@@ -601,7 +600,7 @@ impl<'a> ProcessRecord<Type> for bitcode_reader::BitcodeReader<'a> {
                     None => {
                         let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to read name of type entry: {}", error);
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -611,7 +610,7 @@ impl<'a> ProcessRecord<Type> for bitcode_reader::BitcodeReader<'a> {
                     _ => {
                         let error = error::ParserError::InvalidRecordOperandType;
                         log::error!("Unable to read name of type entry: {}", error);
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -626,14 +625,14 @@ impl<'a> ProcessRecord<Type> for bitcode_reader::BitcodeReader<'a> {
                         _ => {
                             let error = error::ParserError::InvalidRecordOperandType;
                             log::error!("Unable to read name of type entry: {}", error);
-                            self.bitcode = Some(bitcode);
+
                             return Err(error);
                         }
                     }
                 }
 
                 self.current_name_struct_type = Some(name);
-                self.bitcode = Some(bitcode);
+
                 return Ok(PhantomData::default());
             }
             codes::type_code::TypeCode::StructNamed => {
@@ -643,7 +642,7 @@ impl<'a> ProcessRecord<Type> for bitcode_reader::BitcodeReader<'a> {
                     None => {
                         let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to read packed flag of type entry: {}", error);
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -653,7 +652,7 @@ impl<'a> ProcessRecord<Type> for bitcode_reader::BitcodeReader<'a> {
                     _ => {
                         let error = error::ParserError::InvalidRecordOperandType;
                         log::error!("Unable to read packed flag of type entry: {}", error);
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -667,7 +666,7 @@ impl<'a> ProcessRecord<Type> for bitcode_reader::BitcodeReader<'a> {
                             "Unable to read struct member types of type entry: {}",
                             error
                         );
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -680,7 +679,7 @@ impl<'a> ProcessRecord<Type> for bitcode_reader::BitcodeReader<'a> {
                             "Unable to read struct member types of type entry: {}",
                             error
                         );
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -691,7 +690,7 @@ impl<'a> ProcessRecord<Type> for bitcode_reader::BitcodeReader<'a> {
                         record::AbbreviatedRecordOperand::LiteralOperand { value }
                         | record::AbbreviatedRecordOperand::FixedWidthOperand { value }
                         | record::AbbreviatedRecordOperand::VariableWidthOperand { value } => {
-                            let ty = self.get_or_create_type(&mut bitcode, *value);
+                            let ty = self.get_or_create_type(bitcode, *value);
 
                             member_types.push(ty);
                         }
@@ -699,7 +698,7 @@ impl<'a> ProcessRecord<Type> for bitcode_reader::BitcodeReader<'a> {
                         _ => {
                             let error = error::ParserError::InvalidRecordOperandType;
                             log::error!("Unable to read member type of type entry: {}", error);
-                            self.bitcode = Some(bitcode);
+
                             return Err(error);
                         }
                     }
@@ -716,8 +715,8 @@ impl<'a> ProcessRecord<Type> for bitcode_reader::BitcodeReader<'a> {
                 log::debug!("{}", structure);
 
                 let structure = TypeInternalRef::new(structure);
-                self.add_type_definition(&mut bitcode, structure);
-                self.bitcode = Some(bitcode);
+                self.add_type_definition(bitcode, structure);
+
                 return Ok(PhantomData::default());
             }
             codes::type_code::TypeCode::Function => {
@@ -727,7 +726,7 @@ impl<'a> ProcessRecord<Type> for bitcode_reader::BitcodeReader<'a> {
                     None => {
                         let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to read variadic flag of type entry: {}", error);
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -737,7 +736,7 @@ impl<'a> ProcessRecord<Type> for bitcode_reader::BitcodeReader<'a> {
                     _ => {
                         let error = error::ParserError::InvalidRecordOperandType;
                         log::error!("Unable to read variadic flag of type entry: {}", error);
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -751,7 +750,7 @@ impl<'a> ProcessRecord<Type> for bitcode_reader::BitcodeReader<'a> {
                             "Unable to read function return/parameter types of type entry: {}",
                             error
                         );
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -764,7 +763,7 @@ impl<'a> ProcessRecord<Type> for bitcode_reader::BitcodeReader<'a> {
                             "Unable to read function return/parameter types of type entry: {}",
                             error
                         );
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -776,7 +775,7 @@ impl<'a> ProcessRecord<Type> for bitcode_reader::BitcodeReader<'a> {
                         "Unable to read function return type of type entry: {}",
                         error
                     );
-                    self.bitcode = Some(bitcode);
+
                     return Err(error);
                 }
 
@@ -786,7 +785,7 @@ impl<'a> ProcessRecord<Type> for bitcode_reader::BitcodeReader<'a> {
                         record::AbbreviatedRecordOperand::LiteralOperand { value }
                         | record::AbbreviatedRecordOperand::FixedWidthOperand { value }
                         | record::AbbreviatedRecordOperand::VariableWidthOperand { value } => {
-                            let ty = self.get_or_create_type(&mut bitcode, *value);
+                            let ty = self.get_or_create_type(bitcode, *value);
 
                             ret_param_types.push(ty);
                         }
@@ -797,7 +796,7 @@ impl<'a> ProcessRecord<Type> for bitcode_reader::BitcodeReader<'a> {
                                 "Unable to read function return/parameter type of type entry: {}",
                                 error
                             );
-                            self.bitcode = Some(bitcode);
+
                             return Err(error);
                         }
                     }
@@ -811,8 +810,8 @@ impl<'a> ProcessRecord<Type> for bitcode_reader::BitcodeReader<'a> {
                 log::debug!("{}", function);
 
                 let function = TypeInternalRef::new(function);
-                self.add_type_definition(&mut bitcode, function);
-                self.bitcode = Some(bitcode);
+                self.add_type_definition(bitcode, function);
+
                 return Ok(PhantomData::default());
             }
             codes::type_code::TypeCode::Token => todo!("TODO: Implement Token"),
@@ -828,7 +827,7 @@ impl<'a> ProcessRecord<Type> for bitcode_reader::BitcodeReader<'a> {
                             "Unable to read address space field of OpaquePointer for type entry: {}",
                             error
                         );
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -843,7 +842,7 @@ impl<'a> ProcessRecord<Type> for bitcode_reader::BitcodeReader<'a> {
                             "Unable to read address space field of OpaquePointer for type entry: {}",
                             error
                         );
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -852,8 +851,8 @@ impl<'a> ProcessRecord<Type> for bitcode_reader::BitcodeReader<'a> {
                 log::debug!("{}", opaque_ptr);
 
                 let opaque_ptr = TypeInternalRef::new(opaque_ptr);
-                self.add_type_definition(&mut bitcode, opaque_ptr);
-                self.bitcode = Some(bitcode);
+                self.add_type_definition(bitcode, opaque_ptr);
+
                 return Ok(PhantomData::default());
             }
         }
@@ -866,16 +865,15 @@ impl<'a> ProcessRecord<Type> for bitcode_reader::BitcodeReader<'a> {
     /// * `record`: Unabbreviated record
     fn process_unabbrev_record(
         &mut self,
+        bitcode: &mut Bitcode,
         record: record::UnabbreviatedRecord,
     ) -> Result<core::marker::PhantomData<Type>, error::ParserError> {
-        let mut bitcode = self.bitcode.take().unwrap();
-
         /* Parse record code */
         let code = match codes::type_code::TypeCode::try_from(record.code) {
             Ok(code) => code,
             Err(error) => {
                 log::error!("Unable to parse code of module entry: {}", error);
-                self.bitcode = Some(bitcode);
+
                 return Err(error);
             }
         };
@@ -888,14 +886,14 @@ impl<'a> ProcessRecord<Type> for bitcode_reader::BitcodeReader<'a> {
                     None => {
                         let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to parse len of type number of entries: {}", error);
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
 
                 let numentry = Type::Numentry { len };
                 log::debug!("{}", numentry);
-                self.bitcode = Some(bitcode);
+
                 return Ok(PhantomData::default());
             }
             codes::type_code::TypeCode::Void => {
@@ -903,8 +901,8 @@ impl<'a> ProcessRecord<Type> for bitcode_reader::BitcodeReader<'a> {
                 log::debug!("{}", void);
 
                 let void = TypeInternalRef::new(void);
-                self.add_type_definition(&mut bitcode, void);
-                self.bitcode = Some(bitcode);
+                self.add_type_definition(bitcode, void);
+
                 return Ok(PhantomData::default());
             }
             codes::type_code::TypeCode::Float => {
@@ -912,8 +910,8 @@ impl<'a> ProcessRecord<Type> for bitcode_reader::BitcodeReader<'a> {
                 log::debug!("{}", float);
 
                 let float = TypeInternalRef::new(float);
-                self.add_type_definition(&mut bitcode, float);
-                self.bitcode = Some(bitcode);
+                self.add_type_definition(bitcode, float);
+
                 return Ok(PhantomData::default());
             }
             codes::type_code::TypeCode::Double => {
@@ -921,8 +919,8 @@ impl<'a> ProcessRecord<Type> for bitcode_reader::BitcodeReader<'a> {
                 log::debug!("{}", double);
 
                 let double = TypeInternalRef::new(double);
-                self.add_type_definition(&mut bitcode, double);
-                self.bitcode = Some(bitcode);
+                self.add_type_definition(bitcode, double);
+
                 return Ok(PhantomData::default());
             }
             codes::type_code::TypeCode::Label => {
@@ -930,8 +928,8 @@ impl<'a> ProcessRecord<Type> for bitcode_reader::BitcodeReader<'a> {
                 log::debug!("{}", label);
 
                 let label = TypeInternalRef::new(label);
-                self.add_type_definition(&mut bitcode, label);
-                self.bitcode = Some(bitcode);
+                self.add_type_definition(bitcode, label);
+
                 return Ok(PhantomData::default());
             }
             codes::type_code::TypeCode::Opaque => {
@@ -941,7 +939,7 @@ impl<'a> ProcessRecord<Type> for bitcode_reader::BitcodeReader<'a> {
                     None => {
                         let error = error::ParserError::UnknownType;
                         log::error!("Unable to parse name of opaque type: {}", error);
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -950,8 +948,8 @@ impl<'a> ProcessRecord<Type> for bitcode_reader::BitcodeReader<'a> {
                 log::debug!("{}", opaque);
 
                 let opaque = TypeInternalRef::new(opaque);
-                self.add_type_definition(&mut bitcode, opaque);
-                self.bitcode = Some(bitcode);
+                self.add_type_definition(bitcode, opaque);
+
                 return Ok(PhantomData::default());
             }
             codes::type_code::TypeCode::Integer => {
@@ -960,7 +958,7 @@ impl<'a> ProcessRecord<Type> for bitcode_reader::BitcodeReader<'a> {
                     None => {
                         let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to parse integer type: {}", error);
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -969,8 +967,8 @@ impl<'a> ProcessRecord<Type> for bitcode_reader::BitcodeReader<'a> {
                 log::debug!("{}", integer);
 
                 let integer = TypeInternalRef::new(integer);
-                self.add_type_definition(&mut bitcode, integer);
-                self.bitcode = Some(bitcode);
+                self.add_type_definition(bitcode, integer);
+
                 return Ok(PhantomData::default());
             }
             codes::type_code::TypeCode::Pointer => todo!("TODO: Implement Pointer"),
@@ -985,8 +983,8 @@ impl<'a> ProcessRecord<Type> for bitcode_reader::BitcodeReader<'a> {
                 log::debug!("{}", metadata);
 
                 let metadata = TypeInternalRef::new(metadata);
-                self.add_type_definition(&mut bitcode, metadata);
-                self.bitcode = Some(bitcode);
+                self.add_type_definition(bitcode, metadata);
+
                 return Ok(PhantomData::default());
             }
             codes::type_code::TypeCode::X86MMX => todo!("TODO: Implement X86MMX"),
@@ -998,7 +996,7 @@ impl<'a> ProcessRecord<Type> for bitcode_reader::BitcodeReader<'a> {
                     name.push(character);
                 }
                 self.current_name_struct_type = Some(name);
-                self.bitcode = Some(bitcode);
+
                 return Ok(PhantomData::default());
             }
             codes::type_code::TypeCode::StructNamed => todo!("TODO: Implement StructNamed"),

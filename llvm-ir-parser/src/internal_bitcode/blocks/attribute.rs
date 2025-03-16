@@ -9,6 +9,7 @@ use core::iter::Peekable;
 use core::marker::PhantomData;
 
 use crate::error;
+use crate::internal_bitcode::bitcode::Bitcode;
 use crate::internal_bitcode::record;
 use crate::internal_bitcode::record::ProcessRecord;
 use crate::parser::bitcode_reader;
@@ -943,6 +944,7 @@ impl<'a> ProcessRecord<AttributeGroup> for bitcode_reader::BitcodeReader<'a> {
     /// * [InvalidAttributeCode ](crate::error::ParserError::InvalidAttributeCode)
     fn process_unabbrev_record(
         &mut self,
+        _: &mut Bitcode,
         record: record::UnabbreviatedRecord,
     ) -> Result<core::marker::PhantomData<AttributeGroup>, error::ParserError> {
         /* Read group id */

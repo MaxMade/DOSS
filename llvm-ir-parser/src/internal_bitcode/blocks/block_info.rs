@@ -4,6 +4,7 @@ use core::convert::TryFrom;
 use core::marker::PhantomData;
 
 use crate::error;
+use crate::internal_bitcode::bitcode::Bitcode;
 use crate::internal_bitcode::record;
 use crate::internal_bitcode::record::ProcessRecord;
 use crate::parser::bitcode_reader;
@@ -30,6 +31,7 @@ impl<'a> ProcessRecord<BlockInfo> for bitcode_reader::BitcodeReader<'a> {
     /// See [UnexpectedAbbreviatedRecord](https://www.llvm.org/docs/BitCodeFormat.html#blockinfo-block).
     fn process_unabbrev_record(
         &mut self,
+        _: &mut Bitcode,
         record: record::UnabbreviatedRecord,
     ) -> Result<core::marker::PhantomData<BlockInfo>, error::ParserError> {
         /* Parse record code */

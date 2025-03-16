@@ -14,6 +14,7 @@ use core::fmt::Display;
 use core::marker::PhantomData;
 
 use crate::error;
+use crate::internal_bitcode::bitcode::Bitcode;
 use crate::internal_bitcode::operand;
 use crate::internal_bitcode::record;
 use crate::internal_bitcode::record::ProcessRecord;
@@ -184,10 +185,9 @@ impl<'a> ProcessRecord<AtomicLoad> for bitcode_reader::BitcodeReader<'a> {
     /// * [UnknownFunction](crate::error::ParserError::UnknownFunction)
     fn process_unabbrev_record(
         &mut self,
+        bitcode: &mut Bitcode,
         record: record::UnabbreviatedRecord,
     ) -> Result<core::marker::PhantomData<AtomicLoad>, error::ParserError> {
-        let mut bitcode = self.bitcode.take().unwrap();
-
         /* Get surrounding function */
         let function = match bitcode.functions.get(self.current_function_idx) {
             Some(function) => function.clone(),
@@ -197,7 +197,7 @@ impl<'a> ProcessRecord<AtomicLoad> for bitcode_reader::BitcodeReader<'a> {
                     "Unable to allocate local variable for result of load atomic: {}",
                     error
                 );
-                self.bitcode = Some(bitcode);
+
                 return Err(error);
             }
         };
@@ -211,7 +211,7 @@ impl<'a> ProcessRecord<AtomicLoad> for bitcode_reader::BitcodeReader<'a> {
                     "Unable to process source operand of load atomic instruction: {}",
                     error
                 );
-                self.bitcode = Some(bitcode);
+
                 return Err(error);
             }
         };
@@ -224,7 +224,7 @@ impl<'a> ProcessRecord<AtomicLoad> for bitcode_reader::BitcodeReader<'a> {
                     "Unable to process source operand of load atomic instruction: {}",
                     error
                 );
-                self.bitcode = Some(bitcode);
+
                 return Err(error);
             }
         };
@@ -238,16 +238,16 @@ impl<'a> ProcessRecord<AtomicLoad> for bitcode_reader::BitcodeReader<'a> {
                     "Unable to process destination type of load atomic instruction: {}",
                     error
                 );
-                self.bitcode = Some(bitcode);
+
                 return Err(error);
             }
         };
-        let dst_type = match self.get_type(&mut bitcode, dst_type) {
+        let dst_type = match self.get_type(bitcode, dst_type) {
             Some(dst_type) => dst_type,
             None => {
                 let error = error::ParserError::UnknownType;
                 log::error!("Unable to process function type of call: {}", error);
-                self.bitcode = Some(bitcode);
+
                 return Err(error);
             }
         };
@@ -258,7 +258,7 @@ impl<'a> ProcessRecord<AtomicLoad> for bitcode_reader::BitcodeReader<'a> {
             None => {
                 let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!("Unable to read alignment of load atomic: {}", error);
-                self.bitcode = Some(bitcode);
+
                 return Err(error);
             }
         };
@@ -269,7 +269,7 @@ impl<'a> ProcessRecord<AtomicLoad> for bitcode_reader::BitcodeReader<'a> {
             None => {
                 let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!("Unable to read volatile flag of load atomic: {}", error);
-                self.bitcode = Some(bitcode);
+
                 return Err(error);
             }
         };
@@ -280,7 +280,7 @@ impl<'a> ProcessRecord<AtomicLoad> for bitcode_reader::BitcodeReader<'a> {
             None => {
                 let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!("Unable to read ordering flag of load atomic: {}", error);
-                self.bitcode = Some(bitcode);
+
                 return Err(error);
             }
         };
@@ -289,7 +289,7 @@ impl<'a> ProcessRecord<AtomicLoad> for bitcode_reader::BitcodeReader<'a> {
             Ok(ordering) => ordering,
             Err(error) => {
                 log::error!("Unable to process ordering flag of load atomic: {}", error);
-                self.bitcode = Some(bitcode);
+
                 return Err(error);
             }
         };
@@ -300,7 +300,7 @@ impl<'a> ProcessRecord<AtomicLoad> for bitcode_reader::BitcodeReader<'a> {
             None => {
                 let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!("Unable to read sync scope ID of load atomic: {}", error);
-                self.bitcode = Some(bitcode);
+
                 return Err(error);
             }
         };
@@ -309,7 +309,7 @@ impl<'a> ProcessRecord<AtomicLoad> for bitcode_reader::BitcodeReader<'a> {
             Ok(ssid) => ssid,
             Err(error) => {
                 log::error!("Unable to process sync scope ID of load atomic: {}", error);
-                self.bitcode = Some(bitcode);
+
                 return Err(error);
             }
         };
@@ -322,7 +322,7 @@ impl<'a> ProcessRecord<AtomicLoad> for bitcode_reader::BitcodeReader<'a> {
                     "Unable to allocate local variable for result of load atomic: {}",
                     error
                 );
-                self.bitcode = Some(bitcode);
+
                 return Err(error);
             }
         };
@@ -345,7 +345,6 @@ impl<'a> ProcessRecord<AtomicLoad> for bitcode_reader::BitcodeReader<'a> {
         bitcode.instructions.push(load_atomic.clone());
         function.as_mut().add_instruction(load_atomic);
 
-        self.bitcode = Some(bitcode);
         return Ok(PhantomData::default());
     }
 }

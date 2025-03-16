@@ -12,6 +12,7 @@ use core::fmt::Display;
 use core::marker::PhantomData;
 
 use crate::error;
+use crate::internal_bitcode::bitcode::Bitcode;
 use crate::internal_bitcode::instructions::instruction;
 use crate::internal_bitcode::operand;
 use crate::internal_bitcode::record;
@@ -148,10 +149,9 @@ impl<'a> ProcessRecord<Ret> for bitcode_reader::BitcodeReader<'a> {
     /// * [UnknownFunction](crate::error::ParserError::UnknownFunction)
     fn process_abbrev_record(
         &mut self,
+        bitcode: &mut Bitcode,
         record: record::AbbreviatedRecord,
     ) -> Result<core::marker::PhantomData<Ret>, error::ParserError> {
-        let mut bitcode = self.bitcode.take().unwrap();
-
         /* Get surrounding function */
         let function = match bitcode.functions.get(self.current_function_idx) {
             Some(function) => function.clone(),
@@ -161,7 +161,7 @@ impl<'a> ProcessRecord<Ret> for bitcode_reader::BitcodeReader<'a> {
                     "Unable to allocate local variable for result of ret: {}",
                     error
                 );
-                self.bitcode = Some(bitcode);
+
                 return Err(error);
             }
         };
@@ -188,7 +188,7 @@ impl<'a> ProcessRecord<Ret> for bitcode_reader::BitcodeReader<'a> {
                             "Unable to process ret instruction (without operand): {}",
                             error
                         );
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 }
@@ -196,7 +196,7 @@ impl<'a> ProcessRecord<Ret> for bitcode_reader::BitcodeReader<'a> {
                 let ret = instruction::InstructionInternalRef::new(ret);
                 bitcode.instructions.push(ret.clone());
                 function.as_mut().add_instruction(ret);
-                self.bitcode = Some(bitcode);
+
                 return Ok(PhantomData::default());
             }
         };
@@ -206,7 +206,7 @@ impl<'a> ProcessRecord<Ret> for bitcode_reader::BitcodeReader<'a> {
             _ => {
                 let error = error::ParserError::InvalidRecordOperandType;
                 log::error!("Unable to read operand of ret: {}", error);
-                self.bitcode = Some(bitcode);
+
                 return Err(error);
             }
         };
@@ -218,7 +218,7 @@ impl<'a> ProcessRecord<Ret> for bitcode_reader::BitcodeReader<'a> {
             None => {
                 let error = error::ParserError::UnknownOperand;
                 log::error!("Unable to read operand of ret: {}", error);
-                self.bitcode = Some(bitcode);
+
                 return Err(error);
             }
         };
@@ -232,7 +232,7 @@ impl<'a> ProcessRecord<Ret> for bitcode_reader::BitcodeReader<'a> {
         //         function.as_ref().typed(),
         //         operand.as_ref().typed()
         //     );
-        //     self.bitcode = Some(bitcode); return Err(error);
+        //      return Err(error);
         // }
 
         let ret = instruction::Instruction::Ret(Ret {
@@ -246,7 +246,6 @@ impl<'a> ProcessRecord<Ret> for bitcode_reader::BitcodeReader<'a> {
         bitcode.instructions.push(ret.clone());
         function.as_mut().add_instruction(ret);
 
-        self.bitcode = Some(bitcode);
         return Ok(PhantomData::default());
     }
 }

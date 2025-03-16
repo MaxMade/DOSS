@@ -11,6 +11,7 @@ use core::fmt::Display;
 use core::marker::PhantomData;
 
 use crate::error;
+use crate::internal_bitcode::bitcode::Bitcode;
 use crate::internal_bitcode::instructions::instruction;
 use crate::internal_bitcode::operand;
 use crate::internal_bitcode::record;
@@ -141,10 +142,9 @@ impl<'a> ProcessRecord<Unreachable> for bitcode_reader::BitcodeReader<'a> {
     /// * [UnknownFunction](crate::error::ParserError::UnknownFunction)
     fn process_abbrev_record(
         &mut self,
+        bitcode: &mut Bitcode,
         _record: record::AbbreviatedRecord,
     ) -> Result<core::marker::PhantomData<Unreachable>, error::ParserError> {
-        let mut bitcode = self.bitcode.take().unwrap();
-
         /* Get surrounding function */
         let function = match bitcode.functions.get(self.current_function_idx) {
             Some(function) => function.clone(),
@@ -154,7 +154,7 @@ impl<'a> ProcessRecord<Unreachable> for bitcode_reader::BitcodeReader<'a> {
                     "Unable to surrounding function for unreachable instruction: {}",
                     error
                 );
-                self.bitcode = Some(bitcode);
+
                 return Err(error);
             }
         };
@@ -169,7 +169,6 @@ impl<'a> ProcessRecord<Unreachable> for bitcode_reader::BitcodeReader<'a> {
         bitcode.instructions.push(unreachable.clone());
         function.as_mut().add_instruction(unreachable);
 
-        self.bitcode = Some(bitcode);
         return Ok(PhantomData::default());
     }
 }

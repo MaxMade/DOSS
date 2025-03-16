@@ -4,6 +4,7 @@ use alloc::string::String;
 use core::marker::PhantomData;
 
 use crate::error;
+use crate::internal_bitcode::bitcode::Bitcode;
 use crate::internal_bitcode::record;
 use crate::internal_bitcode::record::ProcessRecord;
 use crate::parser::bitcode_reader;
@@ -15,6 +16,7 @@ pub enum Symtab {}
 impl<'a> ProcessRecord<Symtab> for bitcode_reader::BitcodeReader<'a> {
     fn process_abbrev_record(
         &mut self,
+        _: &mut Bitcode,
         record: record::AbbreviatedRecord,
     ) -> Result<PhantomData<Symtab>, error::ParserError> {
         let operand = match record.values.get(1) {
