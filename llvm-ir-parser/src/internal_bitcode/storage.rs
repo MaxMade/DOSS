@@ -118,16 +118,6 @@ impl<T> Storage<T> {
         &mut self.0[reference.index]
     }
 
-    /// Get shared reference to element using raw index.
-    pub(crate) fn get_raw(&self, index: usize) -> Option<&T> {
-        self.0.get(index)
-    }
-
-    /// Get exclusive reference to element using raw index.
-    pub(crate) fn get_mut_raw(&mut self, index: usize) -> Option<&mut T> {
-        self.0.get_mut(index)
-    }
-
     /// Get number of elements.
     pub fn num_elements(&self) -> usize {
         self.0.len()
