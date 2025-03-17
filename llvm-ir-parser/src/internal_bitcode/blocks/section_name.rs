@@ -48,5 +48,5 @@ impl<'a> ProcessRecord<SectionName> for bitcode_reader::BitcodeReader<'a> {
     }
 }
 
-/// Mutable-shared section name referene.
+/// [`Index`] into [`Storage<SectionName`](crate::internal_bitcode::storage::Storage).
 pub type SectionNameIndex = Index<SectionName>;

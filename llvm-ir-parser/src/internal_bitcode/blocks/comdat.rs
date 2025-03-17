@@ -7,8 +7,9 @@ use core::marker::PhantomData;
 
 use crate::error;
 use crate::internal_bitcode::bitcode::Bitcode;
+use crate::internal_bitcode::record;
 use crate::internal_bitcode::record::ProcessRecord;
-use crate::internal_bitcode::{record, reference};
+use crate::internal_bitcode::storage::Index;
 use crate::parser::bitcode_reader;
 use crate::parser::codes::comdat_selection_kind_code;
 
@@ -110,13 +111,11 @@ impl<'a> ProcessRecord<Comdat> for bitcode_reader::BitcodeReader<'a> {
             kind: selection_kind,
         };
         log::debug!("{}", comdat);
-
-        let comdat = ComdatInternalRef::new(comdat);
-        bitcode.comdats.push(comdat);
+        bitcode.comdats.add(comdat);
 
         return Ok(PhantomData::default());
     }
 }
 
-/// Type alias for shared (mutable) comdat references.
-pub type ComdatInternalRef = reference::InternalReference<Comdat>;
+/// [`Index`] into [`Storage<Comdat>`](crate::internal_bitcode::storage::Storage).
+pub type ComdatIndex = Index<Comdat>;
