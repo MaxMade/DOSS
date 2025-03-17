@@ -295,9 +295,8 @@ impl<'a> ProcessRecord<Phi> for bitcode_reader::BitcodeReader<'a> {
         });
         log::debug!("{} (XXX: source operands will be resolved later)", phi);
 
-        let phi = instruction::InstructionInternalRef::new(phi);
-        bitcode.instructions.push(phi.clone());
-        function.as_mut().add_instruction(phi);
+        let index = bitcode.instructions.add(phi);
+        function.as_mut().add_instruction(bitcode, index);
 
         return Ok(PhantomData::default());
     }

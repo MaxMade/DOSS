@@ -52,13 +52,14 @@ impl<'a> ProcessRecord<DebugLoc> for bitcode_reader::BitcodeReader<'a> {
         };
 
         /* Get current instruction */
-        let instruction = function.as_ref().last_instruction().unwrap();
+        let instruction_idx = function.as_ref().last_instruction().unwrap();
+        let instruction = &mut bitcode.instructions[instruction_idx];
 
         /* Check for DebugLocAgain: Repeating last instruction */
         if record.code == codes::opcode::FunctionCode::DebugLocAgain as usize {
             /* Add Metadata to last instruction  */
             let metadata = self.current_debug_loc.as_ref().unwrap().clone();
-            instruction.as_mut().set_debug_info(Some(metadata.clone()));
+            instruction.set_debug_info(Some(metadata.clone()));
 
             return Ok(PhantomData::default());
         }
@@ -112,7 +113,7 @@ impl<'a> ProcessRecord<DebugLoc> for bitcode_reader::BitcodeReader<'a> {
         bitcode.metadata.push(metadata.clone());
 
         /* Add Metadata to last instruction  */
-        instruction.as_mut().set_debug_info(Some(metadata.clone()));
+        instruction.set_debug_info(Some(metadata.clone()));
 
         /* Mark as current debug location */
         self.current_debug_loc = Some(metadata.clone());

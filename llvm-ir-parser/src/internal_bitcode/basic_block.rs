@@ -19,7 +19,7 @@ pub struct BasicBlock {
     /// Basic Block ID.
     pub(crate) id: BasicBlockID,
     /// List of instructions.
-    pub instructions: Vec<instruction::InstructionInternalRef>,
+    pub instructions: Vec<instruction::InstructionIndex>,
     /// List of (direct) preceding basic blocks.
     pub(crate) predecessors: BTreeSet<usize>,
     /// List of (direct) succeeding basic blocks.

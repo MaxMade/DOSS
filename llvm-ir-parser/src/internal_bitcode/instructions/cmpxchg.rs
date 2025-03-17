@@ -422,9 +422,8 @@ impl<'a> ProcessRecord<CompareExchange> for bitcode_reader::BitcodeReader<'a> {
         });
         log::debug!("{}", cmpxchg);
 
-        let cmpxchg = instruction::InstructionInternalRef::new(cmpxchg);
-        bitcode.instructions.push(cmpxchg.clone());
-        function.as_mut().add_instruction(cmpxchg);
+        let index = bitcode.instructions.add(cmpxchg);
+        function.as_mut().add_instruction(bitcode, index);
 
         return Ok(PhantomData::default());
     }

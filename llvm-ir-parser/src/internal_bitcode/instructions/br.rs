@@ -246,9 +246,8 @@ impl<'a> ProcessRecord<Br> for bitcode_reader::BitcodeReader<'a> {
                 }
             };
 
-            let br = instruction::InstructionInternalRef::new(br);
-            bitcode.instructions.push(br.clone());
-            function.as_mut().add_instruction(br);
+            let index = bitcode.instructions.add(br);
+            function.as_mut().add_instruction(bitcode, index);
 
             return Ok(PhantomData::default());
         } else if record.operands.len() == 3 {
@@ -317,9 +316,8 @@ impl<'a> ProcessRecord<Br> for bitcode_reader::BitcodeReader<'a> {
                 }
             };
 
-            let br = instruction::InstructionInternalRef::new(br);
-            bitcode.instructions.push(br.clone());
-            function.as_mut().add_instruction(br);
+            let index = bitcode.instructions.add(br);
+            function.as_mut().add_instruction(bitcode, index);
 
             return Ok(PhantomData::default());
         }

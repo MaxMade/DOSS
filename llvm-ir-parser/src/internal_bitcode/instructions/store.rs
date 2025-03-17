@@ -276,9 +276,8 @@ impl<'a> ProcessRecord<Store> for bitcode_reader::BitcodeReader<'a> {
             }
         };
 
-        let store = instruction::InstructionInternalRef::new(store);
-        bitcode.instructions.push(store.clone());
-        function.as_mut().add_instruction(store);
+        let index = bitcode.instructions.add(store);
+        function.as_mut().add_instruction(bitcode, index);
 
         return Ok(PhantomData::default());
     }

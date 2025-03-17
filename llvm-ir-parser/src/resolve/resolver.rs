@@ -21,8 +21,7 @@ use crate::internal_bitcode::blocks::metadata::MetadataInternalRef;
 use crate::internal_bitcode::blocks::r#type::Type as InternalType;
 use crate::internal_bitcode::blocks::r#type::TypeInternalRef;
 use crate::internal_bitcode::blocks::section_name::SectionNameIndex;
-use crate::internal_bitcode::instructions::instruction::Instruction as InternalInstruction;
-use crate::internal_bitcode::instructions::instruction::InstructionInternalRef;
+use crate::internal_bitcode::instructions::instruction::InstructionIndex;
 use crate::internal_bitcode::local_variable::LocalVariable as InternalLocalVariable;
 use crate::internal_bitcode::local_variable::LocalVariableInternalRef;
 use crate::internal_bitcode::operand::OperandInternalRef;
@@ -85,8 +84,7 @@ pub struct BitcodeResolver {
     pub(in crate::resolve) global_variables:
         BTreeMap<LookupWrapper<InternalGlobalVariable>, GlobalVariableRef>,
 
-    pub(in crate::resolve) instructions:
-        BTreeMap<LookupWrapper<InternalInstruction>, InstructionRef>,
+    pub(in crate::resolve) instructions: BTreeMap<InstructionIndex, InstructionRef>,
 
     pub(in crate::resolve) local_variables:
         BTreeMap<LookupWrapper<InternalLocalVariable>, LocalVariableRef>,
@@ -150,11 +148,11 @@ impl BitcodeResolver {
             self.resolve_function_operand(&internal_bitcode, function.clone());
         }
 
-        let instructions: Vec<_> = internal_bitcode
-            .instructions
-            .iter()
-            .map(|instr| self.resolve_instruction(&internal_bitcode, instr.clone()))
-            .collect();
+        let mut instructions = Vec::with_capacity(internal_bitcode.instructions.num_elements());
+        internal_bitcode.instructions.for_each(|index, _| {
+            let instruction = self.resolve_instruction(&internal_bitcode, index);
+            instructions.push(instruction);
+        });
 
         let assembler: Vec<_> = internal_bitcode
             .assembler
@@ -320,16 +318,13 @@ impl BitcodeResolver {
     pub fn resolve_instruction(
         &mut self,
         internal_bitcode: &InternalBitcode,
-        internal_reference: InstructionInternalRef,
+        index: InstructionIndex,
     ) -> InstructionRef {
-        if let Some(reference) = self
-            .instructions
-            .get(&LookupWrapper::new(internal_reference.clone()))
-        {
+        if let Some(reference) = self.instructions.get(&index) {
             return reference.clone();
         }
 
-        return self.create_and_resolve_instruction(internal_bitcode, internal_reference);
+        return self.create_and_resolve_instruction(internal_bitcode, index);
     }
 
     /// Resolve `LocalVariableInternalRef`.

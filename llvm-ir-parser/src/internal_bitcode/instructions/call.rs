@@ -421,12 +421,12 @@ impl<'a> ProcessRecord<Call> for bitcode_reader::BitcodeReader<'a> {
         {
             if let operand::Operand::Constant(constant) = &*parameter_operand.clone().as_ref() {
                 if let constant::Constant::CeCast { .. } = &*constant.clone().as_ref() {
-                    let cast_instruction = match self.convert_implicit_cast(
+                    let cast_instruction_idx = match self.convert_implicit_cast(
                         bitcode,
                         constant.clone(),
                         parameter_ty.clone(),
                     ) {
-                        Ok(cast_instruction) => cast_instruction,
+                        Ok(cast_instruction_idx) => cast_instruction_idx,
                         Err(error) => {
                             log::error!(
                                 "Unable to convert constant cast to explicit cast instruction: {}",
@@ -437,7 +437,8 @@ impl<'a> ProcessRecord<Call> for bitcode_reader::BitcodeReader<'a> {
                         }
                     };
 
-                    match &*cast_instruction.as_ref() {
+                    let cast_instruction = bitcode.instructions.get(cast_instruction_idx);
+                    match cast_instruction {
                         instruction::Instruction::CastOp(cast_instruction) => {
                             /* Update parameter */
                             *parameter_operand = cast_instruction.dst_operand.clone();
@@ -457,9 +458,10 @@ impl<'a> ProcessRecord<Call> for bitcode_reader::BitcodeReader<'a> {
         for parameter_operand in parameter_operands.iter_mut() {
             if let operand::Operand::Constant(constant) = &*parameter_operand.clone().as_ref() {
                 if let constant::Constant::CeInboundsGep { .. } = &*constant.clone().as_ref() {
-                    let gep_instruction = match self.convert_implicit_gep(bitcode, constant.clone())
+                    let gep_instruction_idx = match self
+                        .convert_implicit_gep(bitcode, constant.clone())
                     {
-                        Ok(gep_instruction) => gep_instruction,
+                        Ok(gep_instruction_idx) => gep_instruction_idx,
                         Err(error) => {
                             log::error!(
                                     "Unable to convert constant inbounds getelementptr to explicit getelementptr instruction: {}",
@@ -470,7 +472,8 @@ impl<'a> ProcessRecord<Call> for bitcode_reader::BitcodeReader<'a> {
                         }
                     };
 
-                    match &*gep_instruction.as_ref() {
+                    let gep_instruction = bitcode.instructions.get(gep_instruction_idx);
+                    match gep_instruction {
                         instruction::Instruction::Gep(gep_instruction) => {
                             /* Update parameter */
                             *parameter_operand = gep_instruction.dst_operand.clone();
@@ -545,9 +548,8 @@ impl<'a> ProcessRecord<Call> for bitcode_reader::BitcodeReader<'a> {
         });
         log::debug!("{}", call);
 
-        let call = instruction::InstructionInternalRef::new(call);
-        bitcode.instructions.push(call.clone());
-        function.as_mut().add_instruction(call);
+        let index = bitcode.instructions.add(call);
+        function.as_mut().add_instruction(bitcode, index);
 
         return Ok(PhantomData::default());
     }

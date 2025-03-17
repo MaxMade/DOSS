@@ -326,9 +326,8 @@ impl<'a> ProcessRecord<Alloca> for bitcode_reader::BitcodeReader<'a> {
         });
         log::debug!("{}", alloca);
 
-        let alloca = instruction::InstructionInternalRef::new(alloca);
-        bitcode.instructions.push(alloca.clone());
-        function.as_mut().add_instruction(alloca);
+        let index = bitcode.instructions.add(alloca);
+        function.as_mut().add_instruction(bitcode, index);
 
         return Ok(PhantomData::default());
     }

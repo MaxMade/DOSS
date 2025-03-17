@@ -357,9 +357,8 @@ impl<'a> ProcessRecord<AtomicRMW> for bitcode_reader::BitcodeReader<'a> {
         });
         log::debug!("{}", atomicrmw);
 
-        let atomicrmw = instruction::InstructionInternalRef::new(atomicrmw);
-        bitcode.instructions.push(atomicrmw.clone());
-        function.as_mut().add_instruction(atomicrmw);
+        let index = bitcode.instructions.add(atomicrmw);
+        function.as_mut().add_instruction(bitcode, index);
 
         return Ok(PhantomData::default());
     }
