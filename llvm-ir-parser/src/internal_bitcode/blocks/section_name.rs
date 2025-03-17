@@ -48,5 +48,5 @@ impl<'a> ProcessRecord<SectionName> for bitcode_reader::BitcodeReader<'a> {
     }
 }
 
-/// [`Index`] into [`Storage<SectionName`](crate::internal_bitcode::storage::Storage).
+/// [`Index`] into [`Storage<SectionName>`](crate::internal_bitcode::storage::Storage).
 pub type SectionNameIndex = Index<SectionName>;

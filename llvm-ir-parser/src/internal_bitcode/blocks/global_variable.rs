@@ -4,6 +4,7 @@ use crate::internal_bitcode::blocks::r#type::InternalTyped;
 use crate::internal_bitcode::blocks::section_name;
 use crate::internal_bitcode::blocks::section_name::SectionNameIndex;
 use crate::internal_bitcode::operand;
+use crate::internal_bitcode::storage::Index;
 
 use alloc::string::String;
 use alloc::string::ToString;
@@ -17,7 +18,6 @@ use crate::internal_bitcode::bitcode::Bitcode;
 use crate::internal_bitcode::blocks::r#type as ty;
 use crate::internal_bitcode::record;
 use crate::internal_bitcode::record::ProcessRecord;
-use crate::internal_bitcode::reference;
 use crate::parser::bitcode_reader;
 use crate::parser::codes;
 
@@ -423,10 +423,8 @@ impl<'a> ProcessRecord<GlobalVariable> for bitcode_reader::BitcodeReader<'a> {
             global_variable.alignment
         );
 
-        let global_variable = GlobalVariableInternalRef::new(global_variable);
-        bitcode.global_variables.push(global_variable.clone());
-        let global_variable = operand::Operand::GlobalVariable(global_variable);
-        self.add_operand(global_variable);
+        let index = bitcode.global_variables.add(global_variable);
+        self.add_operand(operand::Operand::GlobalVariable(index));
 
         return Ok(PhantomData::default());
     }
@@ -967,10 +965,8 @@ impl<'a> ProcessRecord<GlobalVariable> for bitcode_reader::BitcodeReader<'a> {
             global_variable.alignment
         );
 
-        let global_variable = GlobalVariableInternalRef::new(global_variable);
-        bitcode.global_variables.push(global_variable.clone());
-        let global_variable = operand::Operand::GlobalVariable(global_variable);
-        self.add_operand(global_variable);
+        let index = bitcode.global_variables.add(global_variable);
+        self.add_operand(operand::Operand::GlobalVariable(index));
 
         return Ok(PhantomData::default());
     }
@@ -1002,5 +998,5 @@ impl Ord for GlobalVariable {
     }
 }
 
-/// Shared (mutable) reference to GlobalVariable
-pub type GlobalVariableInternalRef = reference::InternalReference<GlobalVariable>;
+/// [`Index`] into [`Storage<GlobalVariable>`](crate::internal_bitcode::storage::Storage).
+pub type GlobalVariableIndex = Index<GlobalVariable>;

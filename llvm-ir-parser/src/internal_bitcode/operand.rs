@@ -36,7 +36,7 @@ pub enum Operand {
     /// Global Variable.
     ///
     /// See [Constant](crate::internal_bitcode::blocks::global_variable::GlobalVariable).
-    GlobalVariable(global_variable::GlobalVariableInternalRef),
+    GlobalVariable(global_variable::GlobalVariableIndex),
     /// Local Variable.
     ///
     /// See [Constant](crate::internal_bitcode::local_variable::LocalVariable).
@@ -69,7 +69,10 @@ impl InternalTyped for Operand {
                 constant.typed(bitcode)
             }
             Operand::Function(entry) => entry.typed(bitcode),
-            Operand::GlobalVariable(entry) => entry.typed(bitcode),
+            Operand::GlobalVariable(entry) => {
+                let global_variable = bitcode.global_variables.get(*entry);
+                global_variable.typed(bitcode)
+            }
             Operand::LocalVariable(entry) => entry.typed(bitcode),
             Operand::Metadata(_) => ty::TypeInternalRef::new(ty::Type::Metadata),
         }
@@ -90,7 +93,7 @@ impl TryFrom<OperandInternalRef> for local_variable::LocalVariableInternalRef {
     }
 }
 
-impl TryFrom<OperandInternalRef> for global_variable::GlobalVariableInternalRef {
+impl TryFrom<OperandInternalRef> for global_variable::GlobalVariableIndex {
     type Error = ();
 
     fn try_from(value: OperandInternalRef) -> Result<Self, Self::Error> {
