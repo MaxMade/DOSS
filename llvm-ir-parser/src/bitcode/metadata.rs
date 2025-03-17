@@ -101,7 +101,7 @@ pub enum Metadata {
         /// File name.
         file: MetadataRef,
         /// Name of directory.
-        directory: MetadataRef,
+        directory: Option<MetadataRef>,
         /// Used algorithm for checksum.
         checksum_kind: Option<codes::checksum_kind::ChecksumKind>,
         /// Checksum.
@@ -589,7 +589,10 @@ impl DumpIR for Metadata {
                 if let Some(source) = source {
                     write!(writer, "source: {}, ", source).unwrap();
                 };
-                write!(writer, "directory: {}", directory).unwrap();
+                match directory {
+                    Some(directory) => write!(writer, "directory: {}", directory).unwrap(),
+                    None => write!(writer, "directory: \"\"").unwrap(),
+                };
                 writeln!(writer, ")").unwrap();
             }
             Metadata::Node {
@@ -1174,7 +1177,10 @@ impl Display for Metadata {
                 if let Some(source) = source {
                     write!(f, "source: {}, ", source)?;
                 };
-                write!(f, "directory: {}", directory)?;
+                match directory {
+                    Some(directory) => write!(f, "directory: {}", directory)?,
+                    None => write!(f, "directory: \"\"")?,
+                };
                 write!(f, ")")
             }
             Metadata::Node {

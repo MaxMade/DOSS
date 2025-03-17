@@ -2,7 +2,6 @@
 
 use crate::internal_bitcode::blocks::metadata::DebugInformation;
 use crate::internal_bitcode::blocks::metadata::Metadata;
-use crate::internal_bitcode::blocks::metadata::MetadataInternalRef;
 use crate::parser::codes;
 use core::marker::PhantomData;
 
@@ -58,7 +57,7 @@ impl<'a> ProcessRecord<DebugLoc> for bitcode_reader::BitcodeReader<'a> {
         /* Check for DebugLocAgain: Repeating last instruction */
         if record.code == codes::opcode::FunctionCode::DebugLocAgain as usize {
             /* Add Metadata to last instruction  */
-            let metadata = self.current_debug_loc.as_ref().unwrap().clone();
+            let metadata = self.current_debug_location.as_ref().unwrap().clone();
             instruction.set_debug_info(Some(metadata.clone()));
 
             return Ok(PhantomData::default());
@@ -95,8 +94,8 @@ impl<'a> ProcessRecord<DebugLoc> for bitcode_reader::BitcodeReader<'a> {
                 return Err(error);
             }
         };
-        let scope = match self.current_metadata.get(scope) {
-            Some(scope) => scope.downgrade(),
+        let scope = match self.metadata.get(scope) {
+            Some((index, _)) => *index,
             None => {
                 let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!("Unable to process scope of debugLoc: {}", error);
@@ -105,18 +104,19 @@ impl<'a> ProcessRecord<DebugLoc> for bitcode_reader::BitcodeReader<'a> {
             }
         };
 
-        let metadata = MetadataInternalRef::new(Metadata::DebugLocation {
+        let metadata = Metadata::DebugLocation {
             line,
             column,
             scope,
-        });
-        bitcode.metadata.push(metadata.clone());
+        };
+
+        let index = bitcode.metadata.add(metadata);
 
         /* Add Metadata to last instruction  */
-        instruction.set_debug_info(Some(metadata.clone()));
+        instruction.set_debug_info(Some(index));
 
         /* Mark as current debug location */
-        self.current_debug_loc = Some(metadata.clone());
+        self.current_debug_location = Some(index);
 
         return Ok(PhantomData::default());
     }

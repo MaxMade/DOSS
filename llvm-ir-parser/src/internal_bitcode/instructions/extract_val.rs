@@ -1,7 +1,7 @@
 //! (Internal) Extract a Value instruction.
 
 use crate::internal_bitcode::blocks::metadata::DebugInformation;
-use crate::internal_bitcode::blocks::metadata::MetadataInternalRef;
+use crate::internal_bitcode::blocks::metadata::MetadataIndex;
 use crate::internal_bitcode::blocks::r#type::InternalTyped;
 use crate::internal_bitcode::instructions::instruction::AtomicInstruction;
 use crate::internal_bitcode::instructions::instruction::BinaryInstruction;
@@ -47,7 +47,7 @@ pub struct ExtractValue {
     pub indices: Vec<usize>,
 
     /// (Optional) debugging information
-    pub debug_info: Option<MetadataInternalRef>,
+    pub debug_info: Option<MetadataIndex>,
 }
 
 impl ExtractValue {
@@ -78,11 +78,11 @@ impl ProgramCounter for ExtractValue {
 }
 
 impl DebugInformation for ExtractValue {
-    fn get_debug_info(&self) -> Option<MetadataInternalRef> {
+    fn get_debug_info(&self) -> Option<MetadataIndex> {
         self.debug_info.clone()
     }
 
-    fn set_debug_info(&mut self, debug_info: Option<MetadataInternalRef>) {
+    fn set_debug_info(&mut self, debug_info: Option<MetadataIndex>) {
         self.debug_info = debug_info;
     }
 }

@@ -16,6 +16,8 @@ use crate::internal_bitcode::blocks::block_info;
 use crate::internal_bitcode::blocks::constant;
 use crate::internal_bitcode::blocks::identification;
 use crate::internal_bitcode::blocks::metadata;
+use crate::internal_bitcode::blocks::metadata::Metadata;
+use crate::internal_bitcode::blocks::metadata::MetadataIndex;
 use crate::internal_bitcode::blocks::module;
 use crate::internal_bitcode::blocks::r#type as ty;
 use crate::internal_bitcode::blocks::r#type::InternalTyped;
@@ -63,12 +65,15 @@ pub struct BitcodeReader<'a> {
     /// Operands Stack.
     ///
     /// See [Operand](crate::internal_bitcode::operand::Operand).
+    ///
     pub(crate) operands: Vec<operand::OperandInternalRef>,
     /// **Internal** flag to ignore metadata.
+    ///
     pub(crate) ignore_metadata: bool,
 
     /// **Internal** instruction count.
     pub(crate) instruction_count: usize,
+
     /// **Internal** stack of abbreviation ID widths.
     ///
     /// Each block specifies the current abbreviation ID width for its own body.
@@ -77,6 +82,7 @@ pub struct BitcodeReader<'a> {
     ///
     /// See [DEFINE_ABBREV Encoding](https://www.llvm.org/docs/BitCodeFormat.html#define-abbrev-encoding).
     pub(crate) abbreviation_id_width_stack: Vec<usize>,
+
     /// **Internal** stack of block IDs.
     ///
     /// Each block must have a known block ID to give its embedded records a predefined semantics.
@@ -85,6 +91,7 @@ pub struct BitcodeReader<'a> {
     ///
     /// See [ENTER_SUBBLOCK Encoding](https://www.llvm.org/docs/BitCodeFormat.html#enter-subblock-encoding).
     pub(crate) block_id_stack: Vec<codes::block_id::BlockID>,
+
     /// **Internal** stack of abbreviation definition.
     ///
     /// Each block may add new application-specific abbreviation definition to its internal set.
@@ -92,8 +99,10 @@ pub struct BitcodeReader<'a> {
     /// the each set while entering (and leaving) new block scopes.
     ///
     /// See [DEFINE_ABBREV Encoding](https://www.llvm.org/docs/BitCodeFormat.html#define-abbrev-encoding).
+    ///
     pub(crate) abbreviation_definition_stack:
         Vec<Vec<abbreviation_definition::AbbreviationDefinition>>,
+
     /// **Internal** type idx.
     ///
     /// The LLVM bitcode format allows forward references to type entries. Hereby, the
@@ -102,7 +111,9 @@ pub struct BitcodeReader<'a> {
     /// type table.
     ///
     /// See [type](crate::internal_bitcode::blocks::type::Type).
+    ///
     pub(crate) current_type_idx: usize,
+
     pub(crate) current_name_struct_type: Option<String>,
     /// **Internal** operand idx.
     ///
@@ -113,11 +124,13 @@ pub struct BitcodeReader<'a> {
     ///
     /// See [operand](crate::internal_bitcode::operand::Operand).
     pub(crate) current_operand_idx: usize,
+
     /// **Internal** stack of operand lengths.
     ///
     /// Each function block may add new operands such as constants or local variables to the global
     /// operands stack. Upon exit, the operand stack must be cleaned up.
     pub(crate) operands_len_stack: Vec<usize>,
+
     /// **Internal** map of abbreviation definition within `BLOCKINFO`.
     ///
     /// While application-specific abbreviation definition are normally only visible in its
@@ -127,8 +140,10 @@ pub struct BitcodeReader<'a> {
     /// its mapping to the provided block ID.
     ///
     /// See [DEFINE_ABBREV Encoding](https://www.llvm.org/docs/BitCodeFormat.html#define-abbrev-encoding).
+    ///
     pub(crate) global_abbreviation_definitions_map:
         BTreeMap<codes::block_id::BlockID, Vec<abbreviation_definition::AbbreviationDefinition>>,
+
     /// **Internal** `SETBID` target of `BLOCKINFO`.
     ///
     /// The `BLOCKINFO` may introduce new (global) application-specific abbreviation definition for other block
@@ -137,6 +152,7 @@ pub struct BitcodeReader<'a> {
     ///
     /// See [#0 - BLOCKINFO Block](https://www.llvm.org/docs/BitCodeFormat.html#blockinfo-block).
     pub(crate) block_info_target: Option<codes::block_id::BlockID>,
+
     /// **Internal** attribute groups table.
     ///
     /// The `PARAMATTR_GROUP_BLOCK` block may introduce new attribute groups which are
@@ -145,6 +161,7 @@ pub struct BitcodeReader<'a> {
     ///
     /// See [AttributeGroup](crate::internal_bitcode::blocks::attribute::AttributeGroup) and [PARAMATTR_GROUP_BLOCK Contents](https://www.llvm.org/docs/BitCodeFormat.html#paramattr-group-block-contents).
     pub(crate) attribute_group_table: BTreeMap<usize, attribute::AttributeGroup>,
+
     /// **Internal** list of attributes.
     ///
     /// The `Bitcode` parser manages its own *internal* list of all identified attributes within
@@ -156,6 +173,7 @@ pub struct BitcodeReader<'a> {
     /// * [Parameter Attributes](https://llvm.org/docs/LangRef.html#parameter-attributes)
     /// * [Function Attributes](https://llvm.org/docs/LangRef.html#function-attributes).
     pub(crate) attributes: Vec<Vec<attribute::AttributeGroup>>,
+
     /// **Internal** `SETTYPE` target of `Constants` block.
     ///
     /// The `CONSTANTS` block has to explicit state the type of its constant definition by emitting the `SETTYPE` record.
@@ -163,6 +181,7 @@ pub struct BitcodeReader<'a> {
     ///
     /// See [Constant](crate::internal_bitcode::blocks::constant::Constant).
     pub(crate) current_settype: Option<ty::TypeInternalRef>,
+
     /// **Internal** target function index.
     ///
     /// To match the global function definition (as [MODULE_CODE_FUNCTION
@@ -172,10 +191,18 @@ pub struct BitcodeReader<'a> {
     ///
     /// See [Function](crate::internal_bitcode::blocks::function::Function).
     pub(crate) current_function_idx: usize,
+
     /// **Internal** Metadata Stack.
     ///
     /// See [Metadata](crate::internal_bitcode::blocks::metadata::Metadata).
-    pub(crate) current_metadata: Vec<metadata::MetadataInternalRef>,
+    ///
+    pub(crate) metadata: Vec<(MetadataIndex, Metadata)>,
+
+    /// **Internal** Named Metadata Table.
+    ///
+    /// See [Metadata].
+    pub(crate) named_metadata: Vec<(String, MetadataIndex)>,
+
     /// **Internal** metadata counter.
     ///
     /// The LLVM bitcode format allows forward references to metadata entries. Hereby, the
@@ -185,19 +212,22 @@ pub struct BitcodeReader<'a> {
     ///
     /// See [Metadata](crate::internal_bitcode::blocks::metadata::Metadata).
     pub(crate) current_metadata_idx: usize,
+
     /// **Internal** stack of metadata lengths.
     ///
     /// Each function block may add new metadata such as constants or local variables to the global
     /// metadata stack. Upon exit, the metadata stack must be cleaned up.
     pub(crate) metadata_len_stack: Vec<usize>,
+
     /// Name of next [Metadata::NamedNode](crate::internal_bitcode::blocks::metadata::Metadata::NamedNode).
     ///
     /// See [Metadata](crate::internal_bitcode::blocks::metadata::Metadata).
     pub(crate) current_metadata_name: Option<String>,
+
     /// **Internal** current trace location
     ///
     /// See [Metadata](crate::internal_bitcode::blocks::metadata::Metadata).
-    pub(crate) current_debug_loc: Option<metadata::MetadataInternalRef>,
+    pub(crate) current_debug_location: Option<MetadataIndex>,
 }
 
 impl<'a> BitcodeReader<'a> {
@@ -227,13 +257,14 @@ impl<'a> BitcodeReader<'a> {
             current_settype: None,
             operands: vec![],
             current_function_idx: 0,
-            current_metadata: vec![],
+            metadata: vec![],
+            named_metadata: vec![],
             metadata_len_stack: vec![],
             current_metadata_idx: 0,
             current_metadata_name: None,
-            current_debug_loc: None,
-            strtab: Vec::new(),
-            symtab: Vec::new(),
+            current_debug_location: None,
+            strtab: vec![],
+            symtab: vec![],
         }
     }
 
@@ -414,10 +445,9 @@ impl<'a> BitcodeReader<'a> {
         }
 
         /* Add remaining metadata entries */
-        while let Some(metadata) = self.current_metadata.pop() {
-            bitcode.metadata.push(metadata);
+        for (index, metadata) in self.metadata.split_off(0).into_iter() {
+            bitcode.metadata[index] = metadata;
         }
-        bitcode.metadata.reverse();
 
         /* TODO: Perform cleanup */
 
@@ -943,10 +973,10 @@ impl<'a> BitcodeReader<'a> {
 
             /* Pop old metadata from global metadata stack */
             let old_metadata_len = self.metadata_len_stack.pop().unwrap();
-            while self.current_metadata.len() > old_metadata_len {
-                bitcode.metadata.push(self.current_metadata.pop().unwrap());
+            for (index, metadata) in self.metadata.split_off(old_metadata_len).into_iter() {
+                bitcode.metadata[index] = metadata;
             }
-            self.current_metadata_idx = self.current_metadata.len();
+            self.current_metadata_idx = self.metadata.len();
         }
 
         Ok(())

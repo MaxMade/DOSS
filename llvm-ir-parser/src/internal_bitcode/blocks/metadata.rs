@@ -12,7 +12,7 @@ use crate::internal_bitcode::bitcode::Bitcode;
 use crate::internal_bitcode::operand;
 use crate::internal_bitcode::record;
 use crate::internal_bitcode::record::ProcessRecord;
-use crate::internal_bitcode::reference;
+use crate::internal_bitcode::storage::Index;
 use crate::parser::bit_reader;
 use crate::parser::bitcode_reader;
 use crate::parser::codes;
@@ -52,29 +52,29 @@ pub enum Metadata {
         /// Programming Source Language.
         language: codes::dwarf_code::Language,
         /// File name.
-        file: MetadataInternalWeakRef,
+        file: MetadataIndex,
         /// Producer
-        producer: Option<MetadataInternalWeakRef>,
+        producer: Option<MetadataIndex>,
         /// Flag for optimized code.
         optimized: bool,
         /// Compiler flags.
-        flags: Option<MetadataInternalWeakRef>,
+        flags: Option<MetadataIndex>,
         /// Rutime Version
         runtime_version: usize,
         /// File name for (optional) split debug information.
-        split_debug_filename: Option<MetadataInternalWeakRef>,
+        split_debug_filename: Option<MetadataIndex>,
         /// Debug symbol emission king.
         emission_kind: codes::debug_emisson_kind::DebugEmissionKind,
         /// Reference for `enum` types.
-        enums: Option<MetadataInternalWeakRef>,
+        enums: Option<MetadataIndex>,
         /// Reference for retained types.
-        retained_types: Option<MetadataInternalWeakRef>,
+        retained_types: Option<MetadataIndex>,
         /// List of subprograms.
-        list_subprograms: Option<MetadataInternalWeakRef>,
+        list_subprograms: Option<MetadataIndex>,
         /// List of global variables.
-        global_variables: Option<MetadataInternalWeakRef>,
+        global_variables: Option<MetadataIndex>,
         /// List of imported entities.
-        imported_entries: Option<MetadataInternalWeakRef>,
+        imported_entries: Option<MetadataIndex>,
     },
 
     /// Metadata describing a file.
@@ -84,15 +84,15 @@ pub enum Metadata {
         /// Flag for non-unique metadata values.
         distinct: bool,
         /// File name.
-        file: MetadataInternalWeakRef,
+        file: MetadataIndex,
         /// Name of directory.
-        directory: MetadataInternalWeakRef,
+        directory: Option<MetadataIndex>,
         /// Used algorithm for checksum.
         checksum_kind: Option<codes::checksum_kind::ChecksumKind>,
         /// Checksum.
-        checksum: Option<MetadataInternalWeakRef>,
+        checksum: Option<MetadataIndex>,
         /// Source.
-        source: Option<MetadataInternalWeakRef>,
+        source: Option<MetadataIndex>,
     },
 
     /// Metadata node.
@@ -102,7 +102,7 @@ pub enum Metadata {
         /// Flag for non-unique metadata values.
         distinct: bool,
         /// Entries within surrounding node.
-        values: Vec<MetadataInternalWeakRef>,
+        values: Vec<MetadataIndex>,
     },
 
     /// Name of metadata node.
@@ -116,7 +116,7 @@ pub enum Metadata {
     /// See [`MetadataLoader.cpp#L1289`](https://github.com/llvm/llvm-project/blob/08bd84e8a6358eb412fcef279f8875e2d69a3374/llvm/lib/Bitcode/Reader/MetadataLoader.cpp#L1289).
     NamedNode {
         /// Values for named node.
-        values: Vec<MetadataInternalWeakRef>,
+        values: Vec<MetadataIndex>,
     },
 
     /// Subprogram node.
@@ -130,17 +130,17 @@ pub enum Metadata {
         /// Flag for non-unique metadata values.
         distinct: bool,
         /// Function scope.
-        scope: MetadataInternalWeakRef,
+        scope: MetadataIndex,
         /// Function name.
-        name: MetadataInternalWeakRef,
+        name: MetadataIndex,
         /// Linkage type.
-        linkage_name: Option<MetadataInternalWeakRef>,
+        linkage_name: Option<MetadataIndex>,
         /// Associated file name.
-        file: Option<MetadataInternalWeakRef>,
+        file: Option<MetadataIndex>,
         /// Associated line number.
         line: usize,
         /// Associated type.
-        ty: Option<MetadataInternalWeakRef>,
+        ty: Option<MetadataIndex>,
     },
 
     /// Basic type.
@@ -152,7 +152,7 @@ pub enum Metadata {
         /// Basic type tag.
         tag: codes::dwarf_code::Tag,
         /// Type name.
-        name: MetadataInternalWeakRef,
+        name: MetadataIndex,
         /// Size of type.
         size: usize,
         /// Alignment of type.
@@ -172,15 +172,15 @@ pub enum Metadata {
         /// Basic type tag.
         tag: codes::dwarf_code::Tag,
         /// Type name.
-        name: Option<MetadataInternalWeakRef>,
+        name: Option<MetadataIndex>,
         /// File name containing definition.
-        file: Option<MetadataInternalWeakRef>,
+        file: Option<MetadataIndex>,
         /// Line number containing definition.
         line: usize,
         /// Scope of definition.
-        scope: Option<MetadataInternalWeakRef>,
+        scope: Option<MetadataIndex>,
         /// Base type.
-        base_ty: Option<MetadataInternalWeakRef>,
+        base_ty: Option<MetadataIndex>,
         /// Size of type.
         size: usize,
         /// Alignment of type.
@@ -190,11 +190,11 @@ pub enum Metadata {
         /// Auxiliary information related to type.
         debug_info_flag: Option<codes::debug_info_code::Flag>,
         /// Extra data related to type.
-        extra_data: Option<MetadataInternalWeakRef>,
+        extra_data: Option<MetadataIndex>,
         /// Associated address space.
         address_space: Option<usize>,
         /// Additional annotations.
-        annotations: Option<MetadataInternalWeakRef>,
+        annotations: Option<MetadataIndex>,
     },
 
     /// Subroutine type.
@@ -206,7 +206,7 @@ pub enum Metadata {
         /// Auxiliary information related to type.
         debug_info_flag: Option<codes::debug_info_code::Flag>,
         /// Associated type.
-        ty: MetadataInternalWeakRef,
+        ty: MetadataIndex,
         /// Calling convention.
         cc: Option<usize>,
     },
@@ -218,23 +218,23 @@ pub enum Metadata {
         /// Flag for non-unique metadata values.
         distinct: bool,
         /// Definition scope.
-        scope: Option<MetadataInternalWeakRef>,
+        scope: Option<MetadataIndex>,
         /// Associated scope.
-        name: MetadataInternalWeakRef,
+        name: MetadataIndex,
         /// If non-zero, parameter number.
         arg_nr: usize,
         /// File name containing definition.
-        file: Option<MetadataInternalWeakRef>,
+        file: Option<MetadataIndex>,
         /// Line number containing definition.
         line: usize,
         /// Variable type.
-        ty: Option<MetadataInternalWeakRef>,
+        ty: Option<MetadataIndex>,
         /// Auxiliary information related to type.
         debug_info_flag: codes::debug_info_code::Flag,
         /// Associated alignment.
         alignment: usize,
         /// Additional annotations.
-        annotations: Option<MetadataInternalWeakRef>,
+        annotations: Option<MetadataIndex>,
     },
 
     /// Expression.
@@ -252,9 +252,9 @@ pub enum Metadata {
         /// Flag for non-unique metadata values.
         distinct: bool,
         /// Definition scope.
-        scope: Option<MetadataInternalWeakRef>,
+        scope: Option<MetadataIndex>,
         /// File name.
-        file: Option<MetadataInternalWeakRef>,
+        file: Option<MetadataIndex>,
         /// Line number.
         line: usize,
         /// Column number.
@@ -270,7 +270,7 @@ pub enum Metadata {
         /// Column number.
         column: usize,
         /// Scope.
-        scope: MetadataInternalWeakRef,
+        scope: MetadataIndex,
     },
 
     /// Subrange.
@@ -280,13 +280,13 @@ pub enum Metadata {
         /// Flag for non-unique metadata values.
         distinct: bool,
         /// Cound.
-        count: MetadataInternalWeakRef,
+        count: MetadataIndex,
         /// Lower bound.
-        lower_bound: Option<MetadataInternalWeakRef>,
+        lower_bound: Option<MetadataIndex>,
         /// Upper bound.
-        upper_bound: Option<MetadataInternalWeakRef>,
+        upper_bound: Option<MetadataIndex>,
         /// Stride.
-        stride: Option<MetadataInternalWeakRef>,
+        stride: Option<MetadataIndex>,
     },
     /// Composite type.
     ///
@@ -297,15 +297,15 @@ pub enum Metadata {
         /// DWARF tag.
         tag: Tag,
         /// Name.
-        name: Option<MetadataInternalWeakRef>,
+        name: Option<MetadataIndex>,
         /// File.
-        file: Option<MetadataInternalWeakRef>,
+        file: Option<MetadataIndex>,
         /// Line.
         line: usize,
         /// Scope.
-        scope: Option<MetadataInternalWeakRef>,
+        scope: Option<MetadataIndex>,
         /// Base type.
-        base_ty: Option<MetadataInternalWeakRef>,
+        base_ty: Option<MetadataIndex>,
         /// Size.
         size: usize,
         /// Alignment.
@@ -315,17 +315,17 @@ pub enum Metadata {
         /// DWARF flags
         flags: usize,
         /// Elements.
-        elements: Option<MetadataInternalWeakRef>,
+        elements: Option<MetadataIndex>,
         /// Runtime language.
-        runtime_language: Option<MetadataInternalWeakRef>,
+        runtime_language: Option<MetadataIndex>,
         /// VTable holder.
-        vtable_holder: Option<MetadataInternalWeakRef>,
+        vtable_holder: Option<MetadataIndex>,
         /// Template parameters.
-        template_parameters: Option<MetadataInternalWeakRef>,
+        template_parameters: Option<MetadataIndex>,
         /// Identifier.
-        identifier: Option<MetadataInternalWeakRef>,
+        identifier: Option<MetadataIndex>,
         /// Additional annotations.
-        annotations: Option<MetadataInternalWeakRef>,
+        annotations: Option<MetadataIndex>,
     },
     /// Location information.
     ///
@@ -336,9 +336,9 @@ pub enum Metadata {
         /// Column.
         column: usize,
         /// Scope.
-        scope: MetadataInternalWeakRef,
+        scope: MetadataIndex,
         /// Scope.
-        inlined_at: Option<MetadataInternalWeakRef>,
+        inlined_at: Option<MetadataIndex>,
     },
     /// Global Variable Annotation.
     ///
@@ -347,29 +347,29 @@ pub enum Metadata {
         /// Flag for non-unique metadata values.
         distinct: bool,
         /// Scope.
-        scope: Option<MetadataInternalWeakRef>,
+        scope: Option<MetadataIndex>,
         /// Name.
-        name: Option<MetadataInternalWeakRef>,
+        name: Option<MetadataIndex>,
         /// Linkage name.
-        linkage_name: Option<MetadataInternalWeakRef>,
+        linkage_name: Option<MetadataIndex>,
         /// File.
-        file: Option<MetadataInternalWeakRef>,
+        file: Option<MetadataIndex>,
         /// Line.
         line: usize,
         /// Type
-        ty: Option<MetadataInternalWeakRef>,
+        ty: Option<MetadataIndex>,
         /// Local flag.
         local: bool,
         /// Definition flag.
         definition: bool,
         /// Declaration.
-        declaration: Option<MetadataInternalWeakRef>,
+        declaration: Option<MetadataIndex>,
         /// Template parameters.
-        template_parameters: Option<MetadataInternalWeakRef>,
+        template_parameters: Option<MetadataIndex>,
         /// Alignment.
         alignment: usize,
         /// Annotations.
-        annotations: Option<MetadataInternalWeakRef>,
+        annotations: Option<MetadataIndex>,
     },
     /// Expression targeting Global Variable.
     ///
@@ -378,9 +378,9 @@ pub enum Metadata {
         /// Flag for non-unique metadata values.
         distinct: bool,
         /// Target variable.
-        variable: MetadataInternalWeakRef,
+        variable: MetadataIndex,
         /// Expression.
-        expression: MetadataInternalWeakRef,
+        expression: MetadataIndex,
     },
     /// Enum entry.
     ///
@@ -393,7 +393,7 @@ pub enum Metadata {
         /// Unsigned flag.
         unsigned: bool,
         /// (Optional) associated name.
-        name: Option<MetadataInternalWeakRef>,
+        name: Option<MetadataIndex>,
     },
     /// Label.
     ///
@@ -402,11 +402,11 @@ pub enum Metadata {
         /// Flag for non-unique metadata values.
         distinct: bool,
         /// Scope.
-        scope: MetadataInternalWeakRef,
+        scope: MetadataIndex,
         /// Label identifier.
-        name: MetadataInternalWeakRef,
+        name: MetadataIndex,
         /// File.
-        file: MetadataInternalWeakRef,
+        file: MetadataIndex,
         /// Line number.
         line: usize,
     },
@@ -478,7 +478,16 @@ impl Display for Metadata {
                 if *distinct {
                     write!(f, "distinct ")?;
                 }
-                write!(f, "!DIFile(filename: {}, directory: {}", file, directory)?;
+                write!(f, "!DIFile(filename: {}, ", file)?;
+                match directory {
+                    Some(directory) => write!(f, "directory: {}", directory)?,
+                    None => write!(f, "directory: \"\"")?,
+                };
+
+                if let Some(checksum_kind) = checksum_kind {
+                    write!(f, ", checksumkind: {}", checksum_kind)?;
+                };
+
                 if let Some(checksum_kind) = checksum_kind {
                     write!(f, ", checksumkind: {}", checksum_kind)?;
                 };
@@ -498,12 +507,7 @@ impl Display for Metadata {
                 write!(f, "!{{")?;
                 let values_len = values.len();
                 for (i, value) in values.iter().enumerate() {
-                    // XXX: LLVM IR seems to allow self references... we don't oO
-                    if self as *const Metadata == value.as_ptr() as *const _ {
-                        write!(f, "self")?;
-                    } else {
-                        write!(f, "{}", value)?;
-                    }
+                    write!(f, "{}", value)?;
                     if i < values_len - 1 {
                         write!(f, ", ")?;
                     }
@@ -524,7 +528,7 @@ impl Display for Metadata {
             }
             Metadata::Subprogram {
                 distinct,
-                scope: _,
+                scope,
                 name,
                 linkage_name,
                 file,
@@ -535,8 +539,7 @@ impl Display for Metadata {
                     write!(f, "distinct ")?;
                 }
                 write!(f, "!DISubprogram(name: {}", name)?;
-                // XXX: LLVM IR seems to allow self references... we don't oO
-                write!(f, "scope: ..., ")?;
+                write!(f, "scope: {}, ", scope)?;
                 if let Some(linkage_name) = linkage_name {
                     write!(f, ", linkageName: {}", linkage_name)?;
                 }
@@ -612,13 +615,11 @@ impl Display for Metadata {
                 if *line != 0 {
                     write!(f, ", line: {}", line)?;
                 }
-                // XXX: LLVM IR seems to allow self references... we don't oO
-                if let Some(_) = scope {
-                    write!(f, ", scope: ...")?;
+                if let Some(scope) = scope {
+                    write!(f, ", scope: {}", scope)?;
                 }
-                // XXX: LLVM IR seems to allow self references... we don't ;-)
-                if let Some(_) = base_ty {
-                    write!(f, ", baseType: ...")?;
+                if let Some(base_ty) = base_ty {
+                    write!(f, ", baseType: {}", base_ty)?;
                 }
                 if *size != 0 {
                     write!(f, ", size: {}", size)?;
@@ -687,9 +688,8 @@ impl Display for Metadata {
                 write!(f, "!DILocalVariable(")?;
                 write!(f, "name: {}", name)?;
                 write!(f, ", argNr: {}", arg_nr)?;
-                // XXX: LLVM IR seems to allow self references... we don't oO
-                if let Some(_) = scope {
-                    write!(f, ", scope: ...")?;
+                if let Some(scope) = scope {
+                    write!(f, ", scope: {}", scope)?;
                 }
                 if let Some(file) = file {
                     write!(f, ", file: {}", file)?;
@@ -722,9 +722,8 @@ impl Display for Metadata {
                     write!(f, "distinct ")?;
                 }
                 write!(f, "!DILexicalBlock(")?;
-                // XXX: LLVM IR seems to allow self references... we don't oO
-                if let Some(_) = scope {
-                    write!(f, "scope: ..., ")?;
+                if let Some(scope) = scope {
+                    write!(f, "scope: {}, ", scope)?;
                 }
                 if let Some(file) = file {
                     write!(f, "file: {}, ", file)?;
@@ -736,13 +735,12 @@ impl Display for Metadata {
             Metadata::DebugLocation {
                 line,
                 column,
-                scope: _,
+                scope,
             } => {
                 write!(f, "!DILocation(")?;
                 write!(f, "line: {}, ", line)?;
                 write!(f, "column: {}, ", column)?;
-                // XXX: LLVM IR seems to allow self references... we don't oO
-                write!(f, "scope: ..., ")?;
+                write!(f, "scope: {}, ", scope)?;
                 write!(f, ")")
             }
             Metadata::Subrange {
@@ -803,13 +801,11 @@ impl Display for Metadata {
                 if *line != 0 {
                     write!(f, ", line: {}", line)?;
                 }
-                // XXX: LLVM IR seems to allow self references... we don't oO
-                if let Some(_) = scope {
-                    write!(f, ", scope: ...")?;
+                if let Some(scope) = scope {
+                    write!(f, ", scope: {}", scope)?;
                 }
-                // XXX: LLVM IR seems to allow self references... we don't ;-)
-                if let Some(_) = base_ty {
-                    write!(f, ", baseType: ...")?;
+                if let Some(base_ty) = base_ty {
+                    write!(f, ", baseType: {}", base_ty)?;
                 }
                 if *size != 0 {
                     write!(f, ", size: {}", size)?;
@@ -890,9 +886,8 @@ impl Display for Metadata {
                     write!(f, "distinct ")?;
                 }
                 write!(f, "!DIGlobalVariable(")?;
-                // XXX: LLVM IR seems to allow self references... we don't oO
-                if let Some(_) = scope {
-                    write!(f, "scope: ..., ")?;
+                if let Some(scope) = scope {
+                    write!(f, "scope: {}, ", scope)?;
                 }
                 if let Some(name) = name {
                     write!(f, "name: {}, ", name)?;
@@ -1000,7 +995,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
     /// * `record`: Abbreviated record
     fn process_abbrev_record(
         &mut self,
-        _: &mut Bitcode,
+        bitcode: &mut Bitcode,
         record: record::AbbreviatedRecord,
     ) -> Result<core::marker::PhantomData<Metadata>, error::ParserError> {
         /* Parse record code */
@@ -1132,7 +1127,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                         return Err(error);
                     }
                 };
-                let scope = match self.get_or_create_metadata(scope + 1) {
+                let scope = match self.get_or_create_metadata(bitcode, scope + 1) {
                     Some(scope) => scope,
                     None => {
                         let error = error::ParserError::UnknownMetadata;
@@ -1160,7 +1155,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                         return Err(error);
                     }
                 };
-                let inlined_at = self.get_or_create_metadata(inlined_at);
+                let inlined_at = self.get_or_create_metadata(bitcode, inlined_at);
 
                 let metadata = Metadata::Location {
                     line,
@@ -1169,7 +1164,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     inlined_at,
                 };
                 log::debug!("{}", metadata);
-                self.update_metadata(metadata);
+                self.update_metadata(bitcode, metadata);
             }
             codes::metadata_code::MetadataCode::NamedNode => todo!(),
             codes::metadata_code::MetadataCode::Attachment => todo!(),
@@ -1293,7 +1288,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
 
                     let metadata = Metadata::String { string };
                     log::debug!("{}", metadata);
-                    self.update_metadata(metadata);
+                    self.update_metadata(bitcode, metadata);
 
                     drag += length;
                 }
@@ -1371,7 +1366,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                 let value = self.get_or_create_operand(value_idx);
                 let metadata = Metadata::Value { value };
                 log::debug!("{}", metadata);
-                self.update_metadata(metadata);
+                self.update_metadata(bitcode, metadata);
             }
             codes::metadata_code::MetadataCode::Node => {
                 let mut values = Vec::new();
@@ -1379,7 +1374,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     if *operand == 0 {
                         continue;
                     }
-                    let metadata = match self.get_or_create_metadata(*operand) {
+                    let metadata = match self.get_or_create_metadata(bitcode, *operand) {
                         Some(metadata) => metadata,
                         None => {
                             let error = error::ParserError::UnknownMetadata;
@@ -1404,13 +1399,13 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     values,
                 };
                 log::debug!("{}", metadata);
-                self.update_metadata(metadata);
+                self.update_metadata(bitcode, metadata);
             }
             codes::metadata_code::MetadataCode::Name => todo!(),
             codes::metadata_code::MetadataCode::DistinctNode => {
                 let mut values = Vec::new();
                 for operand in &record.operands {
-                    let metadata = match self.get_or_create_metadata(*operand) {
+                    let metadata = match self.get_or_create_metadata(bitcode, *operand) {
                         Some(metadata) => metadata,
                         None => {
                             let error = error::ParserError::UnknownMetadata;
@@ -1428,14 +1423,14 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     values,
                 };
                 log::debug!("{}", metadata);
-                self.update_metadata(metadata);
+                self.update_metadata(bitcode, metadata);
             }
             codes::metadata_code::MetadataCode::Kind => todo!(),
             codes::metadata_code::MetadataCode::Location => todo!(),
             codes::metadata_code::MetadataCode::NamedNode => {
                 let mut values = Vec::new();
                 for operand in &record.operands {
-                    let metadata = match self.get_or_create_metadata(*operand + 1) {
+                    let metadata = match self.get_or_create_metadata(bitcode, *operand + 1) {
                         Some(metadata) => metadata,
                         None => {
                             let error = error::ParserError::UnknownMetadata;
@@ -1450,15 +1445,14 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
 
                 let metadata = Metadata::NamedNode { values };
                 log::debug!("{}", metadata);
+                let index = bitcode.metadata.add(metadata);
 
                 let name = self
                     .current_metadata_name
                     .as_ref()
                     .unwrap_or(&"�".to_string())
                     .clone();
-                bitcode
-                    .named_metadata
-                    .insert(name, MetadataInternalRef::new(metadata));
+                self.named_metadata.push((name, index));
             }
             codes::metadata_code::MetadataCode::Attachment => todo!(),
             codes::metadata_code::MetadataCode::GenericDebug => todo!(),
@@ -1488,7 +1482,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                             }
                         };
 
-                        let count = match self.get_or_create_metadata(value_idx) {
+                        let count = match self.get_or_create_metadata(bitcode, value_idx) {
                             Some(count) => count,
                             None => {
                                 let error = error::ParserError::UnknownMetadata;
@@ -1509,7 +1503,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                             }
                         };
 
-                        let lower_bound = self.get_or_create_metadata(value_idx);
+                        let lower_bound = self.get_or_create_metadata(bitcode, value_idx);
 
                         /* Operand 3: Upper bound */
                         let value_idx = match record.operands.get(3) {
@@ -1522,7 +1516,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                             }
                         };
 
-                        let upper_bound = self.get_or_create_metadata(value_idx);
+                        let upper_bound = self.get_or_create_metadata(bitcode, value_idx);
 
                         /* Operand 4: Stride */
                         let value_idx = match record.operands.get(4) {
@@ -1535,7 +1529,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                             }
                         };
 
-                        let stride = self.get_or_create_metadata(value_idx);
+                        let stride = self.get_or_create_metadata(bitcode, value_idx);
 
                         let metadata = Metadata::Subrange {
                             distinct,
@@ -1545,7 +1539,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                             stride,
                         };
                         log::debug!("{}", metadata);
-                        self.update_metadata(metadata);
+                        self.update_metadata(bitcode, metadata);
                     }
                     _ => panic!("Unsupported version of {}: {}", code, version),
                 }
@@ -1615,7 +1609,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
 
                 /* Operand 2: Parse name */
                 let name = match record.operands.get(2) {
-                    Some(idx) => self.get_or_create_metadata(*idx),
+                    Some(idx) => self.get_or_create_metadata(bitcode, *idx),
                     None => {
                         let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to parse number of bits of {}: {}", code, error);
@@ -1631,7 +1625,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     name,
                 };
                 log::debug!("{}", metadata);
-                self.update_metadata(metadata);
+                self.update_metadata(bitcode, metadata);
             }
             codes::metadata_code::MetadataCode::BasicType => {
                 /* Operand 0: Parse distinct */
@@ -1674,7 +1668,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                         return Err(error);
                     }
                 };
-                let name = match self.get_or_create_metadata(name) {
+                let name = match self.get_or_create_metadata(bitcode, name) {
                     Some(name) => name,
                     None => {
                         let error = error::ParserError::UnknownMetadata;
@@ -1754,7 +1748,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     debug_info_flag,
                 };
                 log::debug!("{}", metadata);
-                self.update_metadata(metadata);
+                self.update_metadata(bitcode, metadata);
             }
             codes::metadata_code::MetadataCode::File => {
                 /* Parse distinct */
@@ -1778,7 +1772,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                         return Err(error);
                     }
                 };
-                let file = match self.get_or_create_metadata(file) {
+                let file = match self.get_or_create_metadata(bitcode, file) {
                     Some(file) => file,
                     None => {
                         let error = error::ParserError::UnknownMetadata;
@@ -1798,18 +1792,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                         return Err(error);
                     }
                 };
-                let directory = match self.get_or_create_metadata(directory) {
-                    Some(directory) => directory,
-                    None => {
-                        log::warn!("Unknown directory, assuming \"\"");
-                        bitcode
-                            .metadata
-                            .push(MetadataInternalRef::new(Metadata::String {
-                                string: "".to_string(),
-                            }));
-                        bitcode.metadata.last().unwrap().downgrade()
-                    }
-                };
+                let directory = self.get_or_create_metadata(bitcode, directory);
 
                 /* Parse checksum (if necessary) */
                 let mut checksum_kind = None;
@@ -1847,7 +1830,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                         };
                     }
 
-                    checksum = self.get_or_create_metadata(cs);
+                    checksum = self.get_or_create_metadata(bitcode, cs);
                 }
 
                 /* Parse source */
@@ -1862,7 +1845,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                             return Err(error);
                         }
                     };
-                    source = match self.get_or_create_metadata(src) {
+                    source = match self.get_or_create_metadata(bitcode, src) {
                         Some(src) => Some(src),
                         None => {
                             let error = error::ParserError::UnknownMetadata;
@@ -1882,7 +1865,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     source,
                 };
                 log::debug!("{}", metadata);
-                self.update_metadata(metadata);
+                self.update_metadata(bitcode, metadata);
             }
             codes::metadata_code::MetadataCode::DerivedType => {
                 /* Operand 0: Parse distinct */
@@ -1925,7 +1908,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                         return Err(error);
                     }
                 };
-                let name = self.get_or_create_metadata(name);
+                let name = self.get_or_create_metadata(bitcode, name);
 
                 /* Operand 3: Parse file */
                 let file = match record.operands.get(3) {
@@ -1937,7 +1920,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                         return Err(error);
                     }
                 };
-                let file = self.get_or_create_metadata(file);
+                let file = self.get_or_create_metadata(bitcode, file);
 
                 /* Operand 4: Parse line */
                 let line = match record.operands.get(4) {
@@ -1960,7 +1943,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                         return Err(error);
                     }
                 };
-                let scope = self.get_or_create_metadata(scope);
+                let scope = self.get_or_create_metadata(bitcode, scope);
 
                 /* Operand 6: Parse base type */
                 let base_type = match record.operands.get(6) {
@@ -1972,7 +1955,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                         return Err(error);
                     }
                 };
-                let base_type = self.get_or_create_metadata(base_type);
+                let base_type = self.get_or_create_metadata(bitcode, base_type);
 
                 /* Operand 7: Parse size */
                 let size = match record.operands.get(7) {
@@ -2036,7 +2019,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                         return Err(error);
                     }
                 };
-                let extra_data = self.get_or_create_metadata(extra_data);
+                let extra_data = self.get_or_create_metadata(bitcode, extra_data);
 
                 /* Operand 12: Parse address space */
                 let address_space = match record.operands.get(12) {
@@ -2062,7 +2045,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                         return Err(error);
                     }
                 };
-                let annotations = self.get_or_create_metadata(annotations);
+                let annotations = self.get_or_create_metadata(bitcode, annotations);
 
                 let metadata = Metadata::DerivedType {
                     distinct,
@@ -2081,7 +2064,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     annotations,
                 };
                 log::debug!("{}", metadata);
-                self.update_metadata(metadata);
+                self.update_metadata(bitcode, metadata);
             }
             codes::metadata_code::MetadataCode::CompositeType => {
                 /* Operand 0: Parse distinct */
@@ -2124,7 +2107,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                         return Err(error);
                     }
                 };
-                let name = self.get_or_create_metadata(name);
+                let name = self.get_or_create_metadata(bitcode, name);
 
                 /* Operand 3: Parse file */
                 let file = match record.operands.get(3) {
@@ -2136,7 +2119,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                         return Err(error);
                     }
                 };
-                let file = self.get_or_create_metadata(file);
+                let file = self.get_or_create_metadata(bitcode, file);
 
                 /* Operand 4: Parse line */
                 let line = match record.operands.get(4) {
@@ -2159,7 +2142,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                         return Err(error);
                     }
                 };
-                let scope = self.get_or_create_metadata(scope);
+                let scope = self.get_or_create_metadata(bitcode, scope);
 
                 /* Operand 6: Parse base type */
                 let base_ty = match record.operands.get(6) {
@@ -2171,7 +2154,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                         return Err(error);
                     }
                 };
-                let base_ty = self.get_or_create_metadata(base_ty);
+                let base_ty = self.get_or_create_metadata(bitcode, base_ty);
 
                 /* Operand 7: Parse size */
                 let size = match record.operands.get(7) {
@@ -2227,7 +2210,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                         return Err(error);
                     }
                 };
-                let elements = self.get_or_create_metadata(elements);
+                let elements = self.get_or_create_metadata(bitcode, elements);
 
                 /* Operand 12: Parse runtime language */
                 let runtime_language = match record.operands.get(12) {
@@ -2239,7 +2222,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                         return Err(error);
                     }
                 };
-                let runtime_language = self.get_or_create_metadata(runtime_language);
+                let runtime_language = self.get_or_create_metadata(bitcode, runtime_language);
 
                 /* Operand 13: Parse vtable holder */
                 let vtable_holder = match record.operands.get(13) {
@@ -2251,7 +2234,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                         return Err(error);
                     }
                 };
-                let vtable_holder = self.get_or_create_metadata(vtable_holder);
+                let vtable_holder = self.get_or_create_metadata(bitcode, vtable_holder);
 
                 /* Operand 14: Parse tempalte parameters */
                 let template_parameters = match record.operands.get(14) {
@@ -2263,7 +2246,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                         return Err(error);
                     }
                 };
-                let template_parameters = self.get_or_create_metadata(template_parameters);
+                let template_parameters = self.get_or_create_metadata(bitcode, template_parameters);
 
                 /* Operand 15: Parse identifier */
                 let identifier = match record.operands.get(15) {
@@ -2275,7 +2258,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                         return Err(error);
                     }
                 };
-                let identifier = self.get_or_create_metadata(identifier);
+                let identifier = self.get_or_create_metadata(bitcode, identifier);
 
                 /* Operands: Unknown operands */
                 for i in 16..21 {
@@ -2286,7 +2269,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
 
                 /* Operand 21: Parse annotations */
                 let annotations = match record.operands.get(21) {
-                    Some(annotations) => self.get_or_create_metadata(*annotations),
+                    Some(annotations) => self.get_or_create_metadata(bitcode, *annotations),
                     None => None,
                 };
 
@@ -2310,7 +2293,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     annotations,
                 };
                 log::debug!("{}", metadata);
-                self.update_metadata(metadata);
+                self.update_metadata(bitcode, metadata);
             }
             codes::metadata_code::MetadataCode::SubroutineType => {
                 /* Operand 0: Parse distinct */
@@ -2358,7 +2341,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                         return Err(error);
                     }
                 };
-                let ty = match self.get_or_create_metadata(ty) {
+                let ty = match self.get_or_create_metadata(bitcode, ty) {
                     Some(ty) => ty,
                     None => {
                         let error = error::ParserError::UnknownMetadata;
@@ -2381,7 +2364,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     cc,
                 };
                 log::debug!("{}", metadata);
-                self.update_metadata(metadata);
+                self.update_metadata(bitcode, metadata);
             }
             codes::metadata_code::MetadataCode::CompileUnit => {
                 /* Skip operand 0: CompileUnit is *always* distinct. */
@@ -2415,7 +2398,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                         return Err(error);
                     }
                 };
-                let file = match self.get_or_create_metadata(file) {
+                let file = match self.get_or_create_metadata(bitcode, file) {
                     Some(file) => file,
                     None => {
                         let error = error::ParserError::UnknownMetadata;
@@ -2427,7 +2410,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
 
                 /* Operand 3: Parse producer */
                 let producer = match record.operands.get(3) {
-                    Some(producer) => self.get_or_create_metadata(*producer),
+                    Some(producer) => self.get_or_create_metadata(bitcode, *producer),
                     None => None,
                 };
 
@@ -2452,7 +2435,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                         return Err(error);
                     }
                 };
-                let flags = self.get_or_create_metadata(flags);
+                let flags = self.get_or_create_metadata(bitcode, flags);
 
                 /* Operand 6: Parse runtime version */
                 let runtime_version = match record.operands.get(6) {
@@ -2479,7 +2462,8 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                         return Err(error);
                     }
                 };
-                let split_debug_filename = self.get_or_create_metadata(split_debug_filename);
+                let split_debug_filename =
+                    self.get_or_create_metadata(bitcode, split_debug_filename);
 
                 /* Operand 8: Parse emission kind */
                 let emission_kind = match record.operands.get(8) {
@@ -2515,7 +2499,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                         return Err(error);
                     }
                 };
-                let enum_types = self.get_or_create_metadata(enum_types);
+                let enum_types = self.get_or_create_metadata(bitcode, enum_types);
 
                 /* Operand 10: Parse retained types */
                 let retained_types = match record.operands.get(10) {
@@ -2531,7 +2515,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                         return Err(error);
                     }
                 };
-                let retained_types = self.get_or_create_metadata(retained_types);
+                let retained_types = self.get_or_create_metadata(bitcode, retained_types);
 
                 /* Operand 11: Parse list of subprograms */
                 let list_subprograms = match record.operands.get(11) {
@@ -2543,7 +2527,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                         return Err(error);
                     }
                 };
-                let list_subprograms = self.get_or_create_metadata(list_subprograms);
+                let list_subprograms = self.get_or_create_metadata(bitcode, list_subprograms);
 
                 /* Operand 12: Parse global variables */
                 let global_variables = match record.operands.get(12) {
@@ -2559,7 +2543,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                         return Err(error);
                     }
                 };
-                let global_variables = self.get_or_create_metadata(global_variables);
+                let global_variables = self.get_or_create_metadata(bitcode, global_variables);
 
                 /* Operand 13: Parse imported entries */
                 let imported_entries = match record.operands.get(13) {
@@ -2575,7 +2559,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                         return Err(error);
                     }
                 };
-                let imported_entries = self.get_or_create_metadata(imported_entries);
+                let imported_entries = self.get_or_create_metadata(bitcode, imported_entries);
 
                 for (i, operand) in record.operands[14..].iter().enumerate() {
                     log::warn!(
@@ -2601,7 +2585,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     imported_entries,
                 };
                 log::debug!("{}", metadata);
-                self.update_metadata(metadata);
+                self.update_metadata(bitcode, metadata);
             }
             codes::metadata_code::MetadataCode::Subprogram => {
                 /* Operand 0: Parse distinct */
@@ -2625,7 +2609,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                         return Err(error);
                     }
                 };
-                let scope = match self.get_or_create_metadata(scope) {
+                let scope = match self.get_or_create_metadata(bitcode, scope) {
                     Some(scope) => scope,
                     None => {
                         let error = error::ParserError::UnknownMetadata;
@@ -2645,7 +2629,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                         return Err(error);
                     }
                 };
-                let name = match self.get_or_create_metadata(name) {
+                let name = match self.get_or_create_metadata(bitcode, name) {
                     Some(name) => name,
                     None => {
                         let error = error::ParserError::UnknownMetadata;
@@ -2665,7 +2649,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                         return Err(error);
                     }
                 };
-                let linkage_name = self.get_or_create_metadata(linkage_name);
+                let linkage_name = self.get_or_create_metadata(bitcode, linkage_name);
 
                 /* Operand 4: Parse file */
                 let file = match record.operands.get(4) {
@@ -2677,7 +2661,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                         return Err(error);
                     }
                 };
-                let file = self.get_or_create_metadata(file);
+                let file = self.get_or_create_metadata(bitcode, file);
 
                 /* Operand 5: Parse line */
                 let line = match record.operands.get(5) {
@@ -2700,7 +2684,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                         return Err(error);
                     }
                 };
-                let ty = self.get_or_create_metadata(ty);
+                let ty = self.get_or_create_metadata(bitcode, ty);
 
                 for (i, operand) in record.operands[7..].iter().enumerate() {
                     log::warn!(
@@ -2720,7 +2704,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     ty,
                 };
                 log::debug!("{}", metadata);
-                self.update_metadata(metadata);
+                self.update_metadata(bitcode, metadata);
             }
             codes::metadata_code::MetadataCode::LexicalBlock => {
                 /* Operand 0: Parse distinct */
@@ -2744,7 +2728,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                         return Err(error);
                     }
                 };
-                let scope = self.get_or_create_metadata(scope);
+                let scope = self.get_or_create_metadata(bitcode, scope);
 
                 /* Operand 2: Parse file */
                 let file = match record.operands.get(2) {
@@ -2756,7 +2740,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                         return Err(error);
                     }
                 };
-                let file = self.get_or_create_metadata(file);
+                let file = self.get_or_create_metadata(bitcode, file);
 
                 /* Operand 3: Parse line */
                 let line = match record.operands.get(3) {
@@ -2788,7 +2772,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     column,
                 };
                 log::debug!("{}", metadata);
-                self.update_metadata(metadata);
+                self.update_metadata(bitcode, metadata);
             }
             codes::metadata_code::MetadataCode::LexicalBlockFile => todo!(),
             codes::metadata_code::MetadataCode::Namespace => todo!(),
@@ -2811,7 +2795,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     2 => {
                         /* Operand 1: Parse scope */
                         let scope = match record.operands.get(1) {
-                            Some(scope) => self.get_or_create_metadata(*scope),
+                            Some(scope) => self.get_or_create_metadata(bitcode, *scope),
                             None => {
                                 let error = error::ParserError::InvalidRecordOperandNumber;
                                 log::error!("Unable to parse scope of {}: {}", code, error);
@@ -2822,7 +2806,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
 
                         /* Operand 2: Parse name */
                         let name = match record.operands.get(2) {
-                            Some(name) => self.get_or_create_metadata(*name),
+                            Some(name) => self.get_or_create_metadata(bitcode, *name),
                             None => {
                                 let error = error::ParserError::InvalidRecordOperandNumber;
                                 log::error!("Unable to parse name of {}: {}", code, error);
@@ -2833,7 +2817,9 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
 
                         /* Operand 3: Parse linkage name */
                         let linkage_name = match record.operands.get(3) {
-                            Some(linkage_name) => self.get_or_create_metadata(*linkage_name),
+                            Some(linkage_name) => {
+                                self.get_or_create_metadata(bitcode, *linkage_name)
+                            }
                             None => {
                                 let error = error::ParserError::InvalidRecordOperandNumber;
                                 log::error!("Unable to parse linkage name of {}: {}", code, error);
@@ -2844,7 +2830,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
 
                         /* Operand 4: Parse file */
                         let file = match record.operands.get(4) {
-                            Some(file) => self.get_or_create_metadata(*file),
+                            Some(file) => self.get_or_create_metadata(bitcode, *file),
                             None => {
                                 let error = error::ParserError::InvalidRecordOperandNumber;
                                 log::error!("Unable to parse file of {}: {}", code, error);
@@ -2866,7 +2852,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
 
                         /* Operand 6: Parse  type */
                         let ty = match record.operands.get(6) {
-                            Some(ty) => self.get_or_create_metadata(*ty),
+                            Some(ty) => self.get_or_create_metadata(bitcode, *ty),
                             None => {
                                 let error = error::ParserError::InvalidRecordOperandNumber;
                                 log::error!("Unable to parse type of {}: {}", code, error);
@@ -2899,7 +2885,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
 
                         /* Operand 9: Parse declaration */
                         let declaration = match record.operands.get(9) {
-                            Some(declaration) => self.get_or_create_metadata(*declaration),
+                            Some(declaration) => self.get_or_create_metadata(bitcode, *declaration),
                             None => {
                                 let error = error::ParserError::InvalidRecordOperandNumber;
                                 log::error!("Unable to parse declaration of {}: {}", code, error);
@@ -2911,7 +2897,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                         /* Operand 10: Parse template parameters */
                         let template_parameters = match record.operands.get(10) {
                             Some(template_parameters) => {
-                                self.get_or_create_metadata(*template_parameters)
+                                self.get_or_create_metadata(bitcode, *template_parameters)
                             }
                             None => {
                                 let error = error::ParserError::InvalidRecordOperandNumber;
@@ -2938,7 +2924,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
 
                         /* Operand 12: Parse annotations */
                         let annotations = match record.operands.get(12) {
-                            Some(annotations) => self.get_or_create_metadata(*annotations),
+                            Some(annotations) => self.get_or_create_metadata(bitcode, *annotations),
                             None => None,
                         };
 
@@ -2958,7 +2944,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                             annotations,
                         };
                         log::debug!("{}", metadata);
-                        self.update_metadata(metadata);
+                        self.update_metadata(bitcode, metadata);
                     }
                     _ => panic!("Unsupported version of {}: {}", code, version),
                 }
@@ -2985,7 +2971,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                         return Err(error);
                     }
                 };
-                let scope = self.get_or_create_metadata(scope);
+                let scope = self.get_or_create_metadata(bitcode, scope);
 
                 /* Operand 2: Parse name */
                 let name = match record.operands.get(2) {
@@ -2997,7 +2983,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                         return Err(error);
                     }
                 };
-                let name = match self.get_or_create_metadata(name) {
+                let name = match self.get_or_create_metadata(bitcode, name) {
                     Some(name) => name,
                     None => {
                         let error = error::ParserError::UnknownMetadata;
@@ -3017,7 +3003,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                         return Err(error);
                     }
                 };
-                let file = self.get_or_create_metadata(file);
+                let file = self.get_or_create_metadata(bitcode, file);
 
                 /* Operand 4: Parse line */
                 let line = match record.operands.get(4) {
@@ -3040,7 +3026,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                         return Err(error);
                     }
                 };
-                let ty = self.get_or_create_metadata(ty);
+                let ty = self.get_or_create_metadata(bitcode, ty);
 
                 /* Operand 6: Parse argument number */
                 let arg_nr = match record.operands.get(6) {
@@ -3098,7 +3084,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                         return Err(error);
                     }
                 };
-                let annotations = self.get_or_create_metadata(annotations);
+                let annotations = self.get_or_create_metadata(bitcode, annotations);
 
                 let metadata = Metadata::LocalVariable {
                     distinct,
@@ -3113,7 +3099,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     annotations,
                 };
                 log::debug!("{}", metadata);
-                self.update_metadata(metadata);
+                self.update_metadata(bitcode, metadata);
             }
             codes::metadata_code::MetadataCode::Expression => {
                 /* Operand 0: Parse distinct */
@@ -3129,7 +3115,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
 
                 let metadata = Metadata::Expression { distinct };
                 log::debug!("{}", metadata);
-                self.update_metadata(metadata);
+                self.update_metadata(bitcode, metadata);
             }
             codes::metadata_code::MetadataCode::ObjcProperty => todo!(),
             codes::metadata_code::MetadataCode::ImportedEntity => todo!(),
@@ -3162,7 +3148,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                         return Err(error);
                     }
                 };
-                let variable = match self.get_or_create_metadata(*variable) {
+                let variable = match self.get_or_create_metadata(bitcode, *variable) {
                     Some(variable) => variable,
                     None => {
                         let error = error::ParserError::UnknownMetadata;
@@ -3182,7 +3168,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                         return Err(error);
                     }
                 };
-                let expression = match self.get_or_create_metadata(*expression) {
+                let expression = match self.get_or_create_metadata(bitcode, *expression) {
                     Some(expression) => expression,
                     None => {
                         let error = error::ParserError::UnknownMetadata;
@@ -3198,7 +3184,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     expression,
                 };
                 log::debug!("{}", metadata);
-                self.update_metadata(metadata);
+                self.update_metadata(bitcode, metadata);
             }
             codes::metadata_code::MetadataCode::IndexOffset => todo!(),
             codes::metadata_code::MetadataCode::Index => todo!(),
@@ -3216,7 +3202,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
 
                 /* Operand 1: Parse scope */
                 let scope = match record.operands.get(1) {
-                    Some(scope) => self.get_or_create_metadata(*scope).unwrap(),
+                    Some(scope) => self.get_or_create_metadata(bitcode, *scope).unwrap(),
                     None => {
                         let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to parse scope of {}: {}", code, error);
@@ -3227,7 +3213,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
 
                 /* Operand 2: Parse name */
                 let name = match record.operands.get(2) {
-                    Some(name) => self.get_or_create_metadata(*name).unwrap(),
+                    Some(name) => self.get_or_create_metadata(bitcode, *name).unwrap(),
                     None => {
                         let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to parse name of {}: {}", code, error);
@@ -3238,7 +3224,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
 
                 /* Operand 3: Parse file */
                 let file = match record.operands.get(3) {
-                    Some(file) => self.get_or_create_metadata(*file).unwrap(),
+                    Some(file) => self.get_or_create_metadata(bitcode, *file).unwrap(),
                     None => {
                         let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to parse file of {}: {}", code, error);
@@ -3266,7 +3252,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     line,
                 };
                 log::debug!("{}", metadata);
-                self.update_metadata(metadata);
+                self.update_metadata(bitcode, metadata);
             }
             codes::metadata_code::MetadataCode::StringType => todo!(),
             codes::metadata_code::MetadataCode::CommonBlock => todo!(),
@@ -3278,32 +3264,26 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
     }
 }
 
-/// Mutable (shared) metadata reference.
-pub type MetadataInternalRef = reference::InternalReference<Metadata>;
-
-/// Weak but mutable (shared) metadata reference.
-pub type MetadataInternalWeakRef = reference::InternalWeakReference<Metadata>;
+/// [`Index`] into [`Storage<Metadata>`](crate::internal_bitcode::storage::Storage).
+pub type MetadataIndex = Index<Metadata>;
 
 /// Trait to receive debugging information.
 pub trait DebugInformation {
     /// Receive debug information.
-    fn get_debug_info(&self) -> Option<MetadataInternalRef>;
+    fn get_debug_info(&self) -> Option<MetadataIndex>;
 
     /// Set debug information.
-    fn set_debug_info(&mut self, debug_info: Option<MetadataInternalRef>);
+    fn set_debug_info(&mut self, debug_info: Option<MetadataIndex>);
 }
 
 impl<'a> bitcode_reader::BitcodeReader<'a> {
     pub(crate) fn parse_llvm_dbg_declare(
         &self,
+        _: &mut Bitcode,
         idx_operand: usize,
         idx_local_var: usize,
         idx_expression: usize,
-    ) -> (
-        MetadataInternalRef,
-        MetadataInternalRef,
-        MetadataInternalRef,
-    ) {
+    ) -> (MetadataIndex, MetadataIndex, MetadataIndex) {
         let idx_operand = isize::try_from(idx_operand as i32).unwrap();
         let idx_local_var = isize::try_from(idx_local_var as i32).unwrap();
         let idx_expression = isize::try_from(idx_expression as i32).unwrap();
@@ -3312,18 +3292,20 @@ impl<'a> bitcode_reader::BitcodeReader<'a> {
         let offset_local_var = idx_local_var - idx_expression;
         let offset_expression = idx_expression - idx_expression;
 
-        let idx_base = self
-            .current_metadata
+        let idx_expression = self
+            .metadata
             .iter()
-            .position(|metadata| matches!(&*metadata.as_ref(), Metadata::Expression { .. }))
+            .position(|(_, metadata)| matches!(metadata, Metadata::Expression { .. }))
             .unwrap() as isize;
 
-        let operand =
-            self.current_metadata[usize::try_from(idx_base - offset_operand).unwrap()].clone();
-        let local_var =
-            self.current_metadata[usize::try_from(idx_base - offset_local_var).unwrap()].clone();
-        let expression =
-            self.current_metadata[usize::try_from(idx_base - offset_expression).unwrap()].clone();
+        let idx_operand = usize::try_from(idx_expression - offset_operand).unwrap();
+        let operand = self.metadata[idx_operand].0;
+
+        let idx_local_var = usize::try_from(idx_expression - offset_local_var).unwrap();
+        let local_var = self.metadata[idx_local_var].0;
+
+        let idx_expression = usize::try_from(idx_expression - offset_expression).unwrap();
+        let expression = self.metadata[idx_expression].0;
 
         (operand, local_var, expression)
     }
@@ -3331,50 +3313,48 @@ impl<'a> bitcode_reader::BitcodeReader<'a> {
     /// Get raw metadata for provided index. If no entry with the respective index exists, create
     /// an uninitialized one and return it.
     ///
-    /// * `idx`: 1-based index to metadata table.
-    pub(crate) fn get_or_create_metadata(&mut self, idx: usize) -> Option<MetadataInternalWeakRef> {
+    /// * `idx`: 1-based .
+    pub(crate) fn get_or_create_metadata(
+        &mut self,
+        bitcode: &mut Bitcode,
+        idx: usize,
+    ) -> Option<MetadataIndex> {
         if idx == 0 {
             return None;
         }
         let idx = idx - 1;
 
         // Create additional entries
-        while idx >= self.current_metadata.len() {
-            self.current_metadata
-                .push(MetadataInternalRef::new(Metadata::Uninitialized));
+        while idx >= self.metadata.len() {
+            let index = bitcode.metadata.add(Metadata::Uninitialized);
+            self.metadata.push((index, Metadata::Uninitialized));
         }
 
         // Return reference to entry
-        let metadata = self.current_metadata[idx].clone();
-        log::trace!(
-            "Reading {} from metadata array (position: {})",
-            metadata,
-            idx + 1
-        );
-        return Some(metadata.downgrade());
+        let index = self.metadata[idx].0;
+
+        return Some(index);
     }
 
     /// Update entries of metadata tables.
     ///
     /// * `metadata`: Source metadata.
-    pub(crate) fn update_metadata(&mut self, metadata: Metadata) {
+    pub(crate) fn update_metadata(&mut self, bitcode: &mut Bitcode, metadata: Metadata) {
         // Add new default entry (if necessary)
-        while self.current_metadata_idx >= self.current_metadata.len() {
-            self.current_metadata
-                .push(MetadataInternalRef::new(Metadata::Uninitialized));
+        while self.current_metadata_idx >= self.metadata.len() {
+            let index = bitcode.metadata.add(Metadata::Uninitialized);
+            self.metadata.push((index, Metadata::Uninitialized));
         }
 
         // Update entry
-        assert!(
-            *self.current_metadata[self.current_metadata_idx].as_ref() == Metadata::Uninitialized
-        );
+        assert!(self.metadata[self.current_metadata_idx].1 == Metadata::Uninitialized);
         log::trace!(
             "Updating metadata array: {} => {} (position: {})",
-            self.current_metadata[self.current_metadata_idx],
+            self.metadata[self.current_metadata_idx].1,
             metadata,
             self.current_metadata_idx + 1
         );
-        *self.current_metadata[self.current_metadata_idx].as_mut() = metadata;
+        self.metadata[self.current_metadata_idx].1 = metadata;
 
         // Increment metadata index
         self.current_metadata_idx += 1;
