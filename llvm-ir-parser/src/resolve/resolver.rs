@@ -11,7 +11,7 @@ use crate::internal_bitcode::basic_block::BasicBlockInternalRef;
 use crate::internal_bitcode::bitcode::Bitcode as InternalBitcode;
 use crate::internal_bitcode::blocks::comdat::ComdatIndex;
 use crate::internal_bitcode::blocks::constant::Constant as InternalConstant;
-use crate::internal_bitcode::blocks::constant::ConstantInternalRef;
+use crate::internal_bitcode::blocks::constant::ConstantIndex;
 use crate::internal_bitcode::blocks::function::Function as InternalFunction;
 use crate::internal_bitcode::blocks::function::FunctionInternalRef;
 use crate::internal_bitcode::blocks::global_variable::GlobalVariable as InternalGlobalVariable;
@@ -74,7 +74,7 @@ pub struct BitcodeResolver {
 
     pub(in crate::resolve) comdats: BTreeMap<ComdatIndex, ComdatRef>,
 
-    pub(in crate::resolve) constants: BTreeMap<LookupWrapper<InternalConstant>, ConstantRef>,
+    pub(in crate::resolve) constants: BTreeMap<ConstantIndex, ConstantRef>,
 
     pub(in crate::resolve) functions: BTreeMap<LookupWrapper<InternalFunction>, FunctionRef>,
 
@@ -186,17 +186,13 @@ impl BitcodeResolver {
             .map(|func| self.resolve_function(&internal_bitcode, func.clone()))
             .collect();
 
-        let constants: Vec<_> = internal_bitcode
-            .constants
-            .iter()
-            .filter(|constant| {
-                if let InternalConstant::SetType { .. } = &*constant.as_ref() {
-                    return false;
-                }
-                return true;
-            })
-            .map(|constant| self.resolve_constant(&internal_bitcode, constant.clone()))
-            .collect();
+        let mut constants = Vec::with_capacity(internal_bitcode.constants.num_elements());
+        internal_bitcode.constants.for_each(|index, constant| {
+            if !matches!(constant, InternalConstant::SetType { .. }) {
+                let constant = self.resolve_constant(&internal_bitcode, index);
+                constants.push(constant);
+            }
+        });
 
         let mut comdats: Vec<_> = Vec::with_capacity(internal_bitcode.comdats.num_elements());
         internal_bitcode
@@ -254,16 +250,13 @@ impl BitcodeResolver {
     pub fn resolve_constant(
         &mut self,
         internal_bitcode: &InternalBitcode,
-        internal_reference: ConstantInternalRef,
+        index: ConstantIndex,
     ) -> ConstantRef {
-        if let Some(reference) = self
-            .constants
-            .get(&LookupWrapper::new(internal_reference.clone()))
-        {
+        if let Some(reference) = self.constants.get(&index) {
             return reference.clone();
         }
 
-        return self.create_and_resolve_constant(internal_bitcode, internal_reference);
+        return self.create_and_resolve_constant(internal_bitcode, index);
     }
 
     /// Resolve `FunctionInternalRef`.

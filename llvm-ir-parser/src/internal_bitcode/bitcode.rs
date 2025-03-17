@@ -6,7 +6,7 @@ use alloc::vec::Vec;
 
 use crate::internal_bitcode::blocks::asm;
 use crate::internal_bitcode::blocks::comdat::Comdat;
-use crate::internal_bitcode::blocks::constant;
+use crate::internal_bitcode::blocks::constant::Constant;
 use crate::internal_bitcode::blocks::function;
 use crate::internal_bitcode::blocks::global_variable;
 use crate::internal_bitcode::blocks::metadata;
@@ -69,7 +69,7 @@ pub struct Bitcode {
     /// Instruction sequence.
     pub instructions: Storage<Instruction>,
     /// List of constants.
-    pub constants: Vec<constant::ConstantInternalRef>,
+    pub constants: Storage<Constant>,
     /// Metadata Table.
     ///
     /// See [Metadata](crate::internal_bitcode::blocks::metadata::Metadata).
@@ -105,7 +105,7 @@ impl Bitcode {
             functions: Vec::new(),
             declared_functions: Vec::new(),
             instructions: Storage::new(),
-            constants: Vec::new(),
+            constants: Storage::new(),
             metadata: Vec::new(),
             named_metadata: BTreeMap::new(),
             comdats: Storage::new(),

@@ -404,11 +404,12 @@ impl<'a> ProcessRecord<Call> for bitcode_reader::BitcodeReader<'a> {
          */
         for (parameter_operand, parameter_ty) in parameter_operands.iter_mut().zip(param_tys.iter())
         {
-            if let operand::Operand::Constant(constant) = &*parameter_operand.clone().as_ref() {
-                if let constant::Constant::CeCast { .. } = &*constant.clone().as_ref() {
+            if let operand::Operand::Constant(constant_idx) = &*parameter_operand.clone().as_ref() {
+                let constant = bitcode.constants.get(*constant_idx);
+                if let constant::Constant::CeCast { .. } = constant {
                     let cast_instruction_idx = match self.convert_implicit_cast(
                         bitcode,
-                        constant.clone(),
+                        *constant_idx,
                         parameter_ty.clone(),
                     ) {
                         Ok(cast_instruction_idx) => cast_instruction_idx,
@@ -441,10 +442,11 @@ impl<'a> ProcessRecord<Call> for bitcode_reader::BitcodeReader<'a> {
          * expression.
          */
         for parameter_operand in parameter_operands.iter_mut() {
-            if let operand::Operand::Constant(constant) = &*parameter_operand.clone().as_ref() {
-                if let constant::Constant::CeInboundsGep { .. } = &*constant.clone().as_ref() {
+            if let operand::Operand::Constant(constant_idx) = &*parameter_operand.clone().as_ref() {
+                let constant = bitcode.constants.get(*constant_idx);
+                if let constant::Constant::CeInboundsGep { .. } = constant {
                     let gep_instruction_idx = match self
-                        .convert_implicit_gep(bitcode, constant.clone())
+                        .convert_implicit_gep(bitcode, *constant_idx)
                     {
                         Ok(gep_instruction_idx) => gep_instruction_idx,
                         Err(error) => {
