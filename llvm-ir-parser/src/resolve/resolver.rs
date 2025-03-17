@@ -6,28 +6,26 @@ use alloc::vec::Vec;
 use crate::bitcode::asm::Asm;
 use crate::bitcode::bitcode::Bitcode;
 use crate::bitcode::operand::Operand;
+use crate::internal_bitcode::basic_block::BasicBlock as InternalBasicBlock;
 use crate::internal_bitcode::basic_block::BasicBlockInternalRef;
-use crate::internal_bitcode::blocks::comdat::ComdatInternalRef;
+use crate::internal_bitcode::bitcode::Bitcode as InternalBitcode;
+use crate::internal_bitcode::blocks::comdat::ComdatIndex;
+use crate::internal_bitcode::blocks::constant::Constant as InternalConstant;
 use crate::internal_bitcode::blocks::constant::ConstantInternalRef;
+use crate::internal_bitcode::blocks::function::Function as InternalFunction;
 use crate::internal_bitcode::blocks::function::FunctionInternalRef;
+use crate::internal_bitcode::blocks::global_variable::GlobalVariable as InternalGlobalVariable;
 use crate::internal_bitcode::blocks::global_variable::GlobalVariableInternalRef;
+use crate::internal_bitcode::blocks::metadata::Metadata as InternalMetadata;
 use crate::internal_bitcode::blocks::metadata::MetadataInternalRef;
+use crate::internal_bitcode::blocks::r#type::Type as InternalType;
 use crate::internal_bitcode::blocks::r#type::TypeInternalRef;
 use crate::internal_bitcode::blocks::section_name::SectionNameIndex;
+use crate::internal_bitcode::instructions::instruction::Instruction as InternalInstruction;
 use crate::internal_bitcode::instructions::instruction::InstructionInternalRef;
+use crate::internal_bitcode::local_variable::LocalVariable as InternalLocalVariable;
 use crate::internal_bitcode::local_variable::LocalVariableInternalRef;
 use crate::internal_bitcode::operand::OperandInternalRef;
-
-use crate::internal_bitcode::basic_block::BasicBlock as InternalBasicBlock;
-use crate::internal_bitcode::bitcode::Bitcode as InternalBitcode;
-use crate::internal_bitcode::blocks::comdat::Comdat as InternalComdat;
-use crate::internal_bitcode::blocks::constant::Constant as InternalConstant;
-use crate::internal_bitcode::blocks::function::Function as InternalFunction;
-use crate::internal_bitcode::blocks::global_variable::GlobalVariable as InternalGlobalVariable;
-use crate::internal_bitcode::blocks::metadata::Metadata as InternalMetadata;
-use crate::internal_bitcode::blocks::r#type::Type as InternalType;
-use crate::internal_bitcode::instructions::instruction::Instruction as InternalInstruction;
-use crate::internal_bitcode::local_variable::LocalVariable as InternalLocalVariable;
 
 use crate::internal_bitcode::reference::InternalReference;
 
@@ -75,7 +73,7 @@ impl<T> Ord for LookupWrapper<T> {
 pub struct BitcodeResolver {
     pub(in crate::resolve) basic_blocks: BTreeMap<LookupWrapper<InternalBasicBlock>, BasicBlockRef>,
 
-    pub(in crate::resolve) comdats: BTreeMap<LookupWrapper<InternalComdat>, ComdatRef>,
+    pub(in crate::resolve) comdats: BTreeMap<ComdatIndex, ComdatRef>,
 
     pub(in crate::resolve) constants: BTreeMap<LookupWrapper<InternalConstant>, ConstantRef>,
 
@@ -202,11 +200,10 @@ impl BitcodeResolver {
             .map(|constant| self.resolve_constant(&internal_bitcode, constant.clone()))
             .collect();
 
-        let comdats: Vec<_> = internal_bitcode
+        let mut comdats: Vec<_> = Vec::with_capacity(internal_bitcode.comdats.num_elements());
+        internal_bitcode
             .comdats
-            .iter()
-            .map(|comdat| self.resolve_comdat(comdat.clone()))
-            .collect();
+            .for_each(|index, _| comdats.push(self.resolve_comdat(&internal_bitcode, index)));
 
         Bitcode {
             producer: internal_bitcode.producer.clone(),
@@ -247,11 +244,8 @@ impl BitcodeResolver {
     }
 
     /// Resolve `ComdatInternalRef`.
-    pub fn resolve_comdat(&mut self, internal_reference: ComdatInternalRef) -> ComdatRef {
-        if let Some(reference) = self
-            .comdats
-            .get(&LookupWrapper::new(internal_reference.clone()))
-        {
+    pub fn resolve_comdat(&mut self, _: &InternalBitcode, index: ComdatIndex) -> ComdatRef {
+        if let Some(reference) = self.comdats.get(&index) {
             return reference.clone();
         }
 

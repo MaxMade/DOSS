@@ -647,7 +647,7 @@ impl<'a> BitcodeReader<'a> {
             global_variable.set_identifier(identifier.to_string());
         }
 
-        for mut comdat in bitcode.comdats.iter().map(|e| e.as_mut()) {
+        for comdat in bitcode.comdats.iter_mut() {
             let name = match self
                 .strtab
                 .last()
