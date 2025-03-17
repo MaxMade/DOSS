@@ -1,7 +1,7 @@
 //! (Internal) getelementptr instruction.
 
 use crate::internal_bitcode::blocks::metadata::DebugInformation;
-use crate::internal_bitcode::blocks::metadata::MetadataInternalRef;
+use crate::internal_bitcode::blocks::metadata::MetadataIndex;
 use crate::internal_bitcode::blocks::r#type::InternalTyped;
 use crate::internal_bitcode::instructions::instruction::AtomicInstruction;
 use crate::internal_bitcode::instructions::instruction::BinaryInstruction;
@@ -55,7 +55,7 @@ pub struct Gep {
     pub offsets: Vec<operand::OperandInternalRef>,
 
     /// (Optional) debugging information
-    pub debug_info: Option<MetadataInternalRef>,
+    pub debug_info: Option<MetadataIndex>,
 }
 
 impl Gep {
@@ -90,11 +90,11 @@ impl ProgramCounter for Gep {
 }
 
 impl DebugInformation for Gep {
-    fn get_debug_info(&self) -> Option<MetadataInternalRef> {
+    fn get_debug_info(&self) -> Option<MetadataIndex> {
         self.debug_info.clone()
     }
 
-    fn set_debug_info(&mut self, debug_info: Option<MetadataInternalRef>) {
+    fn set_debug_info(&mut self, debug_info: Option<MetadataIndex>) {
         self.debug_info = debug_info;
     }
 }
@@ -407,7 +407,7 @@ impl<'a> ProcessRecord<Gep> for bitcode_reader::BitcodeReader<'a> {
                     tys,
                 } => {
                     /* XXX: Offset of struct members must be known at compile-time! */
-                    let constant_idx = match &*offset.as_ref() {
+                    let constant_index = match &*offset.as_ref() {
                         operand::Operand::Constant(constant) => constant.clone(),
                         _ => {
                             let error = error::ParserError::InvalidRecordOperandType;
@@ -420,7 +420,7 @@ impl<'a> ProcessRecord<Gep> for bitcode_reader::BitcodeReader<'a> {
                         }
                     };
 
-                    let constant = bitcode.constants.get(constant_idx);
+                    let constant = bitcode.constants.get(constant_index);
                     let offset = match constant {
                         crate::internal_bitcode::blocks::constant::Constant::Null { ty: _ } => 0,
                         crate::internal_bitcode::blocks::constant::Constant::Integer {

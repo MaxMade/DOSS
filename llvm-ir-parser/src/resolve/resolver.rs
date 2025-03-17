@@ -15,8 +15,7 @@ use crate::internal_bitcode::blocks::constant::ConstantIndex;
 use crate::internal_bitcode::blocks::function::Function as InternalFunction;
 use crate::internal_bitcode::blocks::function::FunctionInternalRef;
 use crate::internal_bitcode::blocks::global_variable::GlobalVariableIndex;
-use crate::internal_bitcode::blocks::metadata::Metadata as InternalMetadata;
-use crate::internal_bitcode::blocks::metadata::MetadataInternalRef;
+use crate::internal_bitcode::blocks::metadata::MetadataIndex;
 use crate::internal_bitcode::blocks::r#type::Type as InternalType;
 use crate::internal_bitcode::blocks::r#type::TypeInternalRef;
 use crate::internal_bitcode::blocks::section_name::SectionNameIndex;
@@ -87,8 +86,8 @@ pub struct BitcodeResolver {
     pub(in crate::resolve) local_variables:
         BTreeMap<LookupWrapper<InternalLocalVariable>, LocalVariableRef>,
 
-    pub(in crate::resolve) metadata: BTreeMap<LookupWrapper<InternalMetadata>, MetadataRef>,
-    pub(in crate::resolve) metadata_ids: BTreeMap<LookupWrapper<InternalMetadata>, MetadataRef>,
+    pub(in crate::resolve) metadata: BTreeMap<MetadataIndex, MetadataRef>,
+    pub(in crate::resolve) metadata_ids: BTreeMap<MetadataIndex, MetadataRef>,
 
     pub(in crate::resolve) section_names: BTreeMap<SectionNameIndex, SectionNameRef>,
 
@@ -116,23 +115,17 @@ impl BitcodeResolver {
 
     /// Resolve (internal) `Bitcode`.
     pub fn resolve_bitcode(&mut self, internal_bitcode: InternalBitcode) -> Bitcode {
-        let mut metadata: Vec<_> = internal_bitcode
-            .metadata
-            .iter()
-            .map(|metadata| self.resolve_metadata(&internal_bitcode, metadata.clone()))
-            .collect();
-        metadata.sort_by(|a, b| a.cmp(b));
+        let mut metadata = Vec::with_capacity(internal_bitcode.metadata.num_elements());
+        internal_bitcode.metadata.for_each(|index, _| {
+            let reference = self.resolve_metadata(&internal_bitcode, index);
+            metadata.push(reference);
+        });
 
-        let named_metadata: BTreeMap<_, _> = internal_bitcode
-            .named_metadata
-            .iter()
-            .map(|(name, metadata)| {
-                (
-                    name.clone(),
-                    self.resolve_metadata(&internal_bitcode, metadata.clone()),
-                )
-            })
-            .collect();
+        let mut named_metadata = BTreeMap::new();
+        for (name, index) in &internal_bitcode.named_metadata {
+            let reference = self.resolve_metadata(&internal_bitcode, *index);
+            named_metadata.insert(name.clone(), reference);
+        }
 
         let mut metadata_by_id = BTreeMap::new();
         for metadata in metadata.iter().chain(named_metadata.values()) {
@@ -336,7 +329,7 @@ impl BitcodeResolver {
     pub fn resolve_metadata(
         &mut self,
         internal_bitcode: &InternalBitcode,
-        internal_reference: MetadataInternalRef,
+        internal_reference: MetadataIndex,
     ) -> MetadataRef {
         return self.create_and_resolve_metadata(internal_bitcode, internal_reference);
     }

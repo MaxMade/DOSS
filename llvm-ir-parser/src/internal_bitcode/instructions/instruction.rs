@@ -6,7 +6,7 @@ use core::marker::PhantomData;
 use crate::error;
 use crate::internal_bitcode::bitcode::Bitcode;
 use crate::internal_bitcode::blocks::metadata::DebugInformation;
-use crate::internal_bitcode::blocks::metadata::MetadataInternalRef;
+use crate::internal_bitcode::blocks::metadata::MetadataIndex;
 use crate::internal_bitcode::instructions::alloca;
 use crate::internal_bitcode::instructions::atomicfence;
 use crate::internal_bitcode::instructions::atomicload;
@@ -1148,7 +1148,7 @@ impl HasDestinationOperand for Instruction {
 }
 
 impl DebugInformation for Instruction {
-    fn get_debug_info(&self) -> Option<MetadataInternalRef> {
+    fn get_debug_info(&self) -> Option<MetadataIndex> {
         match self {
             Instruction::Alloca(instruction) => instruction.get_debug_info(),
             Instruction::Store(instruction) => instruction.get_debug_info(),
@@ -1173,7 +1173,7 @@ impl DebugInformation for Instruction {
         }
     }
 
-    fn set_debug_info(&mut self, debug_info: Option<MetadataInternalRef>) {
+    fn set_debug_info(&mut self, debug_info: Option<MetadataIndex>) {
         match self {
             Instruction::Alloca(instruction) => instruction.set_debug_info(debug_info),
             Instruction::Store(instruction) => instruction.set_debug_info(debug_info),
