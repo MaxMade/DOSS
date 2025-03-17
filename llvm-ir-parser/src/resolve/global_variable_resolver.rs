@@ -50,7 +50,6 @@ impl BitcodeResolver {
             section_name: internal_reference
                 .as_ref()
                 .section_name
-                .clone()
                 .map(|section_name| self.resolve_section_name(internal_bitcode, section_name)),
         });
 
