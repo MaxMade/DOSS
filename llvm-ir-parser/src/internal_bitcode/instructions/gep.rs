@@ -498,9 +498,8 @@ impl<'a> ProcessRecord<Gep> for bitcode_reader::BitcodeReader<'a> {
         });
         log::debug!("{}", gep);
 
-        let gep = instruction::InstructionInternalRef::new(gep);
-        bitcode.instructions.push(gep.clone());
-        function.as_mut().add_instruction(gep);
+        let index = bitcode.instructions.add(gep);
+        function.as_mut().add_instruction(bitcode, index);
 
         return Ok(PhantomData::default());
     }

@@ -348,9 +348,8 @@ impl<'a> ProcessRecord<Load> for bitcode_reader::BitcodeReader<'a> {
         });
         log::debug!("{}", load);
 
-        let load = instruction::InstructionInternalRef::new(load);
-        bitcode.instructions.push(load.clone());
-        function.as_mut().add_instruction(load);
+        let index = bitcode.instructions.add(load);
+        function.as_mut().add_instruction(bitcode, index);
 
         return Ok(PhantomData::default());
     }

@@ -165,9 +165,8 @@ impl<'a> ProcessRecord<Unreachable> for bitcode_reader::BitcodeReader<'a> {
         });
         log::debug!("{}", unreachable);
 
-        let unreachable = instruction::InstructionInternalRef::new(unreachable);
-        bitcode.instructions.push(unreachable.clone());
-        function.as_mut().add_instruction(unreachable);
+        let index = bitcode.instructions.add(unreachable);
+        function.as_mut().add_instruction(bitcode, index);
 
         return Ok(PhantomData::default());
     }

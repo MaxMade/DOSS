@@ -291,9 +291,8 @@ impl<'a> ProcessRecord<ExtractValue> for bitcode_reader::BitcodeReader<'a> {
         });
         log::debug!("{}", extractvalue);
 
-        let extractvalue = instruction::InstructionInternalRef::new(extractvalue);
-        bitcode.instructions.push(extractvalue.clone());
-        function.as_mut().add_instruction(extractvalue);
+        let index = bitcode.instructions.add(extractvalue);
+        function.as_mut().add_instruction(bitcode, index);
 
         return Ok(PhantomData::default());
     }

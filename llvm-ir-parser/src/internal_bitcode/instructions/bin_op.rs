@@ -401,9 +401,8 @@ impl<'a> ProcessRecord<BinOp> for bitcode_reader::BitcodeReader<'a> {
         });
         log::debug!("{}", bin_op);
 
-        let bin_op = instruction::InstructionInternalRef::new(bin_op);
-        bitcode.instructions.push(bin_op.clone());
-        function.as_mut().add_instruction(bin_op);
+        let index = bitcode.instructions.add(bin_op);
+        function.as_mut().add_instruction(bitcode, index);
 
         return Ok(PhantomData::default());
     }

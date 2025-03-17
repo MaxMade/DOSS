@@ -3,9 +3,7 @@
 use alloc::collections::btree_map::BTreeMap;
 use alloc::string::String;
 use alloc::vec::Vec;
-use core::mem;
 
-use crate::error;
 use crate::internal_bitcode::blocks::asm;
 use crate::internal_bitcode::blocks::comdat::Comdat;
 use crate::internal_bitcode::blocks::constant;
@@ -14,10 +12,8 @@ use crate::internal_bitcode::blocks::global_variable;
 use crate::internal_bitcode::blocks::metadata;
 use crate::internal_bitcode::blocks::r#type as ty;
 use crate::internal_bitcode::blocks::section_name::SectionName;
-use crate::internal_bitcode::instructions::instruction;
+use crate::internal_bitcode::instructions::instruction::Instruction;
 use crate::internal_bitcode::storage::Storage;
-
-use crate::internal_bitcode::program_counter::ProgramCounter;
 
 /// 'Rusty' Abstraction of LLVM bitcode.
 #[derive(Debug)]
@@ -71,7 +67,7 @@ pub struct Bitcode {
     /// See [Function](crate::internal_bitcode::blocks::function::Function) and
     pub declared_functions: Vec<function::FunctionInternalRef>,
     /// Instruction sequence.
-    pub instructions: Vec<instruction::InstructionInternalRef>,
+    pub instructions: Storage<Instruction>,
     /// List of constants.
     pub constants: Vec<constant::ConstantInternalRef>,
     /// Metadata Table.
@@ -108,51 +104,12 @@ impl Bitcode {
             global_variables: Vec::new(),
             functions: Vec::new(),
             declared_functions: Vec::new(),
-            instructions: Vec::new(),
+            instructions: Storage::new(),
             constants: Vec::new(),
             metadata: Vec::new(),
             named_metadata: BTreeMap::new(),
             comdats: Storage::new(),
             section_names: Storage::new(),
         }
-    }
-}
-
-impl Bitcode {
-    /// Add function to bitcode module.
-    ///
-    /// * `func`: Function reference.
-    pub fn add_function(
-        &mut self,
-        func: function::FunctionInternalRef,
-    ) -> Result<(), error::ParserError> {
-        /* Update list of instructions */
-        let mut pc = self.instructions.len();
-
-        for instruction in func.as_ref().instructions.iter() {
-            /* Update program counter */
-            instruction.as_mut().set_pc(pc);
-            pc += 1;
-
-            /* Add instruction to list of instructions */
-            self.instructions.push(instruction.clone());
-        }
-
-        /* Check if function already exists */
-        let previous_definition = self
-            .declared_functions
-            .iter()
-            .find(|f| f.as_ref().identifier == func.as_ref().identifier);
-
-        if let Some(old_func) = previous_definition {
-            /* If function already exists, swap both definitions */
-            mem::swap(&mut old_func.as_mut(), &mut func.as_mut());
-        } else {
-            /* Otherwise, add to list of functions */
-            self.functions.push(func.clone());
-            self.declared_functions.push(func.clone());
-        }
-
-        Ok(())
     }
 }

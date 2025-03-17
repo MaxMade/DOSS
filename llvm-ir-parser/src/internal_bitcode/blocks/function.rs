@@ -1,6 +1,7 @@
 //! (Internal) LLVM Representation of a function.
 
 use crate::internal_bitcode::blocks::r#type::InternalTyped;
+use crate::internal_bitcode::instructions::instruction::InstructionIndex;
 use crate::internal_bitcode::operand;
 
 use alloc::collections::VecDeque;
@@ -85,7 +86,7 @@ pub struct Function {
     /// preemption specifier.
     pub preemption_specifier: codes::preemption_specifier_code::PreemptionSpecifierCode,
     /// Instruction list.
-    pub instructions: Vec<instruction::InstructionInternalRef>,
+    pub instructions: Vec<instruction::InstructionIndex>,
     /// List of basic blocks.
     pub basic_blocks: Vec<basic_block::BasicBlockInternalRef>,
 
@@ -180,7 +181,11 @@ impl Function {
     }
 
     /// Add instruction to function sequence.
-    pub fn add_instruction(&mut self, instruction: instruction::InstructionInternalRef) {
+    pub fn add_instruction(
+        &mut self,
+        bitcode: &Bitcode,
+        instruction: instruction::InstructionIndex,
+    ) {
         self.instructions.push(instruction.clone());
 
         /* Add initial basic block if necessary */
@@ -193,11 +198,12 @@ impl Function {
         let basic_block = self.basic_blocks.last().unwrap().clone();
 
         /* Get last instruction (if possible) */
-        let last_instruction = basic_block.as_ref().instructions.last().map(|e| e.clone());
+        let last_instruction_idx = basic_block.as_ref().instructions.last().map(|e| e.clone());
 
         /* Append new basic block (if necessary) */
-        if let Some(last_instruction) = last_instruction {
-            if last_instruction.as_ref().is_terminator() {
+        if let Some(last_instruction_idx) = last_instruction_idx {
+            let last_instruction = &bitcode.instructions[last_instruction_idx];
+            if last_instruction.is_terminator() {
                 let basic_block = basic_block::BasicBlockInternalRef::new(
                     basic_block::BasicBlock::new(self.basic_blocks.len()),
                 );
@@ -209,8 +215,8 @@ impl Function {
         basic_block.as_mut().instructions.push(instruction);
     }
 
-    /// Get last added [`InstructionInternalRef`](instruction::InstructionInternalRef).
-    pub fn last_instruction(&self) -> Option<instruction::InstructionInternalRef> {
+    /// Get last added [`InstructionIndex`].
+    pub fn last_instruction(&self) -> Option<InstructionIndex> {
         if let Some(basic_block) = self.basic_blocks.last() {
             if let Some(instruction) = basic_block.as_ref().instructions.last() {
                 return Some(instruction.clone());

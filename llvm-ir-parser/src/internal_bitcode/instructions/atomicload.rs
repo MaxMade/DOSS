@@ -341,9 +341,8 @@ impl<'a> ProcessRecord<AtomicLoad> for bitcode_reader::BitcodeReader<'a> {
         });
         log::debug!("{}", load_atomic);
 
-        let load_atomic = instruction::InstructionInternalRef::new(load_atomic);
-        bitcode.instructions.push(load_atomic.clone());
-        function.as_mut().add_instruction(load_atomic);
+        let index = bitcode.instructions.add(load_atomic);
+        function.as_mut().add_instruction(bitcode, index);
 
         return Ok(PhantomData::default());
     }
