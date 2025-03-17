@@ -28,7 +28,7 @@ pub enum Operand {
     /// Constant.
     ///
     /// See [Constant](crate::internal_bitcode::blocks::constant::Constant).
-    Constant(constant::ConstantInternalRef),
+    Constant(constant::ConstantIndex),
     /// Function.
     ///
     /// See [Function](crate::internal_bitcode::blocks::function::Function).
@@ -64,7 +64,10 @@ impl InternalTyped for Operand {
     fn typed(&self, bitcode: &Bitcode) -> crate::internal_bitcode::blocks::r#type::TypeInternalRef {
         match self {
             Operand::Uninitialized => ty::TypeInternalRef::new(ty::Type::Uninitialized),
-            Operand::Constant(entry) => entry.typed(bitcode),
+            Operand::Constant(entry) => {
+                let constant = bitcode.constants.get(*entry);
+                constant.typed(bitcode)
+            }
             Operand::Function(entry) => entry.typed(bitcode),
             Operand::GlobalVariable(entry) => entry.typed(bitcode),
             Operand::LocalVariable(entry) => entry.typed(bitcode),
@@ -98,7 +101,7 @@ impl TryFrom<OperandInternalRef> for global_variable::GlobalVariableInternalRef 
     }
 }
 
-impl TryFrom<OperandInternalRef> for constant::ConstantInternalRef {
+impl TryFrom<OperandInternalRef> for constant::ConstantIndex {
     type Error = ();
 
     fn try_from(value: OperandInternalRef) -> Result<Self, Self::Error> {
@@ -176,7 +179,7 @@ impl<'a> bitcode_reader::BitcodeReader<'a> {
     /// Add constant to internal operand stack.
     ///
     /// * `constant`: New constant
-    pub(crate) fn add_constant(&mut self, constant: constant::ConstantInternalRef) {
+    pub(crate) fn add_constant(&mut self, constant: constant::ConstantIndex) {
         self.add_operand(Operand::Constant(constant));
     }
 }

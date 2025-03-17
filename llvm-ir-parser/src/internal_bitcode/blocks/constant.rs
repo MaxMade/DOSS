@@ -1,6 +1,7 @@
 //! (Internal) Constant operand.
 
 use crate::internal_bitcode::blocks::r#type::InternalTyped;
+use crate::internal_bitcode::storage::Index;
 use alloc::string::String;
 use alloc::vec::Vec;
 use core::fmt::Display;
@@ -12,7 +13,6 @@ use crate::internal_bitcode::blocks::r#type as ty;
 use crate::internal_bitcode::operand;
 use crate::internal_bitcode::record;
 use crate::internal_bitcode::record::ProcessRecord;
-use crate::internal_bitcode::reference;
 use crate::parser::bitcode_reader;
 use crate::parser::codes;
 
@@ -357,8 +357,11 @@ impl<'a> ProcessRecord<Constant> for bitcode_reader::BitcodeReader<'a> {
             }
         };
 
+        let mut set_type = false;
         let constant = match code {
             codes::constant_code::ConstantCode::Settype => {
+                set_type = true;
+
                 /* Parse type */
                 let ty_idx = match record.values.get(1) {
                     Some(ty_idx) => ty_idx,
@@ -709,13 +712,11 @@ impl<'a> ProcessRecord<Constant> for bitcode_reader::BitcodeReader<'a> {
             codes::constant_code::ConstantCode::Inlineasm => todo!(),
         };
         log::debug!("{}", constant);
-        let constant = ConstantInternalRef::new(constant);
 
-        bitcode.constants.push(constant.clone());
+        let index = bitcode.constants.add(constant);
 
-        match *constant.clone().as_ref() {
-            Constant::SetType { .. } => { /* Nothing to do here */ }
-            _ => self.add_constant(constant),
+        if !set_type {
+            self.add_constant(index);
         }
 
         return Ok(PhantomData::default());
@@ -735,8 +736,14 @@ impl<'a> ProcessRecord<Constant> for bitcode_reader::BitcodeReader<'a> {
             }
         };
 
+        let mut set_type = false;
         let constant = match code {
-            codes::constant_code::ConstantCode::Settype => todo!(),
+            codes::constant_code::ConstantCode::Settype => {
+                set_type = true;
+                let _ = set_type;
+
+                todo!();
+            }
             codes::constant_code::ConstantCode::Null => {
                 /* Get current type (from Settype entry) */
                 let ty = match &self.current_settype {
@@ -1033,14 +1040,16 @@ impl<'a> ProcessRecord<Constant> for bitcode_reader::BitcodeReader<'a> {
                                         }
                                     };
 
-                                    let value = Constant::Integer {
+                                    let constant = Constant::Integer {
                                         ty: element_ty.clone(),
                                         value: *value as isize,
                                     };
-                                    let value = ConstantInternalRef::new(value);
-                                    let value = operand::Operand::Constant(value);
-                                    let value = operand::OperandInternalRef::new(value);
-                                    values.push(value);
+
+                                    let index = bitcode.constants.add(constant);
+
+                                    let operand = operand::Operand::Constant(index);
+                                    let operand = operand::OperandInternalRef::new(operand);
+                                    values.push(operand);
                                 }
 
                                 Constant::Data {
@@ -1203,13 +1212,11 @@ impl<'a> ProcessRecord<Constant> for bitcode_reader::BitcodeReader<'a> {
         };
 
         log::debug!("{}", constant);
-        let constant = ConstantInternalRef::new(constant);
 
-        bitcode.constants.push(constant.clone());
+        let index = bitcode.constants.add(constant);
 
-        match *constant.clone().as_ref() {
-            Constant::SetType { .. } => { /* Nothing to do here */ }
-            _ => self.add_constant(constant),
+        if !set_type {
+            self.add_constant(index);
         }
 
         return Ok(PhantomData::default());
@@ -1255,4 +1262,4 @@ impl InternalTyped for Constant {
 }
 
 /// Shared (mutable) reference to constant.
-pub type ConstantInternalRef = reference::InternalReference<Constant>;
+pub type ConstantIndex = Index<Constant>;

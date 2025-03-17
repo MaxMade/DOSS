@@ -407,7 +407,7 @@ impl<'a> ProcessRecord<Gep> for bitcode_reader::BitcodeReader<'a> {
                     tys,
                 } => {
                     /* XXX: Offset of struct members must be known at compile-time! */
-                    let offset = match &*offset.as_ref() {
+                    let constant_idx = match &*offset.as_ref() {
                         operand::Operand::Constant(constant) => constant.clone(),
                         _ => {
                             let error = error::ParserError::InvalidRecordOperandType;
@@ -420,7 +420,8 @@ impl<'a> ProcessRecord<Gep> for bitcode_reader::BitcodeReader<'a> {
                         }
                     };
 
-                    let offset = match &*offset.as_ref() {
+                    let constant = bitcode.constants.get(constant_idx);
+                    let offset = match constant {
                         crate::internal_bitcode::blocks::constant::Constant::Null { ty: _ } => 0,
                         crate::internal_bitcode::blocks::constant::Constant::Integer {
                             ty: _,
