@@ -2,7 +2,6 @@
 
 use crate::internal_bitcode::blocks::metadata::DebugInformation;
 use crate::internal_bitcode::blocks::metadata::MetadataInternalRef;
-use crate::internal_bitcode::blocks::r#type::InternalTyped;
 use crate::internal_bitcode::instructions::instruction::AtomicInstruction;
 use crate::internal_bitcode::instructions::instruction::BinaryInstruction;
 use crate::internal_bitcode::instructions::instruction::HasDestinationOperand;
@@ -142,12 +141,8 @@ impl Display for ICmp {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         write!(
             f,
-            "{} = icmp {} {} {}, {}",
-            self.dst_operand,
-            self.kind,
-            self.left_src_operand.as_ref().typed(),
-            self.left_src_operand,
-            self.right_src_operand
+            "{} = icmp {} {}, {}",
+            self.dst_operand, self.kind, self.left_src_operand, self.right_src_operand
         )?;
 
         if let Some(debug_info) = &self.debug_info {
@@ -216,31 +211,6 @@ impl<'a> ProcessRecord<ICmp> for bitcode_reader::BitcodeReader<'a> {
                     return Err(error);
                 }
             };
-
-        // /* Sanity type check */
-        // if left_src_operand.as_ref().typed() != right_src_operand.as_ref().typed() {
-        //     let error = error::ParserError::NonCompatibleType;
-        //     log::error!(
-        //         "Unable to process source operands of icmp: {} ({} and {})",
-        //         error,
-        //         left_src_operand.as_ref().typed(),
-        //         right_src_operand.as_ref().typed()
-        //     );
-        //      return Err(error);
-        // }
-        // match &*left_src_operand.as_ref().typed().as_ref() {
-        //     ty::Type::Integer { width: _ } => { /* Nothing to do here. */ }
-        //     ty::Type::Pointer {
-        //         ty: _,
-        //         addr_space: _,
-        //     } => { /* Nothing to do here. */ }
-        //     ty::Type::OpaquePointer { addr_space: _ } => { /* Nothing to do here. */ }
-        //     _ => {
-        //         let error = error::ParserError::NonCompatibleType;
-        //         log::error!("Unable to process source operands of icmp: {} (Expected: Integer/Pointer/Vector, Got: {})", error, left_src_operand.as_ref().typed());
-        //          return Err(error);
-        //     }
-        // }
 
         /* Parse kind */
         let kind = match record.operands.get(2) {

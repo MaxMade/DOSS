@@ -1221,7 +1221,7 @@ impl<'a> BitcodeReader<'a> {
             let dst_operand = operand::OperandInternalRef::new(dst_operand);
 
             /* Prepare source operand */
-            let src_ty = operand.as_ref().typed();
+            let src_ty = operand.as_ref().typed(bitcode);
             let src_operand = operand.clone();
 
             /* Add fresh CastOp */

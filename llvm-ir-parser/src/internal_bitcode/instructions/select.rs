@@ -143,14 +143,8 @@ impl Display for Select {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         write!(
             f,
-            "{} = select {} {}, {} {}, {} {}",
-            self.dst_operand,
-            self.condition.as_ref().typed(),
-            self.condition,
-            self.true_operand.as_ref().typed(),
-            self.true_operand,
-            self.false_operand.as_ref().typed(),
-            self.false_operand
+            "{} = select {}, {}, {}",
+            self.dst_operand, self.condition, self.true_operand, self.false_operand
         )?;
 
         if let Some(debug_info) = &self.debug_info {
@@ -269,7 +263,7 @@ impl<'a> ProcessRecord<Select> for bitcode_reader::BitcodeReader<'a> {
 
         let dst_operand = match function
             .as_mut()
-            .alloc_local_variable(true_operand.as_ref().typed())
+            .alloc_local_variable(true_operand.as_ref().typed(bitcode))
         {
             Ok(operand) => operand,
             Err(error) => {

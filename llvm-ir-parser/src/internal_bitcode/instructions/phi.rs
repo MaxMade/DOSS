@@ -3,7 +3,6 @@
 use crate::internal_bitcode::basic_block;
 use crate::internal_bitcode::blocks::metadata::DebugInformation;
 use crate::internal_bitcode::blocks::metadata::MetadataInternalRef;
-use crate::internal_bitcode::blocks::r#type::InternalTyped;
 use crate::internal_bitcode::instructions::instruction::AtomicInstruction;
 use crate::internal_bitcode::instructions::instruction::BinaryInstruction;
 use crate::internal_bitcode::instructions::instruction::HasDestinationOperand;
@@ -134,12 +133,7 @@ impl HasDestinationOperand for Phi {
 
 impl Display for Phi {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        write!(
-            f,
-            "{} = phi {} ",
-            self.dst_operand,
-            self.dst_operand.typed(),
-        )?;
+        write!(f, "{} = phi ", self.dst_operand,)?;
 
         let src_operands_len = self.src_operands.len();
         for (i, (basic_block_id, src_operand)) in self.src_operands.iter().enumerate() {

@@ -3,7 +3,6 @@
 use crate::internal_bitcode::blocks::constant;
 use crate::internal_bitcode::blocks::metadata::DebugInformation;
 use crate::internal_bitcode::blocks::metadata::MetadataInternalRef;
-use crate::internal_bitcode::blocks::r#type::InternalTyped;
 use crate::internal_bitcode::instructions::instruction::AtomicInstruction;
 use crate::internal_bitcode::instructions::instruction::BinaryInstruction;
 use crate::internal_bitcode::instructions::instruction::HasDestinationOperand;
@@ -156,31 +155,17 @@ impl Display for Call {
             write!(f, "call")?;
         }
 
-        if let Some(dst_operand) = &self.dst_operand {
-            write!(f, " {}", dst_operand.as_ref().typed())?;
-        } else {
-            write!(f, " void")?;
-        }
-
         write!(f, " {}", self.func)?;
 
         write!(f, "(")?;
         let parameter_list_len = self.parameters.len();
         for (i, parameter) in self.parameters.iter().enumerate() {
             match &*parameter.as_ref() {
-                operand::Operand::Constant(entry) => {
-                    write!(f, "{} {}", entry.as_ref().typed(), entry)?
-                }
-                operand::Operand::Function(entry) => {
-                    write!(f, "{} {}", entry.as_ref().typed(), entry)?
-                }
-                operand::Operand::GlobalVariable(entry) => {
-                    write!(f, "{} {}", entry.as_ref().typed(), entry)?
-                }
-                operand::Operand::LocalVariable(entry) => {
-                    write!(f, "{} {}", entry.as_ref().typed(), entry)?
-                }
-                operand::Operand::Metadata(entry) => write!(f, "metadata {}", entry)?,
+                operand::Operand::Constant(entry) => write!(f, "{}", entry)?,
+                operand::Operand::Function(entry) => write!(f, "{}", entry)?,
+                operand::Operand::GlobalVariable(entry) => write!(f, "{}", entry)?,
+                operand::Operand::LocalVariable(entry) => write!(f, "{}", entry)?,
+                operand::Operand::Metadata(entry) => write!(f, "{}", entry)?,
                 operand::Operand::Uninitialized => {
                     panic!("Unable to display Uninitialized operand of call instruction!");
                 }
@@ -483,22 +468,6 @@ impl<'a> ProcessRecord<Call> for bitcode_reader::BitcodeReader<'a> {
                         }
                     };
                 }
-            }
-        }
-
-        for (parameter_operand, parameter_ty) in parameter_operands.iter_mut().zip(param_tys.iter())
-        {
-            /* Perform sanity check */
-            if parameter_operand.as_ref().typed() != *parameter_ty {
-                let error = error::ParserError::NonCompatibleType;
-                log::error!(
-                    "Declared and provided parameter type do not match: {} ({} and {})",
-                    error,
-                    parameter_operand.as_ref().typed(),
-                    parameter_ty
-                );
-
-                return Err(error);
             }
         }
 

@@ -2,7 +2,6 @@
 
 use crate::internal_bitcode::blocks::metadata::DebugInformation;
 use crate::internal_bitcode::blocks::metadata::MetadataInternalRef;
-use crate::internal_bitcode::blocks::r#type::InternalTyped;
 use crate::internal_bitcode::instructions::instruction;
 use crate::internal_bitcode::instructions::instruction::AtomicInstruction;
 use crate::internal_bitcode::instructions::instruction::BinaryInstruction;
@@ -153,8 +152,6 @@ impl Display for AtomicLoad {
         if self.volatile {
             write!(f, "volatile ")?;
         }
-
-        write!(f, "{} ", self.dst_operand.as_ref().typed())?;
 
         if self.volatile {
             write!(f, "volatile ")?;

@@ -12,6 +12,8 @@ use core::fmt::Debug;
 use core::fmt::Display;
 use core::hash::Hash;
 
+use super::bitcode::Bitcode;
+
 /// Mutable (shared) reference wrapper.
 pub struct InternalReference<T>(Rc<RefCell<T>>)
 where
@@ -121,8 +123,8 @@ impl<T> Clone for InternalReference<T> {
 }
 
 impl<T: InternalTyped> InternalTyped for InternalReference<T> {
-    fn typed(&self) -> ty::TypeInternalRef {
-        self.as_ref().typed()
+    fn typed(&self, bitcode: &Bitcode) -> ty::TypeInternalRef {
+        self.as_ref().typed(bitcode)
     }
 }
 
@@ -213,7 +215,7 @@ impl<T> Clone for InternalWeakReference<T> {
 }
 
 impl<T: InternalTyped> InternalTyped for InternalWeakReference<T> {
-    fn typed(&self) -> ty::TypeInternalRef {
-        self.clone().upgrade().as_ref().typed()
+    fn typed(&self, bitcode: &Bitcode) -> ty::TypeInternalRef {
+        self.clone().upgrade().as_ref().typed(bitcode)
     }
 }

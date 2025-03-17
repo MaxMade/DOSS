@@ -2,7 +2,6 @@
 
 use crate::internal_bitcode::blocks::metadata::DebugInformation;
 use crate::internal_bitcode::blocks::metadata::MetadataInternalRef;
-use crate::internal_bitcode::blocks::r#type::InternalTyped;
 use crate::internal_bitcode::instructions::instruction;
 use crate::internal_bitcode::instructions::instruction::AtomicInstruction;
 use crate::internal_bitcode::instructions::instruction::BinaryInstruction;
@@ -154,13 +153,7 @@ impl Display for AtomicStore {
             write!(f, "volatile ")?;
         }
 
-        write!(
-            f,
-            "{} {}, ptr {} ",
-            self.src_operand.as_ref().typed(),
-            self.src_operand,
-            self.dst_operand
-        )?;
+        write!(f, "{}, ptr {} ", self.src_operand, self.dst_operand)?;
 
         write!(f, "syncscope(\"{}\") ", self.ssid)?;
         write!(f, "{}, ", self.ordering)?;

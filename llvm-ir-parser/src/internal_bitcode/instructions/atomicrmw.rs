@@ -165,12 +165,7 @@ impl Display for AtomicRMW {
 
         write!(f, "{} ", self.opcode)?;
         write!(f, "ptr {}, ", self.src_operand)?;
-        write!(
-            f,
-            "{} {} ",
-            self.next_value.as_ref().typed(),
-            self.next_value
-        )?;
+        write!(f, "{} ", self.next_value)?;
         write!(f, "syncscope(\"{}\") ", self.ssid)?;
         write!(f, "{}, ", self.ordering)?;
         write!(f, "align {}", self.alignment)?;
@@ -328,7 +323,7 @@ impl<'a> ProcessRecord<AtomicRMW> for bitcode_reader::BitcodeReader<'a> {
         /* Allocate destination operand */
         let dst_operand = match function
             .as_mut()
-            .alloc_local_variable(next_value.as_ref().typed())
+            .alloc_local_variable(next_value.as_ref().typed(bitcode))
         {
             Ok(operand) => operand,
             Err(error) => {

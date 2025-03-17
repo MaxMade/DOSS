@@ -166,15 +166,10 @@ impl Display for Gep {
                 write!(f, " {}", self.base_ty)?;
             }
         }
-        write!(
-            f,
-            ", {} {}",
-            self.src_operand.as_ref().typed(),
-            self.src_operand
-        )?;
+        write!(f, ", {}", self.src_operand)?;
 
         for offset in self.offsets.iter() {
-            write!(f, ", {} {}", offset.typed(), offset)?;
+            write!(f, ", {}", offset)?;
         }
 
         if let Some(debug_info) = &self.debug_info {
@@ -391,12 +386,12 @@ impl<'a> ProcessRecord<Gep> for bitcode_reader::BitcodeReader<'a> {
         };
 
         /* Calculate destination type */
-        let mut dst_ty = match &*src_operand.as_ref().typed().as_ref() {
+        let mut dst_ty = match &*src_operand.as_ref().typed(bitcode).as_ref() {
             ty::Type::OpaquePointer { addr_space } => ty::TypeInternalRef::new(ty::Type::Pointer {
                 ty: src_ty.clone(),
                 addr_space: *addr_space,
             }),
-            _ => src_operand.as_ref().typed(),
+            _ => src_operand.as_ref().typed(bitcode),
         };
         for offset in &offsets {
             match &*dst_ty.clone().as_ref() {

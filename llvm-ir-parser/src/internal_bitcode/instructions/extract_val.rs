@@ -137,10 +137,8 @@ impl Display for ExtractValue {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         write!(
             f,
-            "{} = extractvalue {} {},",
-            self.dst_operand,
-            self.src_operand.as_ref().typed(),
-            self.src_operand
+            "{} = extractvalue {},",
+            self.dst_operand, self.src_operand
         )?;
 
         for (i, index) in self.indices.iter().enumerate() {
@@ -228,7 +226,7 @@ impl<'a> ProcessRecord<ExtractValue> for bitcode_reader::BitcodeReader<'a> {
         }
 
         /* Calculate destination type */
-        let mut dst_ty = src_operand.as_ref().typed();
+        let mut dst_ty = src_operand.as_ref().typed(bitcode);
         for index in &indices {
             match &*dst_ty.clone().as_ref() {
                 ty::Type::Array { len: _, ty } => {
