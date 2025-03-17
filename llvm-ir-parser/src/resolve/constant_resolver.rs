@@ -6,30 +6,22 @@ use crate::bitcode::reference::Reference;
 
 use crate::internal_bitcode;
 use crate::internal_bitcode::bitcode::Bitcode as InternalBitcode;
-use crate::internal_bitcode::blocks::constant::ConstantInternalRef;
+use crate::internal_bitcode::blocks::constant::ConstantIndex;
 use crate::resolve::resolver::BitcodeResolver;
-
-use crate::resolve::resolver::LookupWrapper;
 
 impl BitcodeResolver {
     pub(in crate::resolve) fn create_and_resolve_constant(
         &mut self,
         internal_bitcode: &InternalBitcode,
-        internal_reference: ConstantInternalRef,
+        index: ConstantIndex,
     ) -> ConstantRef {
-        log::trace!(
-            "Resolving {} (@{:p})",
-            internal_reference,
-            internal_reference.as_ptr()
-        );
-        if let Some(reference) = self
-            .constants
-            .get(&LookupWrapper::new(internal_reference.clone()))
-        {
+        log::trace!("Resolving {}", index,);
+        if let Some(reference) = self.constants.get(&index) {
             return reference.clone();
         }
 
-        let reference = match &*internal_reference.as_ref() {
+        let constant = internal_bitcode.constants.get(index);
+        let reference = match constant {
             internal_bitcode::blocks::constant::Constant::SetType { .. } => {
                 panic!("Unable to resolve Constant::SetType")
             }
@@ -150,10 +142,7 @@ impl BitcodeResolver {
             }),
         };
 
-        self.constants.insert(
-            LookupWrapper::new(internal_reference.clone()),
-            reference.clone(),
-        );
+        self.constants.insert(index, reference.clone());
 
         return reference;
     }

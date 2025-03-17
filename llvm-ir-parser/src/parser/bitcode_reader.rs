@@ -1177,14 +1177,15 @@ impl<'a> BitcodeReader<'a> {
     pub(crate) fn convert_implicit_cast(
         &mut self,
         bitcode: &mut Bitcode,
-        implicit_cast: constant::ConstantInternalRef,
+        implicit_cast: constant::ConstantIndex,
         dst_ty: ty::TypeInternalRef,
     ) -> Result<instruction::InstructionIndex, error::ParserError> {
+        let constant = bitcode.constants.get(implicit_cast);
         if let constant::Constant::CeCast {
             opcode,
             ty: _,
             operand,
-        } = &*implicit_cast.as_ref()
+        } = constant
         {
             /* Allocate new (destination) local variable */
             let function = match bitcode.functions.get(self.current_function_idx) {
@@ -1260,14 +1261,15 @@ impl<'a> BitcodeReader<'a> {
     pub(crate) fn convert_implicit_gep(
         &mut self,
         bitcode: &mut Bitcode,
-        implicit_gep: constant::ConstantInternalRef,
+        implicit_gep: constant::ConstantIndex,
     ) -> Result<instruction::InstructionIndex, error::ParserError> {
+        let constant = bitcode.constants.get(implicit_gep);
         if let constant::Constant::CeInboundsGep {
             ty,
             base_ty,
             src_operand,
             offsets,
-        } = &*implicit_gep.as_ref()
+        } = constant
         {
             /* Allocate new (destination) local variable */
             let function = match bitcode.functions.get(self.current_function_idx) {

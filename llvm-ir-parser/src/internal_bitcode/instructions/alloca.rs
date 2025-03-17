@@ -12,7 +12,6 @@ use core::marker::PhantomData;
 
 use crate::error;
 use crate::internal_bitcode::bitcode::Bitcode;
-use crate::internal_bitcode::blocks::constant;
 use crate::internal_bitcode::blocks::r#type as ty;
 use crate::internal_bitcode::instructions::instruction;
 use crate::internal_bitcode::operand;
@@ -143,32 +142,6 @@ impl HasDestinationOperand for Alloca {
 
 impl Display for Alloca {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        /* Try to evaluate source operand */
-        let src_operand_value = match &*self.src_operand.as_ref() {
-            operand::Operand::Constant(constant) => match &*constant.as_ref() {
-                constant::Constant::Integer { value, .. } => Some(*value),
-                _ => panic!("Source operand must be constant integer value!"),
-            },
-            _ => None,
-        };
-
-        /* Use short format */
-        if let Some(value) = src_operand_value {
-            if value == 1 {
-                write!(
-                    f,
-                    "{} = alloca {}, align {}",
-                    self.dst_operand, self.ty, self.alignment
-                )?;
-
-                if let Some(debug_info) = &self.debug_info {
-                    write!(f, " !dbg {}", debug_info)?;
-                }
-
-                return Ok(());
-            }
-        }
-
         /* Use fallback format */
         write!(
             f,
