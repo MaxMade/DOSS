@@ -377,9 +377,8 @@ impl<'a> ProcessRecord<CastOp> for bitcode_reader::BitcodeReader<'a> {
         });
         log::debug!("{}", cast_op);
 
-        let cast = instruction::InstructionInternalRef::new(cast_op);
-        bitcode.instructions.push(cast.clone());
-        function.as_mut().add_instruction(cast);
+        let index = bitcode.instructions.add(cast_op);
+        function.as_mut().add_instruction(bitcode, index);
 
         return Ok(PhantomData::default());
     }

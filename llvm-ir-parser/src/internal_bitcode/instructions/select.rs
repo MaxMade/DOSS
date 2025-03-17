@@ -294,9 +294,8 @@ impl<'a> ProcessRecord<Select> for bitcode_reader::BitcodeReader<'a> {
         });
         log::debug!("{}", select);
 
-        let select = instruction::InstructionInternalRef::new(select);
-        bitcode.instructions.push(select.clone());
-        function.as_mut().add_instruction(select);
+        let index = bitcode.instructions.add(select);
+        function.as_mut().add_instruction(bitcode, index);
 
         return Ok(PhantomData::default());
     }

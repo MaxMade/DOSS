@@ -33,7 +33,7 @@ use crate::internal_bitcode::program_counter;
 use crate::internal_bitcode::program_counter::ProgramCounter;
 use crate::internal_bitcode::record;
 use crate::internal_bitcode::record::ProcessRecord;
-use crate::internal_bitcode::reference;
+use crate::internal_bitcode::storage::Index;
 use crate::parser::bitcode_reader;
 use crate::parser::codes;
 
@@ -1200,14 +1200,4 @@ impl DebugInformation for Instruction {
 }
 
 /// Mutable (shared) instruction reference.
-pub type InstructionInternalRef = reference::InternalReference<Instruction>;
-
-impl ProgramCounter for InstructionInternalRef {
-    fn get_pc(&self) -> usize {
-        self.as_ref().get_pc()
-    }
-
-    fn set_pc(&mut self, pc: program_counter::PC) {
-        self.as_mut().set_pc(pc)
-    }
-}
+pub type InstructionIndex = Index<Instruction>;

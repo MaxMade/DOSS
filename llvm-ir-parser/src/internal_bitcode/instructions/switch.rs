@@ -293,9 +293,8 @@ impl<'a> ProcessRecord<Switch> for bitcode_reader::BitcodeReader<'a> {
             }
         };
 
-        let switch = instruction::InstructionInternalRef::new(switch);
-        bitcode.instructions.push(switch.clone());
-        function.as_mut().add_instruction(switch);
+        let index = bitcode.instructions.add(switch);
+        function.as_mut().add_instruction(bitcode, index);
 
         return Ok(PhantomData::default());
     }

@@ -324,9 +324,8 @@ impl<'a> ProcessRecord<ICmp> for bitcode_reader::BitcodeReader<'a> {
         });
         log::debug!("{}", icmp);
 
-        let icmp = instruction::InstructionInternalRef::new(icmp);
-        bitcode.instructions.push(icmp.clone());
-        function.as_mut().add_instruction(icmp);
+        let index = bitcode.instructions.add(icmp);
+        function.as_mut().add_instruction(bitcode, index);
 
         return Ok(PhantomData::default());
     }

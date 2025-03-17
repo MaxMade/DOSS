@@ -193,9 +193,8 @@ impl<'a> ProcessRecord<Ret> for bitcode_reader::BitcodeReader<'a> {
                     }
                 }
 
-                let ret = instruction::InstructionInternalRef::new(ret);
-                bitcode.instructions.push(ret.clone());
-                function.as_mut().add_instruction(ret);
+                let index = bitcode.instructions.add(ret);
+                function.as_mut().add_instruction(bitcode, index);
 
                 return Ok(PhantomData::default());
             }
@@ -223,18 +222,6 @@ impl<'a> ProcessRecord<Ret> for bitcode_reader::BitcodeReader<'a> {
             }
         };
 
-        /* Type compatibility check: Return type must match type of operand */
-        // if operand.as_ref().typed() != function.as_ref().ret_ty {
-        //     let error = error::ParserError::NonCompatibleType;
-        //     log::error!(
-        //         "Unable to process ret instruction (with operand): {} (expected: {}, got: {})",
-        //         error,
-        //         function.as_ref().typed(),
-        //         operand.as_ref().typed()
-        //     );
-        //      return Err(error);
-        // }
-
         let ret = instruction::Instruction::Ret(Ret {
             pc: self.allocate_pc(),
             operand: Some(operand),
@@ -242,9 +229,8 @@ impl<'a> ProcessRecord<Ret> for bitcode_reader::BitcodeReader<'a> {
         });
         log::debug!("{}", ret);
 
-        let ret = instruction::InstructionInternalRef::new(ret);
-        bitcode.instructions.push(ret.clone());
-        function.as_mut().add_instruction(ret);
+        let index = bitcode.instructions.add(ret);
+        function.as_mut().add_instruction(bitcode, index);
 
         return Ok(PhantomData::default());
     }

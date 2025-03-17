@@ -6,30 +6,22 @@ use crate::bitcode::reference::Reference;
 
 use crate::internal_bitcode;
 use crate::internal_bitcode::bitcode::Bitcode as InternalBitcode;
-use crate::internal_bitcode::instructions::instruction::InstructionInternalRef;
+use crate::internal_bitcode::instructions::instruction::InstructionIndex;
 use crate::resolve::resolver::BitcodeResolver;
-
-use crate::resolve::resolver::LookupWrapper;
 
 impl BitcodeResolver {
     pub(in crate::resolve) fn create_and_resolve_instruction(
         &mut self,
         internal_bitcode: &InternalBitcode,
-        internal_reference: InstructionInternalRef,
+        index: InstructionIndex,
     ) -> InstructionRef {
-        log::trace!(
-            "Resolving {} (@{:p})",
-            internal_reference,
-            internal_reference.as_ptr()
-        );
-        if let Some(reference) = self
-            .instructions
-            .get(&LookupWrapper::new(internal_reference.clone()))
-        {
+        log::trace!("Resolving {}", index,);
+        if let Some(reference) = self.instructions.get(&index) {
             return reference.clone();
         }
 
-        let reference = match &*internal_reference.as_ref() {
+        let instruction = &internal_bitcode.instructions[index];
+        let reference = match instruction {
             crate::internal_bitcode::instructions::instruction::Instruction::Alloca(alloca) => {
                 self.create_and_resolve_instruction_alloca(internal_bitcode, alloca)
             }
@@ -92,15 +84,8 @@ impl BitcodeResolver {
             ) => self.create_and_resolve_instruction_atomic_store(internal_bitcode, atomic_store),
         };
 
-        if let Some(_) = self.instructions.insert(
-            LookupWrapper::new(internal_reference.clone()),
-            reference.clone(),
-        ) {
-            panic!(
-                "Resolving {} (@{:p}): Already resolved",
-                internal_reference,
-                internal_reference.as_ptr()
-            );
+        if let Some(_) = self.instructions.insert(index, reference.clone()) {
+            panic!("Resolving {}: Already resolved", index,);
         };
 
         return reference;

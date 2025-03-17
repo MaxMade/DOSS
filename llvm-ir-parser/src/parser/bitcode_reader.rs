@@ -1,4 +1,4 @@
-//! LLVM 15 Bitcode Parser.
+//! LLVM 18 Bitcode Parser.
 
 use alloc::collections::btree_map::BTreeMap;
 use alloc::string::String;
@@ -449,8 +449,9 @@ impl<'a> BitcodeReader<'a> {
         for function in bitcode.functions.iter().map(|e| e.as_ref()) {
             /* Initialize map for lookup */
             let mut translation_map = BTreeMap::new();
-            for instruction in function.instructions.iter().map(|e| e.as_ref()) {
-                match &*instruction {
+            for instruction_idx in function.instructions.iter() {
+                let instruction = &bitcode.instructions[*instruction_idx];
+                match instruction {
                     instruction::Instruction::Br(br) => {
                         if let Some(dst_label) = br.dst_label {
                             translation_map.insert(dst_label, None);
@@ -486,12 +487,15 @@ impl<'a> BitcodeReader<'a> {
                     .iter()
                     .find(|bb| bb.as_ref().get_id() == basic_block_id)
                     .unwrap();
-                *pc = Some(basic_block.as_ref().instructions.first().unwrap().get_pc());
+                let instruction_idx = *basic_block.as_ref().instructions.first().unwrap();
+                let instruction = &bitcode.instructions[instruction_idx];
+                *pc = Some(instruction.get_pc());
             }
 
             /* Update program counter */
-            for mut instruction in function.instructions.iter().map(|e| e.as_mut()) {
-                match &mut *instruction {
+            for instruction_idx in function.instructions.iter() {
+                let instruction = &mut bitcode.instructions[*instruction_idx];
+                match instruction {
                     instruction::Instruction::Br(br) => {
                         if let Some(dst_label) = br.dst_label {
                             let pc = translation_map.get(&dst_label).unwrap().unwrap();
@@ -557,7 +561,8 @@ impl<'a> BitcodeReader<'a> {
                 local_identifier_cnt += 1;
 
                 /* Patch identifier of local variables */
-                for instruction in basic_block.instructions.iter().map(|e| e.as_ref()) {
+                for instruction_idx in basic_block.instructions.iter() {
+                    let instruction = &bitcode.instructions[*instruction_idx];
                     if instruction.has_result() {
                         let dst_operand = instruction.get_destination_operand();
                         if let operand::Operand::LocalVariable(local_var) = &*dst_operand.as_ref() {
@@ -573,8 +578,9 @@ impl<'a> BitcodeReader<'a> {
                 let new_id = basic_block_id_map.get(&basic_block.get_id()).unwrap();
                 basic_block.id = *new_id;
 
-                for mut instruction in basic_block.instructions.iter().map(|e| e.as_mut()) {
-                    match &mut *instruction {
+                for instruction_idx in basic_block.instructions.iter() {
+                    let instruction = &mut bitcode.instructions[*instruction_idx];
+                    match instruction {
                         instruction::Instruction::Br(br) => {
                             if let Some(dst_label) = br.dst_label {
                                 br.dst_label = Some(*basic_block_id_map.get(&dst_label).unwrap());
@@ -1173,7 +1179,7 @@ impl<'a> BitcodeReader<'a> {
         bitcode: &mut Bitcode,
         implicit_cast: constant::ConstantInternalRef,
         dst_ty: ty::TypeInternalRef,
-    ) -> Result<instruction::InstructionInternalRef, error::ParserError> {
+    ) -> Result<instruction::InstructionIndex, error::ParserError> {
         if let constant::Constant::CeCast {
             opcode,
             ty: _,
@@ -1229,10 +1235,10 @@ impl<'a> BitcodeReader<'a> {
             cast_op.set_pc(self.allocate_pc());
             log::trace!("{}", cast_op);
 
-            let cast = instruction::InstructionInternalRef::new(cast_op);
-            bitcode.instructions.push(cast.clone());
-            function.as_mut().add_instruction(cast.clone());
-            return Ok(cast);
+            let index = bitcode.instructions.add(cast_op);
+            function.as_mut().add_instruction(bitcode, index);
+
+            return Ok(index);
         }
 
         panic!("Expected Constant::CeCast as input!");
@@ -1255,7 +1261,7 @@ impl<'a> BitcodeReader<'a> {
         &mut self,
         bitcode: &mut Bitcode,
         implicit_gep: constant::ConstantInternalRef,
-    ) -> Result<instruction::InstructionInternalRef, error::ParserError> {
+    ) -> Result<instruction::InstructionIndex, error::ParserError> {
         if let constant::Constant::CeInboundsGep {
             ty,
             base_ty,
@@ -1300,10 +1306,9 @@ impl<'a> BitcodeReader<'a> {
             gep.set_pc(self.allocate_pc());
             log::trace!("{}", gep);
 
-            let gep = instruction::InstructionInternalRef::new(gep);
-            bitcode.instructions.push(gep.clone());
-            function.as_mut().add_instruction(gep.clone());
-            return Ok(gep);
+            let index = bitcode.instructions.add(gep);
+            function.as_mut().add_instruction(bitcode, index);
+            return Ok(index);
         }
 
         panic!("Expected Constant::CeCast as input!");
