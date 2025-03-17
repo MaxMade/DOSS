@@ -14,8 +14,7 @@ use crate::internal_bitcode::blocks::constant::Constant as InternalConstant;
 use crate::internal_bitcode::blocks::constant::ConstantIndex;
 use crate::internal_bitcode::blocks::function::Function as InternalFunction;
 use crate::internal_bitcode::blocks::function::FunctionInternalRef;
-use crate::internal_bitcode::blocks::global_variable::GlobalVariable as InternalGlobalVariable;
-use crate::internal_bitcode::blocks::global_variable::GlobalVariableInternalRef;
+use crate::internal_bitcode::blocks::global_variable::GlobalVariableIndex;
 use crate::internal_bitcode::blocks::metadata::Metadata as InternalMetadata;
 use crate::internal_bitcode::blocks::metadata::MetadataInternalRef;
 use crate::internal_bitcode::blocks::r#type::Type as InternalType;
@@ -81,8 +80,7 @@ pub struct BitcodeResolver {
     pub(in crate::resolve) function_operands:
         BTreeMap<LookupWrapper<InternalFunction>, FunctionWeakRef>,
 
-    pub(in crate::resolve) global_variables:
-        BTreeMap<LookupWrapper<InternalGlobalVariable>, GlobalVariableRef>,
+    pub(in crate::resolve) global_variables: BTreeMap<GlobalVariableIndex, GlobalVariableRef>,
 
     pub(in crate::resolve) instructions: BTreeMap<InstructionIndex, InstructionRef>,
 
@@ -168,11 +166,12 @@ impl BitcodeResolver {
             .map(|ty| self.resolve_type(ty.clone()))
             .collect();
 
-        let global_variables: Vec<_> = internal_bitcode
-            .global_variables
-            .iter()
-            .map(|global_var| self.resolve_global_variable(&internal_bitcode, global_var.clone()))
-            .collect();
+        let mut global_variables =
+            Vec::with_capacity(internal_bitcode.global_variables.num_elements());
+        internal_bitcode.global_variables.for_each(|index, _| {
+            let global_variable = self.resolve_global_variable(&internal_bitcode, index);
+            global_variables.push(global_variable);
+        });
 
         let functions: Vec<_> = internal_bitcode
             .functions
@@ -189,6 +188,7 @@ impl BitcodeResolver {
         let mut constants = Vec::with_capacity(internal_bitcode.constants.num_elements());
         internal_bitcode.constants.for_each(|index, constant| {
             if !matches!(constant, InternalConstant::SetType { .. }) {
+                log::error!("{}", constant);
                 let constant = self.resolve_constant(&internal_bitcode, index);
                 constants.push(constant);
             }
@@ -294,17 +294,14 @@ impl BitcodeResolver {
     /// Resolve `GlobalVariableInternalRef`.
     pub fn resolve_global_variable(
         &mut self,
-        bitcode: &InternalBitcode,
-        internal_reference: GlobalVariableInternalRef,
+        internal_bitcode: &InternalBitcode,
+        index: GlobalVariableIndex,
     ) -> GlobalVariableRef {
-        if let Some(reference) = self
-            .global_variables
-            .get(&LookupWrapper::new(internal_reference.clone()))
-        {
+        if let Some(reference) = self.global_variables.get(&index) {
             return reference.clone();
         }
 
-        return self.create_and_resolve_global_variable(bitcode, internal_reference);
+        return self.create_and_resolve_global_variable(internal_bitcode, index);
     }
 
     /// Resolve `InstructionInternalRef`.

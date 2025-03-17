@@ -8,7 +8,7 @@ use crate::internal_bitcode::blocks::asm;
 use crate::internal_bitcode::blocks::comdat::Comdat;
 use crate::internal_bitcode::blocks::constant::Constant;
 use crate::internal_bitcode::blocks::function;
-use crate::internal_bitcode::blocks::global_variable;
+use crate::internal_bitcode::blocks::global_variable::GlobalVariable;
 use crate::internal_bitcode::blocks::metadata;
 use crate::internal_bitcode::blocks::r#type as ty;
 use crate::internal_bitcode::blocks::section_name::SectionName;
@@ -54,9 +54,8 @@ pub struct Bitcode {
     pub types: Vec<ty::TypeInternalRef>,
     /// List of global variables.
     ///
-    /// See [GlobalVariable](crate::internal_bitcode::blocks::global_variable::GlobalVariable) and
-    /// [MODULE_CODE_GLOBALVAR Record](https://www.llvm.org/docs/BitCodeFormat.html#id43).
-    pub global_variables: Vec<global_variable::GlobalVariableInternalRef>,
+    /// See [GlobalVariable] and [MODULE_CODE_GLOBALVAR Record](https://www.llvm.org/docs/BitCodeFormat.html#id43).
+    pub global_variables: Storage<GlobalVariable>,
     /// List of functions.
     ///
     /// See [Function](crate::internal_bitcode::blocks::function::Function) and
@@ -101,7 +100,7 @@ impl Bitcode {
             vstoffset: None,
             assembler: Vec::new(),
             types: Vec::new(),
-            global_variables: Vec::new(),
+            global_variables: Storage::new(),
             functions: Vec::new(),
             declared_functions: Vec::new(),
             instructions: Storage::new(),

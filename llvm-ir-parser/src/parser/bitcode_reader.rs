@@ -637,7 +637,7 @@ impl<'a> BitcodeReader<'a> {
             function.set_identifier(identifier.to_string());
         }
 
-        for mut global_variable in bitcode.global_variables.iter().map(|e| e.as_mut()) {
+        for global_variable in bitcode.global_variables.iter_mut() {
             let identifier = match self.strtab.last().unwrap().get(
                 global_variable.strtab_offset
                     ..global_variable.strtab_offset + global_variable.strtab_size,
