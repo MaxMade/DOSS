@@ -2,7 +2,7 @@
 
 use crate::internal_bitcode::blocks::constant;
 use crate::internal_bitcode::blocks::metadata::DebugInformation;
-use crate::internal_bitcode::blocks::metadata::MetadataInternalRef;
+use crate::internal_bitcode::blocks::metadata::MetadataIndex;
 use crate::internal_bitcode::instructions::instruction::AtomicInstruction;
 use crate::internal_bitcode::instructions::instruction::BinaryInstruction;
 use crate::internal_bitcode::instructions::instruction::HasDestinationOperand;
@@ -55,7 +55,7 @@ pub struct Call {
     // Fast-Math marker.
     // fm_marker: opcode::FastMathMap,
     /// (Optional) debugging information
-    pub debug_info: Option<MetadataInternalRef>,
+    pub debug_info: Option<MetadataIndex>,
 }
 
 impl Call {
@@ -92,11 +92,11 @@ impl ProgramCounter for Call {
 }
 
 impl DebugInformation for Call {
-    fn get_debug_info(&self) -> Option<MetadataInternalRef> {
+    fn get_debug_info(&self) -> Option<MetadataIndex> {
         self.debug_info.clone()
     }
 
-    fn set_debug_info(&mut self, debug_info: Option<MetadataInternalRef>) {
+    fn set_debug_info(&mut self, debug_info: Option<MetadataIndex>) {
         self.debug_info = debug_info;
     }
 }
@@ -344,6 +344,7 @@ impl<'a> ProcessRecord<Call> for bitcode_reader::BitcodeReader<'a> {
                         if *ret_ty.as_ref() == ty::Type::Void {
                             log::warn!("Assume @llvm.dbg.declare");
                             let (operand, local_var, expression) = self.parse_llvm_dbg_declare(
+                                bitcode,
                                 record.operands[4],
                                 record.operands[5],
                                 record.operands[6],

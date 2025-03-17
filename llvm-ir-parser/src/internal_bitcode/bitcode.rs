@@ -9,7 +9,8 @@ use crate::internal_bitcode::blocks::comdat::Comdat;
 use crate::internal_bitcode::blocks::constant::Constant;
 use crate::internal_bitcode::blocks::function;
 use crate::internal_bitcode::blocks::global_variable::GlobalVariable;
-use crate::internal_bitcode::blocks::metadata;
+use crate::internal_bitcode::blocks::metadata::Metadata;
+use crate::internal_bitcode::blocks::metadata::MetadataIndex;
 use crate::internal_bitcode::blocks::r#type as ty;
 use crate::internal_bitcode::blocks::section_name::SectionName;
 use crate::internal_bitcode::instructions::instruction::Instruction;
@@ -71,12 +72,12 @@ pub struct Bitcode {
     pub constants: Storage<Constant>,
     /// Metadata Table.
     ///
-    /// See [Metadata](crate::internal_bitcode::blocks::metadata::Metadata).
-    pub metadata: Vec<metadata::MetadataInternalRef>,
+    /// See [Metadata].
+    pub metadata: Storage<Metadata>,
     /// Named Metadata Table.
     ///
-    /// See [Metadata](crate::internal_bitcode::blocks::metadata::Metadata).
-    pub named_metadata: BTreeMap<String, metadata::MetadataInternalRef>,
+    /// See [Metadata].
+    pub named_metadata: BTreeMap<String, MetadataIndex>,
     /// Comdat Entries.
     ///
     /// See [Comdats](https://llvm.org/docs/LangRef.html#comdats).
@@ -105,7 +106,7 @@ impl Bitcode {
             declared_functions: Vec::new(),
             instructions: Storage::new(),
             constants: Storage::new(),
-            metadata: Vec::new(),
+            metadata: Storage::new(),
             named_metadata: BTreeMap::new(),
             comdats: Storage::new(),
             section_names: Storage::new(),

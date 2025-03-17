@@ -1,7 +1,7 @@
 //! (Internal) Atomic Read-Modify-Write instruction.
 
 use crate::internal_bitcode::blocks::metadata::DebugInformation;
-use crate::internal_bitcode::blocks::metadata::MetadataInternalRef;
+use crate::internal_bitcode::blocks::metadata::MetadataIndex;
 use crate::internal_bitcode::blocks::r#type::InternalTyped;
 
 use crate::internal_bitcode::instructions::instruction::AtomicInstruction;
@@ -59,7 +59,7 @@ pub struct AtomicRMW {
     pub alignment: usize,
 
     /// (Optional) debugging information
-    pub debug_info: Option<MetadataInternalRef>,
+    pub debug_info: Option<MetadataIndex>,
 }
 
 impl AtomicRMW {
@@ -100,11 +100,11 @@ impl ProgramCounter for AtomicRMW {
 }
 
 impl DebugInformation for AtomicRMW {
-    fn get_debug_info(&self) -> Option<MetadataInternalRef> {
+    fn get_debug_info(&self) -> Option<MetadataIndex> {
         self.debug_info.clone()
     }
 
-    fn set_debug_info(&mut self, debug_info: Option<MetadataInternalRef>) {
+    fn set_debug_info(&mut self, debug_info: Option<MetadataIndex>) {
         self.debug_info = debug_info;
     }
 }

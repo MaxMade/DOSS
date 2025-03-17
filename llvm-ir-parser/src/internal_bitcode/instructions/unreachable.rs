@@ -1,7 +1,7 @@
 //! (Internal) Unreachable instruction
 
 use crate::internal_bitcode::blocks::metadata::DebugInformation;
-use crate::internal_bitcode::blocks::metadata::MetadataInternalRef;
+use crate::internal_bitcode::blocks::metadata::MetadataIndex;
 use crate::internal_bitcode::instructions::instruction::AtomicInstruction;
 use crate::internal_bitcode::instructions::instruction::BinaryInstruction;
 use crate::internal_bitcode::instructions::instruction::HasDestinationOperand;
@@ -39,7 +39,7 @@ pub struct Unreachable {
     pub(crate) pc: program_counter::PC,
 
     /// (Optional) debugging information
-    pub debug_info: Option<MetadataInternalRef>,
+    pub debug_info: Option<MetadataIndex>,
 }
 
 impl Unreachable {
@@ -63,11 +63,11 @@ impl ProgramCounter for Unreachable {
 }
 
 impl DebugInformation for Unreachable {
-    fn get_debug_info(&self) -> Option<MetadataInternalRef> {
+    fn get_debug_info(&self) -> Option<MetadataIndex> {
         self.debug_info.clone()
     }
 
-    fn set_debug_info(&mut self, debug_info: Option<MetadataInternalRef>) {
+    fn set_debug_info(&mut self, debug_info: Option<MetadataIndex>) {
         self.debug_info = debug_info;
     }
 }

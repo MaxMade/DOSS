@@ -8,7 +8,6 @@ use crate::internal_bitcode::blocks::constant;
 use crate::internal_bitcode::blocks::function;
 use crate::internal_bitcode::blocks::global_variable;
 use crate::internal_bitcode::blocks::metadata;
-use crate::internal_bitcode::blocks::r#type as ty;
 use crate::internal_bitcode::local_variable;
 use crate::internal_bitcode::reference;
 use crate::parser::bitcode_reader;
@@ -44,7 +43,7 @@ pub enum Operand {
     /// Metadata.
     ///
     /// See [Metadata](crate::internal_bitcode::blocks::metadata::Metadata).
-    Metadata(metadata::MetadataInternalRef),
+    Metadata(metadata::MetadataIndex),
 }
 
 impl Display for Operand {
@@ -63,7 +62,7 @@ impl Display for Operand {
 impl InternalTyped for Operand {
     fn typed(&self, bitcode: &Bitcode) -> crate::internal_bitcode::blocks::r#type::TypeInternalRef {
         match self {
-            Operand::Uninitialized => ty::TypeInternalRef::new(ty::Type::Uninitialized),
+            Operand::Uninitialized => todo!(),
             Operand::Constant(entry) => {
                 let constant = bitcode.constants.get(*entry);
                 constant.typed(bitcode)
@@ -74,7 +73,7 @@ impl InternalTyped for Operand {
                 global_variable.typed(bitcode)
             }
             Operand::LocalVariable(entry) => entry.typed(bitcode),
-            Operand::Metadata(_) => ty::TypeInternalRef::new(ty::Type::Metadata),
+            Operand::Metadata(_) => todo!(),
         }
     }
 }
