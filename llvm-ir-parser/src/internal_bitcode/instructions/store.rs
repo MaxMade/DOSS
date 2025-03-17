@@ -2,7 +2,6 @@
 
 use crate::internal_bitcode::blocks::metadata::DebugInformation;
 use crate::internal_bitcode::blocks::metadata::MetadataInternalRef;
-use crate::internal_bitcode::blocks::r#type::InternalTyped;
 use crate::internal_bitcode::instructions::instruction::AtomicInstruction;
 use crate::internal_bitcode::instructions::instruction::BinaryInstruction;
 use crate::internal_bitcode::instructions::instruction::HasDestinationOperand;
@@ -144,12 +143,8 @@ impl Display for Store {
         }
         write!(
             f,
-            " {} {}, {} {}, align {}",
-            self.src_operand.as_ref().typed(),
-            self.src_operand,
-            self.dst_operand.as_ref().typed(),
-            self.dst_operand,
-            self.alignment
+            " {}, {}, align {}",
+            self.src_operand, self.dst_operand, self.alignment
         )?;
 
         if let Some(debug_info) = &self.debug_info {
@@ -218,18 +213,6 @@ impl<'a> ProcessRecord<Store> for bitcode_reader::BitcodeReader<'a> {
                 return Err(error);
             }
         };
-
-        // /* Compatibility Check: Pointee type of destination operand must match type of source operand */
-        // if let ty::Type::Pointer { ty, addr_space: _ } = &*dst_operand.as_ref().typed().as_ref() {
-        //     if *ty != src_operand.as_ref().typed() {
-        //         let error = error::ParserError::NonCompatibleType;
-        //         log::error!(
-        //             "Unable to store source operand to destination operand: {}",
-        //             error
-        //         );
-        //          return Err(error);
-        //     }
-        // }
 
         /* Parse alignment */
         let alignment = match record.operands.get(2) {

@@ -3,6 +3,7 @@
 use crate::internal_bitcode::blocks::r#type::InternalTyped;
 use core::fmt::Display;
 
+use crate::internal_bitcode::bitcode::Bitcode;
 use crate::internal_bitcode::blocks::constant;
 use crate::internal_bitcode::blocks::function;
 use crate::internal_bitcode::blocks::global_variable;
@@ -60,13 +61,13 @@ impl Display for Operand {
 }
 
 impl InternalTyped for Operand {
-    fn typed(&self) -> crate::internal_bitcode::blocks::r#type::TypeInternalRef {
+    fn typed(&self, bitcode: &Bitcode) -> crate::internal_bitcode::blocks::r#type::TypeInternalRef {
         match self {
             Operand::Uninitialized => ty::TypeInternalRef::new(ty::Type::Uninitialized),
-            Operand::Constant(entry) => entry.typed(),
-            Operand::Function(entry) => entry.typed(),
-            Operand::GlobalVariable(entry) => entry.typed(),
-            Operand::LocalVariable(entry) => entry.typed(),
+            Operand::Constant(entry) => entry.typed(bitcode),
+            Operand::Function(entry) => entry.typed(bitcode),
+            Operand::GlobalVariable(entry) => entry.typed(bitcode),
+            Operand::LocalVariable(entry) => entry.typed(bitcode),
             Operand::Metadata(_) => ty::TypeInternalRef::new(ty::Type::Metadata),
         }
     }

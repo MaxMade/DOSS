@@ -178,18 +178,8 @@ impl Display for CompareExchange {
         }
 
         write!(f, "ptr {}, ", self.src_operand)?;
-        write!(
-            f,
-            "{} {}, ",
-            self.expected_value.as_ref().typed(),
-            self.expected_value
-        )?;
-        write!(
-            f,
-            "{} {} ",
-            self.next_value.as_ref().typed(),
-            self.next_value
-        )?;
+        write!(f, "{}, ", self.expected_value)?;
+        write!(f, "{} ", self.next_value)?;
         write!(f, "syncscope(\"{}\") ", self.ssid)?;
         write!(f, "{} ", self.success_ordering)?;
         write!(f, "{}, ", self.failure_ordering)?;
@@ -388,7 +378,7 @@ impl<'a> ProcessRecord<CompareExchange> for bitcode_reader::BitcodeReader<'a> {
             name: None,
             packed: false,
             tys: vec![
-                expected_value.as_ref().typed(),
+                expected_value.as_ref().typed(bitcode),
                 ty::TypeInternalRef::new(ty::Type::Integer { width: 1 }),
             ],
         });

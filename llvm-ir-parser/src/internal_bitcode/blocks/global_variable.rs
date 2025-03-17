@@ -977,7 +977,7 @@ impl<'a> ProcessRecord<GlobalVariable> for bitcode_reader::BitcodeReader<'a> {
 }
 
 impl InternalTyped for GlobalVariable {
-    fn typed(&self) -> ty::TypeInternalRef {
+    fn typed(&self, _: &Bitcode) -> ty::TypeInternalRef {
         self.ty.clone()
     }
 }

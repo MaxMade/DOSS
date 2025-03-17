@@ -2,7 +2,6 @@
 
 use crate::internal_bitcode::blocks::metadata::DebugInformation;
 use crate::internal_bitcode::blocks::metadata::MetadataInternalRef;
-use crate::internal_bitcode::blocks::r#type::InternalTyped;
 use crate::internal_bitcode::instructions::instruction::AtomicInstruction;
 use crate::internal_bitcode::instructions::instruction::BinaryInstruction;
 use crate::internal_bitcode::instructions::instruction::HasDestinationOperand;
@@ -155,20 +154,12 @@ impl Display for Switch {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         writeln!(
             f,
-            "switch {} {}, label %{} [",
-            self.condition.as_ref().typed(),
-            self.condition,
-            self.default_label
+            "switch {}, label %{} [",
+            self.condition, self.default_label
         )?;
         assert!(self.values.len() == self.labels.len());
         for (value, label) in self.values.iter().zip(self.labels.iter()) {
-            writeln!(
-                f,
-                "      {} {}, label %{}",
-                value.as_ref().typed(),
-                value,
-                label
-            )?;
+            writeln!(f, "      {}, label %{}", value, label)?;
         }
         write!(f, "    ]")?;
 

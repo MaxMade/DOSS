@@ -191,7 +191,7 @@ impl Display for Constant {
                     write!(f, "[")?;
                     let values_len = values.len();
                     for (i, value) in values.iter().enumerate() {
-                        write!(f, "{} {}", value.typed(), value)?;
+                        write!(f, "{}", value)?;
                         if i < values_len - 1 {
                             write!(f, ", ")?;
                         }
@@ -202,7 +202,7 @@ impl Display for Constant {
                     write!(f, "{{")?;
                     let values_len = values.len();
                     for (i, value) in values.iter().enumerate() {
-                        write!(f, "{} {}", value.typed(), value)?;
+                        write!(f, "{}", value)?;
                         if i < values_len - 1 {
                             write!(f, ", ")?;
                         }
@@ -225,20 +225,13 @@ impl Display for Constant {
                 opcode,
                 ty,
                 operand,
-            } => write!(
-                f,
-                "{} ({} {} to {})",
-                opcode,
-                operand.as_ref().typed(),
-                operand,
-                ty
-            ),
+            } => write!(f, "{} ({} to {})", opcode, operand, ty),
             Constant::SetType { ty } => write!(f, "SetType({})", ty),
             Constant::Data { ty: _, values } => {
                 write!(f, "[")?;
                 let values_len = values.len();
                 for (i, value) in values.iter().enumerate() {
-                    write!(f, "{} {}", value.typed(), value)?;
+                    write!(f, "{}", value)?;
                     if i < values_len - 1 {
                         write!(f, ", ")?;
                     }
@@ -252,17 +245,11 @@ impl Display for Constant {
                 offsets,
             } => {
                 write!(f, "getelementptr")?;
-                write!(
-                    f,
-                    " ({}, {} {}, ",
-                    base_ty,
-                    src_operand.typed(),
-                    src_operand
-                )?;
+                write!(f, " ({}, {}, ", base_ty, src_operand)?;
 
                 let offsets_len = offsets.len();
                 for (i, offset) in offsets.iter().enumerate() {
-                    write!(f, "{} {}", offset.typed(), offset)?;
+                    write!(f, "{}", offset)?;
                     if i < offsets_len - 1 {
                         write!(f, ", ")?;
                     }
@@ -277,17 +264,11 @@ impl Display for Constant {
                 offsets,
             } => {
                 write!(f, "getelementptr inbounds")?;
-                write!(
-                    f,
-                    " ({}, {} {}, ",
-                    base_ty,
-                    src_operand.typed(),
-                    src_operand
-                )?;
+                write!(f, " ({}, {}, ", base_ty, src_operand)?;
 
                 let offsets_len = offsets.len();
                 for (i, offset) in offsets.iter().enumerate() {
-                    write!(f, "{} {}", offset.typed(), offset)?;
+                    write!(f, "{}", offset)?;
                     if i < offsets_len - 1 {
                         write!(f, ", ")?;
                     }
@@ -325,12 +306,8 @@ impl Display for Constant {
             } => {
                 write!(
                     f,
-                    "{} ({} {}, {}{})",
-                    opcode,
-                    left_src_operand.as_ref().typed(),
-                    left_src_operand,
-                    right_src_operand.as_ref().typed(),
-                    right_src_operand
+                    "{} ({}, {})",
+                    opcode, left_src_operand, right_src_operand
                 )
             }
         }
@@ -1255,7 +1232,7 @@ impl<'a> ProcessRecord<Constant> for bitcode_reader::BitcodeReader<'a> {
 }
 
 impl InternalTyped for Constant {
-    fn typed(&self) -> ty::TypeInternalRef {
+    fn typed(&self, bitcode: &Bitcode) -> ty::TypeInternalRef {
         match self {
             Constant::SetType { ty } => ty.clone(),
             Constant::Null { ty, .. } => ty.clone(),
@@ -1272,7 +1249,7 @@ impl InternalTyped for Constant {
             Constant::Poison { ty } => ty.clone(),
             Constant::CeBinop {
                 left_src_operand, ..
-            } => left_src_operand.as_ref().typed(),
+            } => left_src_operand.as_ref().typed(bitcode),
         }
     }
 }

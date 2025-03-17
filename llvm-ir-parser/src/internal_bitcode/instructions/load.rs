@@ -2,7 +2,6 @@
 
 use crate::internal_bitcode::blocks::metadata::DebugInformation;
 use crate::internal_bitcode::blocks::metadata::MetadataInternalRef;
-use crate::internal_bitcode::blocks::r#type::InternalTyped;
 use crate::internal_bitcode::instructions::instruction::AtomicInstruction;
 use crate::internal_bitcode::instructions::instruction::BinaryInstruction;
 use crate::internal_bitcode::instructions::instruction::HasDestinationOperand;
@@ -143,14 +142,7 @@ impl Display for Load {
         if self.volatile {
             write!(f, " volatile")?;
         }
-        write!(
-            f,
-            " {}, {} {}, align {}",
-            self.dst_operand.as_ref().typed(),
-            self.src_operand.as_ref().typed(),
-            self.src_operand,
-            self.alignment
-        )?;
+        write!(f, " {}, align {}", self.src_operand, self.alignment)?;
 
         if let Some(debug_info) = &self.debug_info {
             write!(f, "! dbg {}", debug_info)?;
@@ -238,31 +230,6 @@ impl<'a> ProcessRecord<Load> for bitcode_reader::BitcodeReader<'a> {
                 return Err(error);
             }
         };
-
-        /* Compatibility Check: Pointee type of source operand must match type of destination operand */
-        // if let ty::Type::Pointer { ty, addr_space: _ } = &*src_operand.as_ref().typed().as_ref() {
-        //     if *ty != dst_type {
-        //         let error = error::ParserError::NonCompatibleType;
-        //         log::error!(
-        //             "Unable to load destination operand from source operand: {} (Got: {}, Expected: {})",
-        //             error,
-        //             ty,
-        //             dst_type
-        //         );
-        //          return Err(error);
-        //     }
-        // } else if let ty::Type::OpaquePointer { addr_space: _ } =
-        //     &*src_operand.as_ref().typed().as_ref()
-        // {
-        //     /* Will be fine (hopefully) ... */
-        // } else {
-        //     let error = error::ParserError::NonCompatibleType;
-        //     log::error!(
-        //         "Unable to load destination operand from source operand: {}",
-        //         error
-        //     );
-        //      return Err(error);
-        // }
 
         /* Parse alignment */
         let alignment = match record.values.get(3) {
