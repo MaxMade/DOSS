@@ -1015,7 +1015,7 @@ pub type TypeInternalRef = reference::InternalReference<Type>;
 /// Return type of LLVM IR object.
 pub trait InternalTyped {
     /// Return the type of a LLVM IR object.
-    fn typed(&self) -> TypeInternalRef;
+    fn typed(&self, bitcode: &Bitcode) -> TypeInternalRef;
 }
 
 impl<'a> bitcode_reader::BitcodeReader<'a> {

@@ -67,15 +67,6 @@ impl BinOp {
         poison_unsigned_overflow: bool,
         poison_non_exact: bool,
     ) -> Self {
-        assert!(
-            &*dst_operand.as_ref().typed().as_ref()
-                == &*right_src_operand.as_ref().typed().as_ref()
-        );
-        assert!(
-            &*dst_operand.as_ref().typed().as_ref()
-                == &*right_src_operand.as_ref().typed().as_ref()
-        );
-
         Self {
             pc: 0,
             dst_operand,
@@ -169,7 +160,6 @@ impl Display for BinOp {
         if self.poison_non_exact {
             write!(f, " exact")?;
         }
-        write!(f, " {}", self.dst_operand.as_ref().typed())?;
         write!(f, " {}", self.left_src_operand)?;
         write!(f, ", {}", self.right_src_operand)?;
 
@@ -254,18 +244,6 @@ impl<'a> ProcessRecord<BinOp> for bitcode_reader::BitcodeReader<'a> {
                     return Err(error);
                 }
             };
-
-        // /* Check types */
-        // if left_src_operand.as_ref().typed() != right_src_operand.as_ref().typed() {
-        //     let error = error::ParserError::NonCompatibleType;
-        //     log::error!(
-        //         "Unable to process source operands of binOp: {} ({} and {})",
-        //         error,
-        //         left_src_operand.as_ref().typed(),
-        //         right_src_operand.as_ref().typed()
-        //     );
-        //      return Err(error);
-        // }
 
         /* Parse opcode */
         let opcode = match record.values.get(3) {
@@ -373,7 +351,7 @@ impl<'a> ProcessRecord<BinOp> for bitcode_reader::BitcodeReader<'a> {
 
         let dst_operand = match function
             .as_mut()
-            .alloc_local_variable(left_src_operand.as_ref().typed())
+            .alloc_local_variable(left_src_operand.as_ref().typed(bitcode))
         {
             Ok(operand) => operand,
             Err(error) => {

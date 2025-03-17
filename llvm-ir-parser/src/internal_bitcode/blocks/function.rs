@@ -749,7 +749,7 @@ impl<'a> ProcessRecord<Function> for bitcode_reader::BitcodeReader<'a> {
 }
 
 impl InternalTyped for Function {
-    fn typed(&self) -> ty::TypeInternalRef {
+    fn typed(&self, _: &Bitcode) -> ty::TypeInternalRef {
         self.ty.clone()
     }
 }

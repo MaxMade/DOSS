@@ -194,8 +194,8 @@ impl Display for CastOp {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         write!(
             f,
-            "{} = {} {} {} to {}",
-            self.dst_operand, self.opcode, self.src_ty, self.src_operand, self.dst_ty
+            "{} = {} {}",
+            self.dst_operand, self.opcode, self.src_operand
         )?;
 
         if let Some(debug_info) = &self.debug_info {
@@ -256,7 +256,7 @@ impl<'a> ProcessRecord<CastOp> for bitcode_reader::BitcodeReader<'a> {
             }
         };
 
-        let src_ty = src_operand.as_ref().typed();
+        let src_ty = src_operand.as_ref().typed(bitcode);
 
         /* Parse destination type */
         let dst_ty = match record.values.get(2) {

@@ -4,6 +4,7 @@ use alloc::vec::Vec;
 use core::fmt::Display;
 
 use crate::error;
+use crate::internal_bitcode::bitcode::Bitcode;
 use crate::internal_bitcode::blocks::attribute;
 use crate::internal_bitcode::blocks::r#type as ty;
 use crate::internal_bitcode::blocks::r#type::InternalTyped;
@@ -42,7 +43,7 @@ impl LocalVariable {
 }
 
 impl InternalTyped for LocalVariable {
-    fn typed(&self) -> ty::TypeInternalRef {
+    fn typed(&self, _: &Bitcode) -> ty::TypeInternalRef {
         self.ty.clone()
     }
 }
