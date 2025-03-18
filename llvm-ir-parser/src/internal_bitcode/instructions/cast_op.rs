@@ -352,7 +352,10 @@ impl<'a> ProcessRecord<CastOp> for bitcode_reader::BitcodeReader<'a> {
             }
         };
 
-        let dst_operand = match function.as_mut().alloc_local_variable(dst_ty.clone()) {
+        let dst_operand = match function
+            .as_mut()
+            .alloc_local_variable(bitcode, dst_ty.clone())
+        {
             Ok(operand) => operand,
             Err(error) => {
                 log::error!(

@@ -2,6 +2,8 @@
 
 use crate::internal_bitcode::blocks::r#type::InternalTyped;
 use crate::internal_bitcode::instructions::instruction::InstructionIndex;
+use crate::internal_bitcode::local_variable::LocalVariable;
+use crate::internal_bitcode::local_variable::LocalVariableIndex;
 use crate::internal_bitcode::operand;
 
 use alloc::collections::VecDeque;
@@ -58,11 +60,11 @@ pub struct Function {
     /// Function identifier.
     pub identifier: String,
     /// Parameter list.
-    pub parameters: Vec<local_variable::LocalVariableInternalRef>,
+    pub parameters: Vec<LocalVariableIndex>,
     /// Variadic flag.
     pub variadic: bool,
     /// List of local variables (excluding parameters).
-    pub local_variables: VecDeque<local_variable::LocalVariableInternalRef>,
+    pub local_variables: VecDeque<LocalVariableIndex>,
     /// Pointer type (function are treated much like opaque pointers)
     pub ty: ty::TypeInternalRef,
     /// Function type.
@@ -105,7 +107,7 @@ impl Function {
     /// function type must be passed. Otherwise, this function will panic.
     pub fn new(
         identifier: String,
-        parameters: Vec<local_variable::LocalVariableInternalRef>,
+        parameters: Vec<local_variable::LocalVariableIndex>,
         ty: ty::TypeInternalRef,
         calling_convention: codes::calling_convention::CallingConventionCode,
         prototype: bool,
@@ -167,17 +169,18 @@ impl Function {
     /// * `ty`: Type of local variable
     pub fn alloc_local_variable(
         &mut self,
+        bitcode: &mut Bitcode,
         ty: ty::TypeInternalRef,
-    ) -> Result<local_variable::LocalVariableInternalRef, error::ParserError> {
+    ) -> Result<LocalVariableIndex, error::ParserError> {
         let local_variable = local_variable::LocalVariable {
             identifier: self.parameters.len() + self.local_variables.len(),
             ty,
             attributes: vec![],
         };
-        let local_variable = local_variable::LocalVariableInternalRef::new(local_variable);
+        let index = bitcode.local_variables.add(local_variable);
 
-        self.local_variables.push_front(local_variable.clone());
-        Ok(local_variable)
+        self.local_variables.push_front(index);
+        Ok(index)
     }
 
     /// Add instruction to function sequence.
@@ -612,8 +615,7 @@ impl<'a> ProcessRecord<Function> for bitcode_reader::BitcodeReader<'a> {
         /* Parse parameters */
         let mut params = Vec::new();
         for param_ty in param_tys.iter() {
-            let parameter = match local_variable::LocalVariable::new(params.len(), param_ty.clone())
-            {
+            let parameter = match LocalVariable::new(params.len(), param_ty.clone()) {
                 Ok(parameter) => parameter,
                 Err(error) => {
                     log::error!(
@@ -624,8 +626,8 @@ impl<'a> ProcessRecord<Function> for bitcode_reader::BitcodeReader<'a> {
                     return Err(error);
                 }
             };
-            let parameter = local_variable::LocalVariableInternalRef::new(parameter);
-            params.push(parameter);
+            let index = bitcode.local_variables.add(parameter);
+            params.push(index);
         }
 
         /* Add attributes */
@@ -642,8 +644,8 @@ impl<'a> ProcessRecord<Function> for bitcode_reader::BitcodeReader<'a> {
                             attributes.extend(attr.attributes.iter().cloned());
                         }
                         attribute::AttributeGroupTarget::Parameter(idx) => {
-                            let parameter = match params.get_mut(idx) {
-                                Some(parameter) => parameter,
+                            let parameter = match params.get(idx) {
+                                Some(parameter) => bitcode.local_variables.get_mut(*parameter),
                                 None => {
                                     let error = error::ParserError::UnknownParameter;
                                     log::error!(
@@ -654,7 +656,7 @@ impl<'a> ProcessRecord<Function> for bitcode_reader::BitcodeReader<'a> {
                                 }
                             };
 
-                            parameter.as_mut().attributes.extend(
+                            parameter.attributes.extend(
                                 attr.attributes
                                     .iter()
                                     .filter(|a| {

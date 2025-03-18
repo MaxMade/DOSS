@@ -469,7 +469,7 @@ impl<'a> ProcessRecord<Gep> for bitcode_reader::BitcodeReader<'a> {
         let dst_ty = ty::TypeInternalRef::new(dst_ty);
 
         /* Allocate destination operand */
-        let dst_operand = match function.as_mut().alloc_local_variable(dst_ty) {
+        let dst_operand = match function.as_mut().alloc_local_variable(bitcode, dst_ty) {
             Ok(operand) => operand,
             Err(error) => {
                 log::error!(

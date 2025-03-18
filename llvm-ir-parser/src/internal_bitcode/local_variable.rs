@@ -8,7 +8,7 @@ use crate::internal_bitcode::bitcode::Bitcode;
 use crate::internal_bitcode::blocks::attribute;
 use crate::internal_bitcode::blocks::r#type as ty;
 use crate::internal_bitcode::blocks::r#type::InternalTyped;
-use crate::internal_bitcode::reference;
+use crate::internal_bitcode::storage::Index;
 
 /// Local Variable.
 #[derive(Debug, PartialEq, Eq, Clone)]
@@ -49,4 +49,4 @@ impl InternalTyped for LocalVariable {
 }
 
 /// Shared (mutable) local variable reference.
-pub type LocalVariableInternalRef = reference::InternalReference<LocalVariable>;
+pub type LocalVariableIndex = Index<LocalVariable>;

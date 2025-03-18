@@ -382,7 +382,7 @@ impl<'a> ProcessRecord<CompareExchange> for bitcode_reader::BitcodeReader<'a> {
                 ty::TypeInternalRef::new(ty::Type::Integer { width: 1 }),
             ],
         });
-        let dst_operand = match function.as_mut().alloc_local_variable(dst_type) {
+        let dst_operand = match function.as_mut().alloc_local_variable(bitcode, dst_type) {
             Ok(operand) => operand,
             Err(error) => {
                 log::error!(

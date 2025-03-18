@@ -20,8 +20,7 @@ use crate::internal_bitcode::blocks::r#type::Type as InternalType;
 use crate::internal_bitcode::blocks::r#type::TypeInternalRef;
 use crate::internal_bitcode::blocks::section_name::SectionNameIndex;
 use crate::internal_bitcode::instructions::instruction::InstructionIndex;
-use crate::internal_bitcode::local_variable::LocalVariable as InternalLocalVariable;
-use crate::internal_bitcode::local_variable::LocalVariableInternalRef;
+use crate::internal_bitcode::local_variable::LocalVariableIndex;
 use crate::internal_bitcode::operand::OperandInternalRef;
 
 use crate::internal_bitcode::reference::InternalReference;
@@ -83,8 +82,7 @@ pub struct BitcodeResolver {
 
     pub(in crate::resolve) instructions: BTreeMap<InstructionIndex, InstructionRef>,
 
-    pub(in crate::resolve) local_variables:
-        BTreeMap<LookupWrapper<InternalLocalVariable>, LocalVariableRef>,
+    pub(in crate::resolve) local_variables: BTreeMap<LocalVariableIndex, LocalVariableRef>,
 
     pub(in crate::resolve) metadata: BTreeMap<MetadataIndex, MetadataRef>,
     pub(in crate::resolve) metadata_ids: BTreeMap<MetadataIndex, MetadataRef>,
@@ -325,16 +323,14 @@ impl BitcodeResolver {
     /// Resolve `LocalVariableInternalRef`.
     pub fn resolve_local_variable(
         &mut self,
-        internal_reference: LocalVariableInternalRef,
+        internal_bitcode: &InternalBitcode,
+        index: LocalVariableIndex,
     ) -> LocalVariableRef {
-        if let Some(reference) = self
-            .local_variables
-            .get(&LookupWrapper::new(internal_reference.clone()))
-        {
+        if let Some(reference) = self.local_variables.get(&index) {
             return reference.clone();
         }
 
-        return self.create_and_resolve_local_variable(internal_reference);
+        return self.create_and_resolve_local_variable(internal_bitcode, index);
     }
 
     /// Resolve `MetadataInternalRef`.

@@ -484,7 +484,10 @@ impl<'a> ProcessRecord<Call> for bitcode_reader::BitcodeReader<'a> {
             | ty::Type::OpaquePointer { .. }
             | ty::Type::Array { .. }
             | ty::Type::Struct { .. } => {
-                let local_variable = match function.as_mut().alloc_local_variable(ret_ty.clone()) {
+                let local_variable = match function
+                    .as_mut()
+                    .alloc_local_variable(bitcode, ret_ty.clone())
+                {
                     Ok(local_variable) => local_variable,
                     Err(error) => {
                         log::error!(

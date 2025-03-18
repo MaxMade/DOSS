@@ -323,7 +323,7 @@ impl<'a> ProcessRecord<AtomicRMW> for bitcode_reader::BitcodeReader<'a> {
         /* Allocate destination operand */
         let dst_operand = match function
             .as_mut()
-            .alloc_local_variable(next_value.as_ref().typed(bitcode))
+            .alloc_local_variable(bitcode, next_value.as_ref().typed(bitcode))
         {
             Ok(operand) => operand,
             Err(error) => {
