@@ -98,7 +98,6 @@ pub enum ParserError {
     /// Invalid Attribute Code.
     ///
     /// The bitcode parser may return this error if a unknown code within the `Attribute` block is found.
-    /// For more details see [AttributeCode](crate::internal_bitcode::blocks::attribute::Attribute).
     InvalidAttributeCode {
         /// Invalid code.
         code: usize,

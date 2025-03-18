@@ -9,8 +9,8 @@ extern crate alloc;
 
 pub mod bitcode;
 pub mod error;
-pub mod internal_bitcode;
 pub mod parser;
 pub mod resolve;
 
+mod internal_bitcode;
 mod tests;

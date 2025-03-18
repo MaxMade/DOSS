@@ -17,13 +17,6 @@ use crate::parser::bitcode_reader;
 #[derive(Debug, PartialEq, Eq)]
 pub struct DebugLoc {}
 
-impl DebugLoc {
-    /// Create new [`DebugLoc`] (pseudo-)instruction.
-    pub fn new() -> Self {
-        Self {}
-    }
-}
-
 impl<'a> ProcessRecord<DebugLoc> for bitcode_reader::BitcodeReader<'a> {
     /// Process unabbreviated `debugLoc` record within `FUNCTION` block.
     ///

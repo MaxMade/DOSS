@@ -18,15 +18,7 @@ use crate::parser::bitcode_reader;
 /// See [FUNCTION_BLOCK Contents](https://www.llvm.org/docs/BitCodeFormat.html#function-block-contents).
 #[derive(Debug, PartialEq, Eq)]
 pub struct DeclareBlocks {
-    #[allow(missing_docs)]
     pub n: usize,
-}
-
-impl DeclareBlocks {
-    /// Create new `declare_block` instruction.
-    pub fn new(n: usize) -> Self {
-        Self { n }
-    }
 }
 
 impl Display for DeclareBlocks {
