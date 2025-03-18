@@ -1,61 +1,40 @@
 //! (Internal) LLVM Representation of a function.
 
+use crate::error;
+use crate::internal_bitcode::basic_block;
 use crate::internal_bitcode::basic_block::BasicBlock;
+use crate::internal_bitcode::bitcode::Bitcode;
+use crate::internal_bitcode::blocks::attribute;
+use crate::internal_bitcode::blocks::r#type as ty;
 use crate::internal_bitcode::blocks::r#type::InternalTyped;
 use crate::internal_bitcode::instructions::instruction::Instruction;
 use crate::internal_bitcode::local_variable::LocalVariable;
 use crate::internal_bitcode::local_variable::LocalVariableIndex;
 use crate::internal_bitcode::operand;
-
-use alloc::collections::VecDeque;
-use alloc::string::String;
-use alloc::string::ToString;
-use alloc::vec;
-use alloc::vec::Vec;
-use core::fmt::Display;
-use core::hash::Hash;
-use core::marker::PhantomData;
-
-use crate::error;
-use crate::internal_bitcode::basic_block;
-use crate::internal_bitcode::bitcode::Bitcode;
-use crate::internal_bitcode::blocks::attribute;
-use crate::internal_bitcode::blocks::r#type as ty;
-use crate::internal_bitcode::local_variable;
 use crate::internal_bitcode::record;
 use crate::internal_bitcode::record::ProcessRecord;
-use crate::internal_bitcode::reference;
+use crate::internal_bitcode::storage::Index;
 use crate::parser::bitcode_reader;
 use crate::parser::codes;
 
 use crate::internal_bitcode::instructions::instruction::TerminatorInstruction;
 
+use alloc::collections::VecDeque;
+use alloc::string::String;
+use alloc::string::ToString;
+use alloc::vec::Vec;
+use core::fmt::Display;
+use core::marker::PhantomData;
+
 /// Module Function
 ///
 /// See [MODULE_CODE_FUNCTION Record](https://www.llvm.org/docs/BitCodeFormat.html#module-code-function-record).
 #[derive(Debug, Clone)]
-pub struct Function {
+pub struct FunctionDeclaration {
     /// **Internal** offset within string table.
-    #[allow(dead_code)]
     pub(crate) strtab_offset: usize,
     /// **Internal** size within string table.
-    #[allow(dead_code)]
     pub(crate) strtab_size: usize,
-    /// **Internal** section index within `MODULE_CODE_SECTIONNAME` entries (if non-zero).
-    #[allow(dead_code)]
-    pub(crate) section_idx: usize,
-    /// **Internal** garbage collection index within `MODULE_CODE_GCNAME` entries (if non-zero).
-    #[allow(dead_code)]
-    pub(crate) gc_idx: usize,
-    /// **Internal** prologue data index (if non-zero).
-    #[allow(dead_code)]
-    pub(crate) prologue_data_idx: usize,
-    /// **Internal** prefix data index (if non-zero).
-    #[allow(dead_code)]
-    pub(crate) prefix_data_idx: usize,
-    /// **Internal** personality function (in non-zero).
-    #[allow(dead_code)]
-    pub(crate) personality_fn_idx: usize,
 
     /// Function identifier.
     pub identifier: String,
@@ -63,8 +42,6 @@ pub struct Function {
     pub parameters: Vec<LocalVariableIndex>,
     /// Variadic flag.
     pub variadic: bool,
-    /// List of local variables (excluding parameters).
-    pub local_variables: VecDeque<LocalVariableIndex>,
     /// Pointer type (function are treated much like opaque pointers)
     pub ty: ty::TypeInternalRef,
     /// Function type.
@@ -87,100 +64,52 @@ pub struct Function {
     pub compat: usize,
     /// preemption specifier.
     pub preemption_specifier: codes::preemption_specifier_code::PreemptionSpecifierCode,
-    /// Instruction list.
-    pub instructions: Vec<Instruction>,
-    /// List of basic blocks.
-    pub basic_blocks: Vec<basic_block::BasicBlock>,
 
     /// Function attributes.
     pub attributes: Vec<attribute::Attribute>,
     /// Return value attributes.
     pub ret_attributes: Vec<attribute::Attribute>,
+
+    /// Optional index to implementation.
+    pub implementation: Option<FunctionIndex>,
 }
 
-impl Function {
-    /// Create a new function.
-    ///
-    /// # Panics
-    ///
-    /// Most of the internal members will be initialized based on the provided type. Hereby, a
-    /// function type must be passed. Otherwise, this function will panic.
-    pub fn new(
-        identifier: String,
-        parameters: Vec<local_variable::LocalVariableIndex>,
-        ty: ty::TypeInternalRef,
-        calling_convention: codes::calling_convention::CallingConventionCode,
-        prototype: bool,
-        linkage: codes::linkage_code::LinkageCode,
-        visibility: codes::visibility_code::VisibilityCode,
-        unnamed_addr: codes::unnamed_addr_code::UnnamedAddrCode,
-        dll_storage_class: codes::dll_storage_class_clode::DLLStorageClassCode,
-        compat: usize,
-        preemption_specifier: codes::preemption_specifier_code::PreemptionSpecifierCode,
-        attributes: Vec<attribute::Attribute>,
-        ret_attributes: Vec<attribute::Attribute>,
-    ) -> Self {
-        let (variadic, ret_ty) = match &*ty.as_ref() {
-            ty::Type::Function {
-                variadic, ret_ty, ..
-            } => (*variadic, ret_ty.clone()),
-            _ => panic!("Unable to create a function of type '{}'", ty),
-        };
+/// Module Function
+///
+/// See [MODULE_CODE_FUNCTION Record](https://www.llvm.org/docs/BitCodeFormat.html#module-code-function-record).
+#[derive(Debug, Clone)]
+pub struct Function {
+    /// List of local variables (excluding parameters).
+    pub declaration: FunctionDeclarationIndex,
 
-        Self {
-            strtab_offset: 0,
-            strtab_size: 0,
-            section_idx: 0,
-            gc_idx: 0,
-            prologue_data_idx: 0,
-            prefix_data_idx: 0,
-            personality_fn_idx: 0,
-            identifier,
-            parameters,
-            variadic,
-            local_variables: VecDeque::new(),
-            ty: ty::TypeInternalRef::new(ty::Type::OpaquePointer { addr_space: 0 }),
-            fn_ty: ty,
-            ret_ty,
-            calling_convention,
-            prototype,
-            linkage,
-            visibility,
-            unnamed_addr,
-            dll_storage_class,
-            compat,
-            preemption_specifier,
-            instructions: Vec::new(),
-            basic_blocks: Vec::new(),
-            attributes,
-            ret_attributes,
-        }
-    }
+    /// List of local variables (excluding parameters).
+    pub local_variables: VecDeque<LocalVariableIndex>,
 
+    /// Instruction list.
+    pub instructions: Vec<Instruction>,
+
+    /// List of basic blocks.
+    pub basic_blocks: Vec<basic_block::BasicBlock>,
+}
+
+impl FunctionDeclaration {
     /// Set identifier of `Function`.
     ///
     /// * `identifier`: Target identifier
     pub(crate) fn set_identifier(&mut self, identifier: String) {
         self.identifier = identifier;
     }
+}
 
-    /// Add a new local variable to `Function`
-    ///
-    /// * `ty`: Type of local variable
-    pub fn alloc_local_variable(
-        &mut self,
-        bitcode: &mut Bitcode,
-        ty: ty::TypeInternalRef,
-    ) -> Result<LocalVariableIndex, error::ParserError> {
-        let local_variable = local_variable::LocalVariable {
-            identifier: self.parameters.len() + self.local_variables.len(),
-            ty,
-            attributes: vec![],
-        };
-        let index = bitcode.local_variables.add(local_variable);
-
-        self.local_variables.push_front(index);
-        Ok(index)
+impl Function {
+    /// Create a new function.
+    pub fn new(declaration: FunctionDeclarationIndex) -> Self {
+        Self {
+            declaration,
+            local_variables: VecDeque::new(),
+            instructions: Vec::new(),
+            basic_blocks: Vec::new(),
+        }
     }
 
     /// Add instruction to function sequence.
@@ -254,15 +183,15 @@ impl Function {
     }
 }
 
-impl Display for Function {
+impl Display for FunctionDeclaration {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         write!(f, "@{}", self.identifier)
     }
 }
 
-impl Hash for Function {
-    fn hash<H: core::hash::Hasher>(&self, state: &mut H) {
-        self.identifier.hash(state);
+impl Display for Function {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        write!(f, "@{}", self.declaration)
     }
 }
 
@@ -423,7 +352,7 @@ impl<'a> ProcessRecord<Function> for bitcode_reader::BitcodeReader<'a> {
         };
 
         /* Try to parse section */
-        let section = match record.operands.get(7) {
+        let _ = match record.operands.get(7) {
             Some(section) => *section,
             None => {
                 let error = error::ParserError::InvalidRecordOperandNumber;
@@ -459,7 +388,7 @@ impl<'a> ProcessRecord<Function> for bitcode_reader::BitcodeReader<'a> {
         };
 
         /* Try to parse garbage collector index (within MODULE_CODE_GCNAME entries) */
-        let gc_idx = match record.operands.get(9) {
+        let _ = match record.operands.get(9) {
             Some(gc_idx) => *gc_idx,
             None => {
                 let error = error::ParserError::InvalidRecordOperandNumber;
@@ -498,7 +427,7 @@ impl<'a> ProcessRecord<Function> for bitcode_reader::BitcodeReader<'a> {
         };
 
         /* Try to proglogue_data index */
-        let prologue_data_idx = match record.operands.get(11) {
+        let _ = match record.operands.get(11) {
             Some(prologue_data_idx) => *prologue_data_idx,
             None => {
                 let error = error::ParserError::InvalidRecordOperandNumber;
@@ -550,7 +479,7 @@ impl<'a> ProcessRecord<Function> for bitcode_reader::BitcodeReader<'a> {
         };
 
         /* Try to prefix_data index */
-        let prefix_data_idx = match record.operands.get(14) {
+        let _ = match record.operands.get(14) {
             Some(prefix_data_idx) => *prefix_data_idx,
             None => {
                 let error = error::ParserError::InvalidRecordOperandNumber;
@@ -564,7 +493,7 @@ impl<'a> ProcessRecord<Function> for bitcode_reader::BitcodeReader<'a> {
         };
 
         /* Try to personality function index */
-        let personality_fn_idx = match record.operands.get(15) {
+        let _ = match record.operands.get(15) {
             Some(personality_fn_idx) => *personality_fn_idx,
             None => {
                 let error = error::ParserError::InvalidRecordOperandNumber;
@@ -697,19 +626,25 @@ impl<'a> ProcessRecord<Function> for bitcode_reader::BitcodeReader<'a> {
             parameters.push(param.clone());
         }
 
-        let function = Function {
+        // Create a forward reference to the function
+        let function_index = match prototype {
+            true => None,
+            false => Some(bitcode.functions.add(Function {
+                // XXX: Create function with **invalid** Index
+                declaration: unsafe { Index::from_raw(0) },
+                local_variables: VecDeque::new(),
+                instructions: Vec::new(),
+                basic_blocks: Vec::new(),
+            })),
+        };
+
+        let declaration = FunctionDeclaration {
             strtab_offset,
             strtab_size,
-            section_idx: section,
-            gc_idx,
-            prologue_data_idx,
-            prefix_data_idx,
-            personality_fn_idx,
 
             identifier: "?".to_string(),
             parameters,
             variadic,
-            local_variables: VecDeque::new(),
             ty: ty::TypeInternalRef::new(ty::Type::OpaquePointer { addr_space: 0 }),
             fn_ty: ty,
             ret_ty,
@@ -725,49 +660,44 @@ impl<'a> ProcessRecord<Function> for bitcode_reader::BitcodeReader<'a> {
             attributes,
             ret_attributes,
 
-            instructions: Vec::new(),
-            basic_blocks: Vec::new(),
+            implementation: function_index,
         };
-        log::debug!("{}", function);
+        log::debug!("{}", declaration);
 
-        let function = FunctionInternalRef::new(function);
+        let declaration = bitcode.function_declarations.add(declaration);
 
-        if !prototype {
-            bitcode.functions.push(function.clone());
+        if let Some(idx) = function_index {
+            let function = Function {
+                declaration,
+                local_variables: VecDeque::new(),
+                instructions: Vec::new(),
+                basic_blocks: Vec::new(),
+            };
+            bitcode.functions[idx] = function;
         }
-        bitcode.declared_functions.push(function.clone());
-        let operand = operand::Operand::Function(function);
+
+        let operand = operand::Operand::Function(declaration);
         self.add_operand(operand);
 
         return Ok(PhantomData::default());
     }
 }
 
-impl InternalTyped for Function {
+impl InternalTyped for FunctionDeclaration {
     fn typed(&self, _: &Bitcode) -> ty::TypeInternalRef {
         self.ty.clone()
     }
 }
 
-impl PartialEq for Function {
-    fn eq(&self, other: &Self) -> bool {
-        self.identifier.eq(&other.identifier)
+impl InternalTyped for Function {
+    fn typed(&self, bitcode: &Bitcode) -> ty::TypeInternalRef {
+        let declaration = bitcode.function_declarations.get(self.declaration);
+        declaration.ty.clone()
     }
 }
 
-impl Eq for Function {}
+/// [`Index`] into [`Storage<FunctionDeclaration>`](crate::internal_bitcode::storage::Storage).
+pub type FunctionDeclarationIndex = Index<FunctionDeclaration>;
 
-impl PartialOrd for Function {
-    fn partial_cmp(&self, other: &Self) -> Option<core::cmp::Ordering> {
-        self.identifier.partial_cmp(&other.identifier)
-    }
-}
-
-impl Ord for Function {
-    fn cmp(&self, other: &Self) -> core::cmp::Ordering {
-        self.identifier.cmp(&other.identifier)
-    }
-}
-
-/// Mutable (shared) reference for functions.
-pub type FunctionInternalRef = reference::InternalReference<Function>;
+/// [`Index`] into [`Storage<Function>`](crate::internal_bitcode::storage::Storage).
+pub type FunctionIndex = Index<Function>;

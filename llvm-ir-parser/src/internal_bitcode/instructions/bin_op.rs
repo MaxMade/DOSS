@@ -8,6 +8,7 @@ use crate::internal_bitcode::instructions::instruction::BinaryInstruction;
 use crate::internal_bitcode::instructions::instruction::HasDestinationOperand;
 use crate::internal_bitcode::instructions::instruction::TerminatorInstruction;
 use crate::internal_bitcode::instructions::instruction::UnaryInstruction;
+use crate::internal_bitcode::storage::Index;
 use crate::parser::codes;
 use core::fmt::Display;
 use core::marker::PhantomData;
@@ -336,33 +337,9 @@ impl<'a> ProcessRecord<BinOp> for bitcode_reader::BitcodeReader<'a> {
         };
 
         /* Allocate new (destination) local variable */
-        let function = match bitcode.functions.get(self.current_function_idx) {
-            Some(function) => function.clone(),
-            None => {
-                let error = error::ParserError::UnknownFunction;
-                log::error!(
-                    "Unable to allocate local variable for result of load: {}",
-                    error
-                );
-
-                return Err(error);
-            }
-        };
-
-        let dst_operand = match function
-            .as_mut()
-            .alloc_local_variable(bitcode, left_src_operand.as_ref().typed(bitcode))
-        {
-            Ok(operand) => operand,
-            Err(error) => {
-                log::error!(
-                    "Unable to allocate local variable for result of icmp: {}",
-                    error
-                );
-
-                return Err(error);
-            }
-        };
+        let function_idx = unsafe { Index::from_raw(self.current_function_idx) };
+        let dst_ty = left_src_operand.as_ref().typed(bitcode);
+        let dst_operand = bitcode.alloc_local_variable(function_idx, dst_ty);
         let dst_operand = operand::Operand::LocalVariable(dst_operand.clone());
         let dst_operand = self.add_operand(dst_operand);
 
@@ -379,7 +356,8 @@ impl<'a> ProcessRecord<BinOp> for bitcode_reader::BitcodeReader<'a> {
         });
         log::debug!("{}", bin_op);
 
-        function.as_mut().add_instruction(bin_op);
+        let function = bitcode.functions.get_mut(function_idx);
+        function.add_instruction(bin_op);
 
         return Ok(PhantomData::default());
     }

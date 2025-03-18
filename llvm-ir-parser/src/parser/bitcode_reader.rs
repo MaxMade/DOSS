@@ -29,6 +29,7 @@ use crate::internal_bitcode::instructions::instruction::Instruction;
 use crate::internal_bitcode::operand;
 use crate::internal_bitcode::record;
 use crate::internal_bitcode::record::ProcessRecord;
+use crate::internal_bitcode::storage::Index;
 use crate::parser::bit_reader;
 use crate::parser::codes;
 use crate::parser::codes::abbreviation_id;
@@ -471,11 +472,11 @@ impl<'a> BitcodeReader<'a> {
     /// * Resolve identifier names
     fn sanitize(&mut self, bitcode: &mut Bitcode) -> Result<(), error::ParserError> {
         /* Preprocess all basic blocks: Remove empty basic blocks */
-        for mut function in bitcode.functions.iter().map(|e| e.as_mut()) {
+        for function in bitcode.functions.iter_mut() {
             function.basic_blocks.retain(|e| e.instructions.len() != 0);
         }
 
-        for mut function in bitcode.functions.iter().map(|e| e.as_mut()) {
+        for function in bitcode.functions.iter_mut() {
             /* Initialize map for lookup */
             let mut translation_map = BTreeMap::new();
             for instruction in function.instructions.iter() {
@@ -574,8 +575,9 @@ impl<'a> BitcodeReader<'a> {
         }
 
         /* Allocate unique local identifier for lables */
-        for mut function in bitcode.functions.iter().map(|e| e.as_mut()) {
-            let mut local_identifier_cnt = function.parameters.len();
+        for function in bitcode.functions.iter_mut() {
+            let declaration = bitcode.function_declarations.get(function.declaration);
+            let mut local_identifier_cnt = declaration.parameters.len();
 
             /* Update local variables and create map for old to new basic block ID */
             let mut basic_block_id_map = BTreeMap::new();
@@ -644,22 +646,20 @@ impl<'a> BitcodeReader<'a> {
         }
 
         /* Update names */
-        for mut function in bitcode.declared_functions.iter().map(|e| e.as_mut()) {
-            let identifier = match self
-                .strtab
-                .last()
-                .unwrap()
-                .get(function.strtab_offset..function.strtab_offset + function.strtab_size)
-            {
-                Some(identifier) => identifier,
-                None => {
-                    let error = error::ParserError::UnknownSymbol;
-                    log::error!("Unable to set function name: {}", error);
-                    return Err(error);
-                }
-            };
+        for declaration in bitcode.function_declarations.iter_mut() {
+            let identifier =
+                match self.strtab.last().unwrap().get(
+                    declaration.strtab_offset..declaration.strtab_offset + declaration.strtab_size,
+                ) {
+                    Some(identifier) => identifier,
+                    None => {
+                        let error = error::ParserError::UnknownSymbol;
+                        log::error!("Unable to set function name: {}", error);
+                        return Err(error);
+                    }
+                };
 
-            function.set_identifier(identifier.to_string());
+            declaration.set_identifier(identifier.to_string());
         }
 
         for global_variable in bitcode.global_variables.iter_mut() {
@@ -1214,17 +1214,7 @@ impl<'a> BitcodeReader<'a> {
             let operand = operand.clone();
 
             /* Allocate new (destination) local variable */
-            let function = match bitcode.functions.get(self.current_function_idx) {
-                Some(function) => function.clone(),
-                None => {
-                    let error = error::ParserError::UnknownFunction;
-                    log::error!(
-                        "Unable to allocate local variable for result of cast: {}",
-                        error
-                    );
-                    return Err(error);
-                }
-            };
+            let function_idx = unsafe { Index::from_raw(self.current_function_idx) };
 
             /* XXX: Overwrite dst_ty in case of inttoptr */
             let dst_ty = match opcode {
@@ -1234,19 +1224,7 @@ impl<'a> BitcodeReader<'a> {
                 _ => dst_ty,
             };
 
-            let dst_operand = match function
-                .as_mut()
-                .alloc_local_variable(bitcode, dst_ty.clone())
-            {
-                Ok(operand) => operand,
-                Err(error) => {
-                    log::error!(
-                        "Unable to allocate local variable for result of cast: {}",
-                        error
-                    );
-                    return Err(error);
-                }
-            };
+            let dst_operand = bitcode.alloc_local_variable(function_idx, dst_ty.clone());
             let dst_operand = operand::Operand::LocalVariable(dst_operand);
             let dst_operand = operand::OperandInternalRef::new(dst_operand);
 
@@ -1303,28 +1281,8 @@ impl<'a> BitcodeReader<'a> {
             let offsets = offsets.clone();
 
             /* Allocate new (destination) local variable */
-            let function = match bitcode.functions.get(self.current_function_idx) {
-                Some(function) => function.clone(),
-                None => {
-                    let error = error::ParserError::UnknownFunction;
-                    log::error!(
-                        "Unable to allocate local variable for result of cast: {}",
-                        error
-                    );
-                    return Err(error);
-                }
-            };
-
-            let dst_operand = match function.as_mut().alloc_local_variable(bitcode, ty) {
-                Ok(operand) => operand,
-                Err(error) => {
-                    log::error!(
-                        "Unable to allocate local variable for result of cast: {}",
-                        error
-                    );
-                    return Err(error);
-                }
-            };
+            let function_idx = unsafe { Index::from_raw(self.current_function_idx) };
+            let dst_operand = bitcode.alloc_local_variable(function_idx, ty);
             let dst_operand = operand::Operand::LocalVariable(dst_operand);
             let dst_operand = operand::OperandInternalRef::new(dst_operand);
 

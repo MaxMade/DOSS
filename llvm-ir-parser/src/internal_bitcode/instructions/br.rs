@@ -236,7 +236,7 @@ impl<'a> ProcessRecord<Br> for bitcode_reader::BitcodeReader<'a> {
             log::debug!("{}", br);
 
             /* Get function */
-            let function = match bitcode.functions.get(self.current_function_idx) {
+            let function = match bitcode.functions.get_mut_raw(self.current_function_idx) {
                 Some(function) => function,
                 None => {
                     let error = error::ParserError::UnknownFunction;
@@ -246,7 +246,7 @@ impl<'a> ProcessRecord<Br> for bitcode_reader::BitcodeReader<'a> {
                 }
             };
 
-            function.as_mut().add_instruction(br);
+            function.add_instruction(br);
 
             return Ok(PhantomData::default());
         } else if record.operands.len() == 3 {
@@ -305,7 +305,7 @@ impl<'a> ProcessRecord<Br> for bitcode_reader::BitcodeReader<'a> {
             log::debug!("{}", br);
 
             /* Get function */
-            let function = match bitcode.functions.get(self.current_function_idx) {
+            let function = match bitcode.functions.get_mut_raw(self.current_function_idx) {
                 Some(function) => function,
                 None => {
                     let error = error::ParserError::UnknownFunction;
@@ -315,7 +315,7 @@ impl<'a> ProcessRecord<Br> for bitcode_reader::BitcodeReader<'a> {
                 }
             };
 
-            function.as_mut().add_instruction(br);
+            function.add_instruction(br);
 
             return Ok(PhantomData::default());
         }

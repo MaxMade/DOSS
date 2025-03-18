@@ -24,27 +24,27 @@ impl BitcodeResolver {
             }
             crate::internal_bitcode::operand::Operand::Constant(constant) => {
                 bitcode::operand::Operand::Constant(
-                    self.resolve_constant(internal_bitcode, constant.clone()),
+                    self.resolve_constant(internal_bitcode, *constant),
                 )
             }
             crate::internal_bitcode::operand::Operand::Function(function) => {
                 bitcode::operand::Operand::Function(
-                    self.resolve_function_operand(internal_bitcode, function.clone()),
+                    self.resolve_function_operand(internal_bitcode, *function),
                 )
             }
             crate::internal_bitcode::operand::Operand::GlobalVariable(global_variable) => {
                 bitcode::operand::Operand::GlobalVariable(
-                    self.resolve_global_variable(internal_bitcode, global_variable.clone()),
+                    self.resolve_global_variable(internal_bitcode, *global_variable),
                 )
             }
             crate::internal_bitcode::operand::Operand::LocalVariable(local_variable) => {
                 bitcode::operand::Operand::LocalVariable(
-                    self.resolve_local_variable(internal_bitcode, local_variable.clone()),
+                    self.resolve_local_variable(internal_bitcode, *local_variable),
                 )
             }
             crate::internal_bitcode::operand::Operand::Metadata(metadata) => {
                 bitcode::operand::Operand::Metadata(
-                    self.resolve_metadata(internal_bitcode, metadata.clone()),
+                    self.resolve_metadata(internal_bitcode, *metadata),
                 )
             }
         };

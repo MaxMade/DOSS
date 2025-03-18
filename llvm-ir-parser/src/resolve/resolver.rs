@@ -1,18 +1,20 @@
 //! Resolve whole bitcode module.
 
+use alloc::collections::btree_map::IntoValues;
 use alloc::collections::BTreeMap;
+use alloc::string::String;
 use alloc::vec::Vec;
 
 use crate::bitcode::asm::Asm;
 use crate::bitcode::bitcode::Bitcode;
+use crate::bitcode::function::FunctionWeakRef;
 use crate::bitcode::operand::Operand;
 use crate::internal_bitcode::basic_block::BasicBlock as InternalBasicBlock;
 use crate::internal_bitcode::bitcode::Bitcode as InternalBitcode;
 use crate::internal_bitcode::blocks::comdat::ComdatIndex;
 use crate::internal_bitcode::blocks::constant::Constant as InternalConstant;
 use crate::internal_bitcode::blocks::constant::ConstantIndex;
-use crate::internal_bitcode::blocks::function::Function as InternalFunction;
-use crate::internal_bitcode::blocks::function::FunctionInternalRef;
+use crate::internal_bitcode::blocks::function::FunctionDeclarationIndex;
 use crate::internal_bitcode::blocks::global_variable::GlobalVariableIndex;
 use crate::internal_bitcode::blocks::metadata::MetadataIndex;
 use crate::internal_bitcode::blocks::r#type::Type as InternalType;
@@ -27,7 +29,7 @@ use crate::internal_bitcode::reference::InternalReference;
 use crate::bitcode::basic_block::BasicBlockRef;
 use crate::bitcode::comdat::ComdatRef;
 use crate::bitcode::constant::ConstantRef;
-use crate::bitcode::function::{FunctionRef, FunctionWeakRef};
+use crate::bitcode::function::FunctionRef;
 use crate::bitcode::global_variable::GlobalVariableRef;
 use crate::bitcode::instructions::instruction::InstructionRef;
 use crate::bitcode::local_variable::LocalVariableRef;
@@ -70,16 +72,16 @@ pub struct BitcodeResolver {
 
     pub(in crate::resolve) constants: BTreeMap<ConstantIndex, ConstantRef>,
 
-    pub(in crate::resolve) functions: BTreeMap<LookupWrapper<InternalFunction>, FunctionRef>,
+    pub(in crate::resolve) functions: BTreeMap<FunctionDeclarationIndex, FunctionRef>,
 
-    pub(in crate::resolve) function_operands:
-        BTreeMap<LookupWrapper<InternalFunction>, FunctionWeakRef>,
+    pub(in crate::resolve) function_operands: BTreeMap<FunctionDeclarationIndex, FunctionWeakRef>,
 
     pub(in crate::resolve) global_variables: BTreeMap<GlobalVariableIndex, GlobalVariableRef>,
 
     pub(in crate::resolve) local_variables: BTreeMap<LocalVariableIndex, LocalVariableRef>,
 
     pub(in crate::resolve) metadata: BTreeMap<MetadataIndex, MetadataRef>,
+    pub(in crate::resolve) named_metadata: BTreeMap<String, MetadataRef>,
     pub(in crate::resolve) metadata_ids: BTreeMap<MetadataIndex, MetadataRef>,
 
     pub(in crate::resolve) section_names: BTreeMap<SectionNameIndex, SectionNameRef>,
@@ -98,42 +100,66 @@ impl BitcodeResolver {
             global_variables: BTreeMap::new(),
             local_variables: BTreeMap::new(),
             metadata: BTreeMap::new(),
+            named_metadata: BTreeMap::new(),
             metadata_ids: BTreeMap::new(),
             section_names: BTreeMap::new(),
             types: BTreeMap::new(),
         }
     }
 
+    fn take_btreemap<K, V>(map: &mut BTreeMap<K, V>) -> BTreeMap<K, V> {
+        let mut tmp = BTreeMap::new();
+        core::mem::swap(&mut tmp, map);
+        tmp
+    }
+
+    fn take_values<K, V>(map: &mut BTreeMap<K, V>) -> IntoValues<K, V> {
+        let mut tmp = BTreeMap::new();
+        core::mem::swap(&mut tmp, map);
+
+        tmp.into_values()
+    }
+
     /// Resolve (internal) `Bitcode`.
     pub fn resolve_bitcode(&mut self, internal_bitcode: InternalBitcode) -> Bitcode {
+        /* Step 1: resolve Metadata */
         let mut internal_bitcode = internal_bitcode;
 
-        let mut metadata = Vec::with_capacity(internal_bitcode.metadata.num_elements());
         internal_bitcode.metadata.for_each(|index, _| {
-            let reference = self.resolve_metadata(&internal_bitcode, index);
-            metadata.push(reference);
+            self.resolve_metadata(&internal_bitcode, index);
         });
         internal_bitcode.metadata.clear();
 
-        let mut named_metadata = BTreeMap::new();
         for (name, index) in &internal_bitcode.named_metadata {
             let reference = self.resolve_metadata(&internal_bitcode, *index);
-            named_metadata.insert(name.clone(), reference);
+            self.named_metadata.insert(name.clone(), reference);
         }
         internal_bitcode.named_metadata.clear();
 
         let mut metadata_by_id = BTreeMap::new();
-        for metadata in metadata.iter().chain(named_metadata.values()) {
+        for metadata in self.metadata.values().chain(self.named_metadata.values()) {
             if let Some(id) = metadata.id() {
                 metadata_by_id.insert(id, metadata.clone());
             }
         }
 
-        // XXX: Resolve functions operands first
+        /* Step 2: resolve Functions */
         for function in internal_bitcode.functions.iter() {
-            self.resolve_function_operand(&internal_bitcode, function.clone());
+            self.resolve_function_operand(&internal_bitcode, function.declaration);
         }
 
+        internal_bitcode.functions.for_each(|_, internal_function| {
+            self.resolve_function(&internal_bitcode, internal_function.declaration);
+        });
+
+        internal_bitcode.function_declarations.for_each(|index, _| {
+            self.resolve_function(&internal_bitcode, index);
+        });
+
+        internal_bitcode.functions.clear();
+        internal_bitcode.function_declarations.clear();
+
+        /* Step 3: resolve assembler */
         let assembler: Vec<_> = internal_bitcode
             .assembler
             .iter()
@@ -143,49 +169,41 @@ impl BitcodeResolver {
             .collect();
         internal_bitcode.assembler.clear();
 
-        let types: Vec<_> = internal_bitcode
-            .types
-            .iter()
-            .map(|ty| self.resolve_type(ty.clone()))
-            .collect();
+        /* Step 4: resolve types */
+        for internal_ty in internal_bitcode.types.iter() {
+            self.resolve_type(internal_ty.clone());
+        }
         internal_bitcode.types.clear();
 
-        let mut global_variables =
-            Vec::with_capacity(internal_bitcode.global_variables.num_elements());
+        /* Step 5: resolve global variables */
         internal_bitcode.global_variables.for_each(|index, _| {
-            let global_variable = self.resolve_global_variable(&internal_bitcode, index);
-            global_variables.push(global_variable);
+            self.resolve_global_variable(&internal_bitcode, index);
         });
         internal_bitcode.global_variables.clear();
 
-        let functions: Vec<_> = internal_bitcode
-            .functions
-            .iter()
-            .map(|func| self.resolve_function(&internal_bitcode, func.clone()))
-            .collect();
-        internal_bitcode.functions.clear();
-
-        let declared_functions: Vec<_> = internal_bitcode
-            .declared_functions
-            .iter()
-            .map(|func| self.resolve_function(&internal_bitcode, func.clone()))
-            .collect();
-        internal_bitcode.declared_functions.clear();
-
-        let mut constants = Vec::with_capacity(internal_bitcode.constants.num_elements());
+        /* Step 6: resolve constants */
         internal_bitcode.constants.for_each(|index, constant| {
             if !matches!(constant, InternalConstant::SetType { .. }) {
-                let constant = self.resolve_constant(&internal_bitcode, index);
-                constants.push(constant);
+                self.resolve_constant(&internal_bitcode, index);
             }
         });
         internal_bitcode.constants.clear();
 
-        let mut comdats: Vec<_> = Vec::with_capacity(internal_bitcode.comdats.num_elements());
-        internal_bitcode
-            .comdats
-            .for_each(|index, _| comdats.push(self.resolve_comdat(&internal_bitcode, index)));
+        /* Step 7: resolve comdats */
+        internal_bitcode.comdats.for_each(|index, _| {
+            self.resolve_comdat(&internal_bitcode, index);
+        });
         internal_bitcode.comdats.clear();
+
+        /* Step 8: split function and declarations */
+        let mut functions = Vec::new();
+        let mut declared_functions = Vec::new();
+        for function in Self::take_values(&mut self.functions) {
+            if !function.as_ref().prototype {
+                functions.push(function.clone());
+            }
+            declared_functions.push(function);
+        }
 
         Bitcode {
             producer: internal_bitcode.producer.clone(),
@@ -196,15 +214,15 @@ impl BitcodeResolver {
             source_filename: internal_bitcode.source_filename.clone(),
             vstoffset: internal_bitcode.vstoffset.clone(),
             assembler,
-            types,
-            global_variables,
+            types: Self::take_values(&mut self.types).collect(),
+            global_variables: Self::take_values(&mut self.global_variables).collect(),
             functions,
             declared_functions,
-            constants,
-            metadata,
-            named_metadata,
+            constants: Self::take_values(&mut self.constants).collect(),
+            metadata: Self::take_values(&mut self.metadata).collect(),
+            named_metadata: Self::take_btreemap(&mut self.named_metadata),
             metadata_by_id,
-            comdats,
+            comdats: Self::take_values(&mut self.comdats).collect(),
         }
     }
 
@@ -240,35 +258,29 @@ impl BitcodeResolver {
     }
 
     /// Resolve `FunctionInternalRef`.
-    pub fn resolve_function(
-        &mut self,
-        internal_bitcode: &InternalBitcode,
-        internal_reference: FunctionInternalRef,
-    ) -> FunctionRef {
-        if let Some(reference) = self
-            .functions
-            .get(&LookupWrapper::new(internal_reference.clone()))
-        {
-            return reference.clone();
-        }
-
-        return self.create_and_resolve_function(internal_bitcode, internal_reference);
-    }
-
-    /// Resolve `FunctionInternalRef`.
     pub fn resolve_function_operand(
         &mut self,
         internal_bitcode: &InternalBitcode,
-        internal_reference: FunctionInternalRef,
+        index: FunctionDeclarationIndex,
     ) -> FunctionWeakRef {
-        if let Some(reference) = self
-            .function_operands
-            .get(&LookupWrapper::new(internal_reference.clone()))
-        {
+        if let Some(reference) = self.function_operands.get(&index) {
             return reference.clone();
         }
 
-        return self.create_and_resolve_function_operand(internal_bitcode, internal_reference);
+        return self.create_and_resolve_function_operand(internal_bitcode, index);
+    }
+
+    /// Resolve `FunctionDeclaraion`.
+    pub fn resolve_function(
+        &mut self,
+        internal_bitcode: &InternalBitcode,
+        index: FunctionDeclarationIndex,
+    ) -> FunctionRef {
+        if let Some(reference) = self.functions.get(&index) {
+            return reference.clone();
+        }
+
+        return self.create_and_resolve_function(internal_bitcode, index);
     }
 
     /// Resolve `GlobalVariableInternalRef`.

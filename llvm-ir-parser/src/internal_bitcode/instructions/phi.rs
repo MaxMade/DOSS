@@ -9,6 +9,7 @@ use crate::internal_bitcode::instructions::instruction::HasDestinationOperand;
 use crate::internal_bitcode::instructions::instruction::TerminatorInstruction;
 use crate::internal_bitcode::instructions::instruction::UnaryInstruction;
 use crate::internal_bitcode::operand;
+use crate::internal_bitcode::storage::Index;
 
 use alloc::vec::Vec;
 use core::fmt::Display;
@@ -189,7 +190,7 @@ impl<'a> ProcessRecord<Phi> for bitcode_reader::BitcodeReader<'a> {
             }
         };
 
-        let dst_type = match &*dst_type.as_ref() {
+        let dst_ty = match &*dst_type.as_ref() {
             ty::Type::Pointer { ty, .. } => ty.clone(),
             _ => {
                 let error = error::ParserError::NonCompatibleType;
@@ -249,33 +250,8 @@ impl<'a> ProcessRecord<Phi> for bitcode_reader::BitcodeReader<'a> {
         let pc = self.allocate_pc();
 
         /* Allocate new (destination) local variable */
-        let function = match bitcode.functions.get(self.current_function_idx) {
-            Some(function) => function.clone(),
-            None => {
-                let error = error::ParserError::UnknownFunction;
-                log::error!(
-                    "Unable to allocate local variable for result of phi: {}",
-                    error
-                );
-
-                return Err(error);
-            }
-        };
-
-        let dst_operand = match function
-            .as_mut()
-            .alloc_local_variable(bitcode, dst_type.clone())
-        {
-            Ok(operand) => operand,
-            Err(error) => {
-                log::error!(
-                    "Unable to allocate local variable for result of phi: {}",
-                    error
-                );
-
-                return Err(error);
-            }
-        };
+        let function_idx = unsafe { Index::from_raw(self.current_function_idx) };
+        let dst_operand = bitcode.alloc_local_variable(function_idx, dst_ty);
         let dst_operand = operand::Operand::LocalVariable(dst_operand);
         let dst_operand = self.add_operand(dst_operand);
 
@@ -292,7 +268,8 @@ impl<'a> ProcessRecord<Phi> for bitcode_reader::BitcodeReader<'a> {
         });
         log::debug!("{} (XXX: source operands will be resolved later)", phi);
 
-        function.as_mut().add_instruction(phi);
+        let function = bitcode.functions.get_mut(function_idx);
+        function.add_instruction(phi);
 
         return Ok(PhantomData::default());
     }

@@ -183,8 +183,8 @@ impl<'a> ProcessRecord<AtomicStore> for bitcode_reader::BitcodeReader<'a> {
         record: record::UnabbreviatedRecord,
     ) -> Result<core::marker::PhantomData<AtomicStore>, error::ParserError> {
         /* Get surrounding function */
-        let function = match bitcode.functions.get(self.current_function_idx) {
-            Some(function) => function.clone(),
+        let function = match bitcode.functions.get_mut_raw(self.current_function_idx) {
+            Some(function) => function,
             None => {
                 let error = error::ParserError::UnknownFunction;
                 log::error!(
@@ -314,7 +314,7 @@ impl<'a> ProcessRecord<AtomicStore> for bitcode_reader::BitcodeReader<'a> {
         });
         log::debug!("{}", store_atomic);
 
-        function.as_mut().add_instruction(store_atomic);
+        function.add_instruction(store_atomic);
 
         return Ok(PhantomData::default());
     }

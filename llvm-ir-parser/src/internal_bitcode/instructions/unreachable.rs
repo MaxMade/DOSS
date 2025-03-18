@@ -146,8 +146,8 @@ impl<'a> ProcessRecord<Unreachable> for bitcode_reader::BitcodeReader<'a> {
         _record: record::AbbreviatedRecord,
     ) -> Result<core::marker::PhantomData<Unreachable>, error::ParserError> {
         /* Get surrounding function */
-        let function = match bitcode.functions.get(self.current_function_idx) {
-            Some(function) => function.clone(),
+        let function = match bitcode.functions.get_mut_raw(self.current_function_idx) {
+            Some(function) => function,
             None => {
                 let error = error::ParserError::UnknownFunction;
                 log::error!(
@@ -165,7 +165,7 @@ impl<'a> ProcessRecord<Unreachable> for bitcode_reader::BitcodeReader<'a> {
         });
         log::debug!("{}", unreachable);
 
-        function.as_mut().add_instruction(unreachable);
+        function.add_instruction(unreachable);
 
         return Ok(PhantomData::default());
     }
