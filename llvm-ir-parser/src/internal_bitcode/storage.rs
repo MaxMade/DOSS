@@ -152,6 +152,11 @@ impl<T> Storage<T> {
             f(reference, element);
         }
     }
+
+    /// Clear [`Storage`].
+    pub fn clear(&mut self) {
+        self.0.clear()
+    }
 }
 
 impl<T> core::ops::Index<Index<T>> for Storage<T> {
