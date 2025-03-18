@@ -109,13 +109,23 @@ impl<T> Storage<T> {
     }
 
     /// Get shared reference to element using [`Index`].
-    pub fn get(&self, reference: Index<T>) -> &T {
-        &self.0[usize::try_from(reference.index).unwrap()]
+    pub fn get(&self, index: Index<T>) -> &T {
+        &self.0[usize::try_from(index.index).unwrap()]
     }
 
     /// Get exclusive reference to element using [`Index`].
-    pub fn get_mut(&mut self, reference: Index<T>) -> &mut T {
-        &mut self.0[usize::try_from(reference.index).unwrap()]
+    pub fn get_mut(&mut self, index: Index<T>) -> &mut T {
+        &mut self.0[usize::try_from(index.index).unwrap()]
+    }
+
+    /// Get shared reference to element using raw index.
+    pub fn get_raw(&self, index: usize) -> Option<&T> {
+        self.0.get(index)
+    }
+
+    /// Get exclusive reference to element using raw index.
+    pub fn get_mut_raw(&mut self, index: usize) -> Option<&mut T> {
+        self.0.get_mut(index)
     }
 
     /// Get number of elements.

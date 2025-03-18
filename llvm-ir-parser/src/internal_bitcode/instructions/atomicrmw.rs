@@ -9,6 +9,7 @@ use crate::internal_bitcode::instructions::instruction::BinaryInstruction;
 use crate::internal_bitcode::instructions::instruction::HasDestinationOperand;
 use crate::internal_bitcode::instructions::instruction::TerminatorInstruction;
 use crate::internal_bitcode::instructions::instruction::UnaryInstruction;
+use crate::internal_bitcode::storage::Index;
 use crate::parser;
 use core::fmt::Display;
 use core::marker::PhantomData;
@@ -193,20 +194,6 @@ impl<'a> ProcessRecord<AtomicRMW> for bitcode_reader::BitcodeReader<'a> {
         bitcode: &mut Bitcode,
         record: record::UnabbreviatedRecord,
     ) -> Result<core::marker::PhantomData<AtomicRMW>, error::ParserError> {
-        /* Get surrounding function */
-        let function = match bitcode.functions.get(self.current_function_idx) {
-            Some(function) => function.clone(),
-            None => {
-                let error = error::ParserError::UnknownFunction;
-                log::error!(
-                    "Unable to allocate local variable for result of atomicrmw: {}",
-                    error
-                );
-
-                return Err(error);
-            }
-        };
-
         /* Parse ptr */
         let ptr = match record.operands.get(0) {
             Some(ptr) => *ptr,
@@ -321,20 +308,9 @@ impl<'a> ProcessRecord<AtomicRMW> for bitcode_reader::BitcodeReader<'a> {
         };
 
         /* Allocate destination operand */
-        let dst_operand = match function
-            .as_mut()
-            .alloc_local_variable(bitcode, next_value.as_ref().typed(bitcode))
-        {
-            Ok(operand) => operand,
-            Err(error) => {
-                log::error!(
-                    "Unable to allocate local variable for result of atomicrmw: {}",
-                    error
-                );
-
-                return Err(error);
-            }
-        };
+        let function_idx = unsafe { Index::from_raw(self.current_function_idx) };
+        let dst_ty = next_value.as_ref().typed(bitcode);
+        let dst_operand = bitcode.alloc_local_variable(function_idx, dst_ty);
         let dst_operand = operand::Operand::LocalVariable(dst_operand.clone());
         let dst_operand = self.add_operand(dst_operand);
 
@@ -352,7 +328,8 @@ impl<'a> ProcessRecord<AtomicRMW> for bitcode_reader::BitcodeReader<'a> {
         });
         log::debug!("{}", atomicrmw);
 
-        function.as_mut().add_instruction(atomicrmw);
+        let function = bitcode.functions.get_mut(function_idx);
+        function.add_instruction(atomicrmw);
 
         return Ok(PhantomData::default());
     }

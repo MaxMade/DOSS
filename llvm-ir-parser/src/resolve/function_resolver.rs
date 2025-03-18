@@ -1,38 +1,37 @@
 //! Resolve functions.
 
-use alloc::sync::Arc;
-use alloc::sync::Weak;
+use alloc::collections::vec_deque::VecDeque;
+use alloc::sync::{Arc, Weak};
+use alloc::vec::Vec;
 
 use crate::bitcode;
-use crate::bitcode::function::FunctionRef;
-use crate::bitcode::function::FunctionWeakRef;
+use crate::bitcode::function::{FunctionRef, FunctionWeakRef};
 use crate::bitcode::reference::Reference;
 
 use crate::internal_bitcode::bitcode::Bitcode as InternalBitcode;
-use crate::internal_bitcode::blocks::function::FunctionInternalRef;
+use crate::internal_bitcode::blocks::function::FunctionDeclarationIndex;
 use crate::resolve::resolver::BitcodeResolver;
-
-use crate::resolve::resolver::LookupWrapper;
 
 impl BitcodeResolver {
     pub(in crate::resolve) fn create_and_resolve_function(
         &mut self,
         internal_bitcode: &InternalBitcode,
-        internal_reference: FunctionInternalRef,
+        index: FunctionDeclarationIndex,
     ) -> FunctionRef {
-        log::trace!(
-            "Resolving {} (@{:p}) as FunctionRef",
-            internal_reference,
-            internal_reference.as_ptr()
-        );
-        if let Some(reference) = self
-            .functions
-            .get(&LookupWrapper::new(internal_reference.clone()))
-        {
+        log::trace!("Resolving {}", index,);
+
+        let declaration_index = index;
+        let internal_declaration = internal_bitcode
+            .function_declarations
+            .get(declaration_index);
+        let function_index = internal_declaration.implementation;
+        let internal_function = function_index.map(|index| internal_bitcode.functions.get(index));
+
+        if let Some(reference) = self.functions.get(&index) {
             return reference.clone();
         }
 
-        let identifier = internal_reference.as_ref().identifier.clone();
+        let identifier = internal_declaration.identifier.clone();
         let mut metadata = None;
         for m in self.metadata.values() {
             if let bitcode::metadata::Metadata::Subprogram {
@@ -63,56 +62,52 @@ impl BitcodeResolver {
 
         let reference = Reference::new(bitcode::function::Function {
             identifier,
-            parameters: internal_reference
-                .as_ref()
+            parameters: internal_declaration
                 .parameters
                 .iter()
                 .map(|parameter| {
                     self.create_and_resolve_local_variable(internal_bitcode, *parameter)
                 })
                 .collect(),
-            variadic: internal_reference.as_ref().variadic,
-            local_variables: internal_reference
-                .as_ref()
-                .local_variables
-                .iter()
-                .map(|local_variable| {
-                    self.create_and_resolve_local_variable(internal_bitcode, *local_variable)
-                })
-                .collect(),
-            ty: self.create_and_resolve_type(internal_reference.as_ref().ty.clone()),
-            fn_ty: self.create_and_resolve_type(internal_reference.as_ref().fn_ty.clone()),
-            ret_ty: self.create_and_resolve_type(internal_reference.as_ref().ret_ty.clone()),
-            calling_convention: internal_reference.as_ref().calling_convention.clone(),
-            prototype: internal_reference.as_ref().prototype,
-            linkage: internal_reference.as_ref().linkage.clone(),
-            visibility: internal_reference.as_ref().visibility.clone(),
-            unnamed_addr: internal_reference.as_ref().unnamed_addr.clone(),
-            dll_storage_class: internal_reference.as_ref().dll_storage_class.clone(),
-            compat: internal_reference.as_ref().compat.clone(),
-            preemption_specifier: internal_reference.as_ref().preemption_specifier.clone(),
-            instructions: internal_reference
-                .as_ref()
-                .instructions
-                .iter()
-                .map(|instruction| self.resolve_instruction(internal_bitcode, instruction))
-                .collect(),
-            basic_blocks: internal_reference
-                .as_ref()
-                .basic_blocks
-                .iter()
-                .map(|basic_block| {
-                    self.create_and_resolve_basic_blocks(internal_bitcode, basic_block)
-                })
-                .collect(),
-            attributes: internal_reference
-                .as_ref()
+            variadic: internal_declaration.variadic,
+            local_variables: internal_function.map_or(VecDeque::new(), |function| {
+                function
+                    .local_variables
+                    .iter()
+                    .map(|local_var| self.resolve_local_variable(internal_bitcode, *local_var))
+                    .collect()
+            }),
+            ty: self.create_and_resolve_type(internal_declaration.ty.clone()),
+            fn_ty: self.create_and_resolve_type(internal_declaration.fn_ty.clone()),
+            ret_ty: self.create_and_resolve_type(internal_declaration.ret_ty.clone()),
+            calling_convention: internal_declaration.calling_convention.clone(),
+            prototype: internal_declaration.prototype,
+            linkage: internal_declaration.linkage.clone(),
+            visibility: internal_declaration.visibility.clone(),
+            unnamed_addr: internal_declaration.unnamed_addr.clone(),
+            dll_storage_class: internal_declaration.dll_storage_class.clone(),
+            compat: internal_declaration.compat.clone(),
+            preemption_specifier: internal_declaration.preemption_specifier.clone(),
+            instructions: internal_function.map_or(Vec::new(), |function| {
+                function
+                    .instructions
+                    .iter()
+                    .map(|instruction| self.resolve_instruction(internal_bitcode, instruction))
+                    .collect()
+            }),
+            basic_blocks: internal_function.map_or(Vec::new(), |function| {
+                function
+                    .basic_blocks
+                    .iter()
+                    .map(|basic_block| self.resolve_basic_block(internal_bitcode, basic_block))
+                    .collect()
+            }),
+            attributes: internal_declaration
                 .attributes
                 .iter()
                 .map(|attribute| self.resolve_attribute(&attribute))
                 .collect(),
-            ret_attributes: internal_reference
-                .as_ref()
+            ret_attributes: internal_declaration
                 .ret_attributes
                 .iter()
                 .map(|attribute| self.resolve_attribute(&attribute))
@@ -120,10 +115,7 @@ impl BitcodeResolver {
             metadata,
         });
 
-        let previous = self.functions.insert(
-            LookupWrapper::new(internal_reference.clone()),
-            reference.clone(),
-        );
+        let previous = self.functions.insert(index, reference.clone());
         assert!(previous.is_none());
 
         return reference;
@@ -132,21 +124,19 @@ impl BitcodeResolver {
     pub(in crate::resolve) fn create_and_resolve_function_operand(
         &mut self,
         internal_bitcode: &InternalBitcode,
-        internal_reference: FunctionInternalRef,
+        index: FunctionDeclarationIndex,
     ) -> FunctionWeakRef {
-        log::trace!(
-            "Resolving {} (@{:p}) as FunctionWeakRef",
-            internal_reference,
-            internal_reference.as_ptr()
-        );
-        if let Some(reference) = self
-            .function_operands
-            .get(&LookupWrapper::new(internal_reference.clone()))
-        {
+        log::trace!("Resolving {} (as FunctionWeakRef)", index,);
+        if let Some(reference) = self.function_operands.get(&index) {
             return reference.clone();
         }
 
-        let identifier = internal_reference.as_ref().identifier.clone();
+        let internal_declaration = internal_bitcode.function_declarations.get(index);
+        let identifier = internal_declaration.identifier.clone();
+
+        let function_index = internal_declaration.implementation;
+        let internal_function = function_index.map(|index| internal_bitcode.functions.get(index));
+
         let mut metadata = None;
         for m in self.metadata.values() {
             if let bitcode::metadata::Metadata::Subprogram {
@@ -178,67 +168,63 @@ impl BitcodeResolver {
         let reference = Reference::from(Arc::new_cyclic(
             |weak_reference: &Weak<bitcode::function::Function>| {
                 // Insert weak reference into lookup table
-                self.function_operands.insert(
-                    LookupWrapper::new(internal_reference.clone()),
-                    FunctionWeakRef::from(weak_reference.clone()),
-                );
+                self.function_operands
+                    .insert(index, FunctionWeakRef::from(weak_reference.clone()));
 
                 let function = bitcode::function::Function {
                     identifier,
-                    parameters: internal_reference
-                        .as_ref()
+                    parameters: internal_declaration
                         .parameters
                         .iter()
                         .map(|parameter| {
                             self.create_and_resolve_local_variable(internal_bitcode, *parameter)
                         })
                         .collect(),
-                    variadic: internal_reference.as_ref().variadic,
-                    local_variables: internal_reference
-                        .as_ref()
-                        .local_variables
-                        .iter()
-                        .map(|local_variable| {
-                            self.create_and_resolve_local_variable(
-                                internal_bitcode,
-                                *local_variable,
-                            )
-                        })
-                        .collect(),
-                    ty: self.create_and_resolve_type(internal_reference.as_ref().ty.clone()),
-                    fn_ty: self.create_and_resolve_type(internal_reference.as_ref().fn_ty.clone()),
-                    ret_ty: self
-                        .create_and_resolve_type(internal_reference.as_ref().ret_ty.clone()),
-                    calling_convention: internal_reference.as_ref().calling_convention.clone(),
-                    prototype: internal_reference.as_ref().prototype,
-                    linkage: internal_reference.as_ref().linkage.clone(),
-                    visibility: internal_reference.as_ref().visibility.clone(),
-                    unnamed_addr: internal_reference.as_ref().unnamed_addr.clone(),
-                    dll_storage_class: internal_reference.as_ref().dll_storage_class.clone(),
-                    compat: internal_reference.as_ref().compat.clone(),
-                    preemption_specifier: internal_reference.as_ref().preemption_specifier.clone(),
-                    instructions: internal_reference
-                        .as_ref()
-                        .instructions
-                        .iter()
-                        .map(|instruction| self.resolve_instruction(internal_bitcode, instruction))
-                        .collect(),
-                    basic_blocks: internal_reference
-                        .as_ref()
-                        .basic_blocks
-                        .iter()
-                        .map(|basic_block| {
-                            self.create_and_resolve_basic_blocks(internal_bitcode, basic_block)
-                        })
-                        .collect(),
-                    attributes: internal_reference
-                        .as_ref()
+                    variadic: internal_declaration.variadic,
+                    local_variables: internal_function.map_or(VecDeque::new(), |function| {
+                        function
+                            .local_variables
+                            .iter()
+                            .map(|local_var| {
+                                self.resolve_local_variable(internal_bitcode, *local_var)
+                            })
+                            .collect()
+                    }),
+                    ty: self.create_and_resolve_type(internal_declaration.ty.clone()),
+                    fn_ty: self.create_and_resolve_type(internal_declaration.fn_ty.clone()),
+                    ret_ty: self.create_and_resolve_type(internal_declaration.ret_ty.clone()),
+                    calling_convention: internal_declaration.calling_convention.clone(),
+                    prototype: internal_declaration.prototype,
+                    linkage: internal_declaration.linkage.clone(),
+                    visibility: internal_declaration.visibility.clone(),
+                    unnamed_addr: internal_declaration.unnamed_addr.clone(),
+                    dll_storage_class: internal_declaration.dll_storage_class.clone(),
+                    compat: internal_declaration.compat.clone(),
+                    preemption_specifier: internal_declaration.preemption_specifier.clone(),
+                    instructions: internal_function.map_or(Vec::new(), |function| {
+                        function
+                            .instructions
+                            .iter()
+                            .map(|instruction| {
+                                self.resolve_instruction(internal_bitcode, instruction)
+                            })
+                            .collect()
+                    }),
+                    basic_blocks: internal_function.map_or(Vec::new(), |function| {
+                        function
+                            .basic_blocks
+                            .iter()
+                            .map(|basic_block| {
+                                self.resolve_basic_block(internal_bitcode, basic_block)
+                            })
+                            .collect()
+                    }),
+                    attributes: internal_declaration
                         .attributes
                         .iter()
                         .map(|attribute| self.resolve_attribute(&attribute))
                         .collect(),
-                    ret_attributes: internal_reference
-                        .as_ref()
+                    ret_attributes: internal_declaration
                         .ret_attributes
                         .iter()
                         .map(|attribute| self.resolve_attribute(&attribute))
@@ -250,10 +236,7 @@ impl BitcodeResolver {
             },
         ));
 
-        let previous = self.functions.insert(
-            LookupWrapper::new(internal_reference.clone()),
-            reference.clone(),
-        );
+        let previous = self.functions.insert(index, reference.clone());
         assert!(previous.is_none());
 
         return reference.downgrade();

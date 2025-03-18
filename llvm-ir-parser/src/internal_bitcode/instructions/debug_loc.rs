@@ -33,8 +33,8 @@ impl<'a> ProcessRecord<DebugLoc> for bitcode_reader::BitcodeReader<'a> {
         record: record::UnabbreviatedRecord,
     ) -> Result<core::marker::PhantomData<DebugLoc>, error::ParserError> {
         /* Get surrounding function */
-        let mut function = match bitcode.functions.get(self.current_function_idx) {
-            Some(function) => function.as_mut(),
+        let function = match bitcode.functions.get_mut_raw(self.current_function_idx) {
+            Some(function) => function,
             None => {
                 let error = error::ParserError::UnknownFunction;
                 log::error!("Unable to find invoking function of call: {}", error);

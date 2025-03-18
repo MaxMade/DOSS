@@ -31,7 +31,7 @@ pub enum Operand {
     /// Function.
     ///
     /// See [Function](crate::internal_bitcode::blocks::function::Function).
-    Function(function::FunctionInternalRef),
+    Function(function::FunctionDeclarationIndex),
     /// Global Variable.
     ///
     /// See [Constant](crate::internal_bitcode::blocks::global_variable::GlobalVariable).
@@ -67,7 +67,10 @@ impl InternalTyped for Operand {
                 let constant = bitcode.constants.get(*entry);
                 constant.typed(bitcode)
             }
-            Operand::Function(entry) => entry.typed(bitcode),
+            Operand::Function(entry) => {
+                let declaration = bitcode.function_declarations.get(*entry);
+                declaration.typed(bitcode)
+            }
             Operand::GlobalVariable(entry) => {
                 let global_variable = bitcode.global_variables.get(*entry);
                 global_variable.typed(bitcode)
