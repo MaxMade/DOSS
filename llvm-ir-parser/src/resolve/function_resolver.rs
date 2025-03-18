@@ -102,7 +102,6 @@ impl BitcodeResolver {
                 .as_ref()
                 .basic_blocks
                 .iter()
-                .cloned()
                 .map(|basic_block| {
                     self.create_and_resolve_basic_blocks(internal_bitcode, basic_block)
                 })
@@ -230,7 +229,6 @@ impl BitcodeResolver {
                         .as_ref()
                         .basic_blocks
                         .iter()
-                        .cloned()
                         .map(|basic_block| {
                             self.create_and_resolve_basic_blocks(internal_bitcode, basic_block)
                         })
