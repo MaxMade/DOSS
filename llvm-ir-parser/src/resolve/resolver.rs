@@ -115,17 +115,21 @@ impl BitcodeResolver {
 
     /// Resolve (internal) `Bitcode`.
     pub fn resolve_bitcode(&mut self, internal_bitcode: InternalBitcode) -> Bitcode {
+        let mut internal_bitcode = internal_bitcode;
+
         let mut metadata = Vec::with_capacity(internal_bitcode.metadata.num_elements());
         internal_bitcode.metadata.for_each(|index, _| {
             let reference = self.resolve_metadata(&internal_bitcode, index);
             metadata.push(reference);
         });
+        internal_bitcode.metadata.clear();
 
         let mut named_metadata = BTreeMap::new();
         for (name, index) in &internal_bitcode.named_metadata {
             let reference = self.resolve_metadata(&internal_bitcode, *index);
             named_metadata.insert(name.clone(), reference);
         }
+        internal_bitcode.named_metadata.clear();
 
         let mut metadata_by_id = BTreeMap::new();
         for metadata in metadata.iter().chain(named_metadata.values()) {
@@ -144,6 +148,7 @@ impl BitcodeResolver {
             let instruction = self.resolve_instruction(&internal_bitcode, index);
             instructions.push(instruction);
         });
+        internal_bitcode.instructions.clear();
 
         let assembler: Vec<_> = internal_bitcode
             .assembler
@@ -152,12 +157,14 @@ impl BitcodeResolver {
                 assembler: asm.assembler.clone(),
             })
             .collect();
+        internal_bitcode.assembler.clear();
 
         let types: Vec<_> = internal_bitcode
             .types
             .iter()
             .map(|ty| self.resolve_type(ty.clone()))
             .collect();
+        internal_bitcode.types.clear();
 
         let mut global_variables =
             Vec::with_capacity(internal_bitcode.global_variables.num_elements());
@@ -165,18 +172,21 @@ impl BitcodeResolver {
             let global_variable = self.resolve_global_variable(&internal_bitcode, index);
             global_variables.push(global_variable);
         });
+        internal_bitcode.global_variables.clear();
 
         let functions: Vec<_> = internal_bitcode
             .functions
             .iter()
             .map(|func| self.resolve_function(&internal_bitcode, func.clone()))
             .collect();
+        internal_bitcode.functions.clear();
 
         let declared_functions: Vec<_> = internal_bitcode
             .declared_functions
             .iter()
             .map(|func| self.resolve_function(&internal_bitcode, func.clone()))
             .collect();
+        internal_bitcode.declared_functions.clear();
 
         let mut constants = Vec::with_capacity(internal_bitcode.constants.num_elements());
         internal_bitcode.constants.for_each(|index, constant| {
@@ -186,11 +196,13 @@ impl BitcodeResolver {
                 constants.push(constant);
             }
         });
+        internal_bitcode.functions.clear();
 
         let mut comdats: Vec<_> = Vec::with_capacity(internal_bitcode.comdats.num_elements());
         internal_bitcode
             .comdats
             .for_each(|index, _| comdats.push(self.resolve_comdat(&internal_bitcode, index)));
+        internal_bitcode.comdats.clear();
 
         Bitcode {
             producer: internal_bitcode.producer.clone(),
