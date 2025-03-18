@@ -32,7 +32,7 @@ use crate::internal_bitcode::program_counter::ProgramCounter;
 /// <result> = alloca [inalloca] <type> [, <ty> <NumElements>] [, align <alignment>] [, addrspace(<num>)]`
 /// ```
 /// See [`alloca` Instruction](https://llvm.org/docs/LangRef.html#alloca-instruction).
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Alloca {
     /// *Internal* program counter.
     pub(crate) pc: program_counter::PC,
@@ -292,8 +292,7 @@ impl<'a> ProcessRecord<Alloca> for bitcode_reader::BitcodeReader<'a> {
         });
         log::debug!("{}", alloca);
 
-        let index = bitcode.instructions.add(alloca);
-        function.as_mut().add_instruction(bitcode, index);
+        function.as_mut().add_instruction(alloca);
 
         return Ok(PhantomData::default());
     }

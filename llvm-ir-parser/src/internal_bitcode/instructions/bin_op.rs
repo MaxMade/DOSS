@@ -29,7 +29,7 @@ use crate::internal_bitcode::program_counter::ProgramCounter;
 /// They require two operands of the same type, execute an operation on them, and produce a single value.
 ///
 /// See [Binary Operations](https://llvm.org/docs/LangRef.html#binary-operations).
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BinOp {
     /// *Internal* program counter.
     pub(crate) pc: program_counter::PC,
@@ -379,8 +379,7 @@ impl<'a> ProcessRecord<BinOp> for bitcode_reader::BitcodeReader<'a> {
         });
         log::debug!("{}", bin_op);
 
-        let index = bitcode.instructions.add(bin_op);
-        function.as_mut().add_instruction(bitcode, index);
+        function.as_mut().add_instruction(bin_op);
 
         return Ok(PhantomData::default());
     }

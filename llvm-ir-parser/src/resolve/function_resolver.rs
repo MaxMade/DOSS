@@ -95,7 +95,6 @@ impl BitcodeResolver {
                 .as_ref()
                 .instructions
                 .iter()
-                .cloned()
                 .map(|instruction| self.resolve_instruction(internal_bitcode, instruction))
                 .collect(),
             basic_blocks: internal_reference
@@ -222,7 +221,6 @@ impl BitcodeResolver {
                         .as_ref()
                         .instructions
                         .iter()
-                        .cloned()
                         .map(|instruction| self.resolve_instruction(internal_bitcode, instruction))
                         .collect(),
                     basic_blocks: internal_reference

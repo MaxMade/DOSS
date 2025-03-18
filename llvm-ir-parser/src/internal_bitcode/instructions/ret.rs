@@ -32,7 +32,7 @@ use crate::internal_bitcode::program_counter::ProgramCounter;
 /// ```
 ///
 /// See [`ret` Instruction](https://llvm.org/docs/LangRef.html#ret-instruction).
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Ret {
     /// *Internal* program counter.
     pub(crate) pc: program_counter::PC,
@@ -192,8 +192,7 @@ impl<'a> ProcessRecord<Ret> for bitcode_reader::BitcodeReader<'a> {
                     }
                 }
 
-                let index = bitcode.instructions.add(ret);
-                function.as_mut().add_instruction(bitcode, index);
+                function.as_mut().add_instruction(ret);
 
                 return Ok(PhantomData::default());
             }
@@ -228,8 +227,7 @@ impl<'a> ProcessRecord<Ret> for bitcode_reader::BitcodeReader<'a> {
         });
         log::debug!("{}", ret);
 
-        let index = bitcode.instructions.add(ret);
-        function.as_mut().add_instruction(bitcode, index);
+        function.as_mut().add_instruction(ret);
 
         return Ok(PhantomData::default());
     }

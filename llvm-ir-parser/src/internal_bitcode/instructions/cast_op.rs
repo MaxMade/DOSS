@@ -83,7 +83,7 @@ use crate::internal_bitcode::program_counter::ProgramCounter;
 /// See [`ptrtoint .. to` Instruction](https://llvm.org/docs/LangRef.html#ptrtoint-to-instruction).
 /// See [`inttoptr .. to` Instruction](https://llvm.org/docs/LangRef.html#inttoptr-to-instruction).
 /// See [`bitcast .. to` Instruction](https://llvm.org/docs/LangRef.html#bitcast-to-instruction).
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CastOp {
     /// *Internal* program counter.
     pub(crate) pc: program_counter::PC,
@@ -380,8 +380,7 @@ impl<'a> ProcessRecord<CastOp> for bitcode_reader::BitcodeReader<'a> {
         });
         log::debug!("{}", cast_op);
 
-        let index = bitcode.instructions.add(cast_op);
-        function.as_mut().add_instruction(bitcode, index);
+        function.as_mut().add_instruction(cast_op);
 
         return Ok(PhantomData::default());
     }

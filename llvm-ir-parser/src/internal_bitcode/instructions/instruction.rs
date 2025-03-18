@@ -33,7 +33,6 @@ use crate::internal_bitcode::program_counter;
 use crate::internal_bitcode::program_counter::ProgramCounter;
 use crate::internal_bitcode::record;
 use crate::internal_bitcode::record::ProcessRecord;
-use crate::internal_bitcode::storage::Index;
 use crate::parser::bitcode_reader;
 use crate::parser::codes;
 
@@ -44,7 +43,7 @@ use super::switch;
 /// The `Instruction` enum contains an entry for each LLVM IR instruction.
 ///
 /// For further information, see [Instruction Reference](https://llvm.org/docs/LangRef.html#instruction-reference).
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Instruction {
     /// The `alloca` instruction allocates memory on the stack frame of the current function, which will be automatically released when this function returns to its caller.
     ///
@@ -1198,6 +1197,3 @@ impl DebugInformation for Instruction {
         }
     }
 }
-
-/// Mutable (shared) instruction reference.
-pub type InstructionIndex = Index<Instruction>;
