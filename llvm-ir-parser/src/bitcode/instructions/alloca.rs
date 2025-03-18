@@ -21,7 +21,7 @@ use crate::bitcode::program_counter::ProgramCounter;
 /// Alloca instruction.
 ///
 /// The `alloca` instruction allocates memory on the stack frame of the current function, which will be automatically freed upon exiting.
-/// If the address space is not explicitly specified, the object is allocated in the address space described by the module-global [datalayout](crate::internal_bitcode::blocks::module::Module) string.
+/// If the address space is not explicitly specified, the object is allocated in the address space described by the **data layout** string.
 ///
 /// # Syntax
 /// ```llvm
@@ -80,7 +80,7 @@ impl Alloca {
     ///
     /// # Panics
     /// The type of the destination pointer, must be
-    /// [`OpaquePointer`](crate::internal_bitcode::blocks::type::Type::OpaquePointer). Otherwise, this
+    /// [`OpaquePointer`](crate::bitcode::type::Type::OpaquePointer). Otherwise, this
     /// function will panic!
     pub fn new(
         ty: ty::TypeRef,

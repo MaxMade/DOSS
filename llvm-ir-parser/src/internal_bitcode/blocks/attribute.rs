@@ -16,6 +16,7 @@ use crate::parser::bitcode_reader;
 use crate::parser::codes;
 
 /// Target of attribute group.
+#[allow(dead_code)]
 #[derive(Debug, PartialEq, Eq, Clone)]
 pub enum AttributeGroupTarget {
     /// Return value attribute.
