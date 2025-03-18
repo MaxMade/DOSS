@@ -351,7 +351,7 @@ impl<'a> ProcessRecord<BinOp> for bitcode_reader::BitcodeReader<'a> {
 
         let dst_operand = match function
             .as_mut()
-            .alloc_local_variable(left_src_operand.as_ref().typed(bitcode))
+            .alloc_local_variable(bitcode, left_src_operand.as_ref().typed(bitcode))
         {
             Ok(operand) => operand,
             Err(error) => {

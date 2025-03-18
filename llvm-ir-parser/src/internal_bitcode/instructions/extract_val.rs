@@ -266,7 +266,7 @@ impl<'a> ProcessRecord<ExtractValue> for bitcode_reader::BitcodeReader<'a> {
         }
 
         /* Allocate destination operand */
-        let dst_operand = match function.as_mut().alloc_local_variable(dst_ty) {
+        let dst_operand = match function.as_mut().alloc_local_variable(bitcode, dst_ty) {
             Ok(operand) => operand,
             Err(error) => {
                 log::error!(

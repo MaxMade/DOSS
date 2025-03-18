@@ -16,6 +16,8 @@ use crate::internal_bitcode::blocks::section_name::SectionName;
 use crate::internal_bitcode::instructions::instruction::Instruction;
 use crate::internal_bitcode::storage::Storage;
 
+use super::local_variable::LocalVariable;
+
 /// 'Rusty' Abstraction of LLVM bitcode.
 #[derive(Debug)]
 pub struct Bitcode {
@@ -57,6 +59,10 @@ pub struct Bitcode {
     ///
     /// See [GlobalVariable] and [MODULE_CODE_GLOBALVAR Record](https://www.llvm.org/docs/BitCodeFormat.html#id43).
     pub global_variables: Storage<GlobalVariable>,
+    /// List of local variables.
+    ///
+    /// See [LocalVariable].
+    pub local_variables: Storage<LocalVariable>,
     /// List of functions.
     ///
     /// See [Function](crate::internal_bitcode::blocks::function::Function) and
@@ -102,6 +108,7 @@ impl Bitcode {
             assembler: Vec::new(),
             types: Vec::new(),
             global_variables: Storage::new(),
+            local_variables: Storage::new(),
             functions: Vec::new(),
             declared_functions: Vec::new(),
             instructions: Storage::new(),

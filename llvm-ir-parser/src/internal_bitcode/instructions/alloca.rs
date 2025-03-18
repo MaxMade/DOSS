@@ -265,11 +265,10 @@ impl<'a> ProcessRecord<Alloca> for bitcode_reader::BitcodeReader<'a> {
             }
         };
 
-        let dst_operand = match function
-            .as_mut()
-            .alloc_local_variable(ty::TypeInternalRef::new(ty::Type::OpaquePointer {
-                addr_space: 0,
-            })) {
+        let dst_operand = match function.as_mut().alloc_local_variable(
+            bitcode,
+            ty::TypeInternalRef::new(ty::Type::OpaquePointer { addr_space: 0 }),
+        ) {
             Ok(operand) => operand,
             Err(error) => {
                 log::error!(
