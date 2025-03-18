@@ -2,7 +2,7 @@
 
 use crate::internal_bitcode::basic_block::BasicBlock;
 use crate::internal_bitcode::blocks::r#type::InternalTyped;
-use crate::internal_bitcode::instructions::instruction::InstructionIndex;
+use crate::internal_bitcode::instructions::instruction::Instruction;
 use crate::internal_bitcode::local_variable::LocalVariable;
 use crate::internal_bitcode::local_variable::LocalVariableIndex;
 use crate::internal_bitcode::operand;
@@ -21,7 +21,6 @@ use crate::internal_bitcode::basic_block;
 use crate::internal_bitcode::bitcode::Bitcode;
 use crate::internal_bitcode::blocks::attribute;
 use crate::internal_bitcode::blocks::r#type as ty;
-use crate::internal_bitcode::instructions::instruction;
 use crate::internal_bitcode::local_variable;
 use crate::internal_bitcode::record;
 use crate::internal_bitcode::record::ProcessRecord;
@@ -89,7 +88,7 @@ pub struct Function {
     /// preemption specifier.
     pub preemption_specifier: codes::preemption_specifier_code::PreemptionSpecifierCode,
     /// Instruction list.
-    pub instructions: Vec<instruction::InstructionIndex>,
+    pub instructions: Vec<Instruction>,
     /// List of basic blocks.
     pub basic_blocks: Vec<basic_block::BasicBlock>,
 
@@ -185,11 +184,7 @@ impl Function {
     }
 
     /// Add instruction to function sequence.
-    pub fn add_instruction(
-        &mut self,
-        bitcode: &Bitcode,
-        instruction: instruction::InstructionIndex,
-    ) {
+    pub fn add_instruction(&mut self, instruction: Instruction) {
         self.instructions.push(instruction.clone());
 
         /* Add initial basic block if necessary */
@@ -200,12 +195,8 @@ impl Function {
 
         let basic_block = self.basic_blocks.last().unwrap();
 
-        /* Get last instruction (if possible) */
-        let last_instruction_idx = basic_block.instructions.last().map(|e| *e);
-
         /* Append new basic block (if necessary) */
-        if let Some(last_instruction_idx) = last_instruction_idx {
-            let last_instruction = &bitcode.instructions[last_instruction_idx];
+        if let Some(last_instruction) = basic_block.instructions.last() {
             if last_instruction.is_terminator() {
                 let basic_block = basic_block::BasicBlock::new(self.basic_blocks.len());
                 self.basic_blocks.push(basic_block);
@@ -216,12 +207,18 @@ impl Function {
         basic_block.instructions.push(instruction);
     }
 
-    /// Get last added [`InstructionIndex`].
-    pub fn last_instruction(&self) -> Option<InstructionIndex> {
+    /// Get last added [`Instruction`].
+    pub fn last_instruction(&self) -> Option<&Instruction> {
         if let Some(basic_block) = self.basic_blocks.last() {
-            if let Some(instruction) = basic_block.instructions.last() {
-                return Some(instruction.clone());
-            }
+            return basic_block.instructions.last();
+        }
+        return None;
+    }
+
+    /// Get last added [`Instruction`].
+    pub fn last_instruction_mut(&mut self) -> Option<&mut Instruction> {
+        if let Some(basic_block) = self.basic_blocks.last_mut() {
+            return basic_block.instructions.last_mut();
         }
         return None;
     }

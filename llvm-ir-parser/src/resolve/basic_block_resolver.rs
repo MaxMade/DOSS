@@ -20,7 +20,6 @@ impl BitcodeResolver {
             instructions: internal_reference
                 .instructions
                 .iter()
-                .cloned()
                 .map(|instruction| self.resolve_instruction(internal_bitcode, instruction))
                 .collect(),
             predecessors: internal_reference.predecessors.clone(),

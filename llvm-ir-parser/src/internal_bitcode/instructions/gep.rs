@@ -38,7 +38,7 @@ use crate::internal_bitcode::program_counter::ProgramCounter;
 /// ```
 ///
 /// See [`getelementptr` Instruction](https://llvm.org/docs/LangRef.html#getelementptr-instruction).
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Gep {
     /// *Internal* program counter.
     pub(crate) pc: program_counter::PC,
@@ -494,8 +494,7 @@ impl<'a> ProcessRecord<Gep> for bitcode_reader::BitcodeReader<'a> {
         });
         log::debug!("{}", gep);
 
-        let index = bitcode.instructions.add(gep);
-        function.as_mut().add_instruction(bitcode, index);
+        function.as_mut().add_instruction(gep);
 
         return Ok(PhantomData::default());
     }

@@ -6,22 +6,18 @@ use crate::bitcode::reference::Reference;
 
 use crate::internal_bitcode;
 use crate::internal_bitcode::bitcode::Bitcode as InternalBitcode;
-use crate::internal_bitcode::instructions::instruction::InstructionIndex;
+use crate::internal_bitcode::instructions::instruction::Instruction as InternalInstruction;
 use crate::resolve::resolver::BitcodeResolver;
 
 impl BitcodeResolver {
     pub(in crate::resolve) fn create_and_resolve_instruction(
         &mut self,
         internal_bitcode: &InternalBitcode,
-        index: InstructionIndex,
+        internal_instruction: &InternalInstruction,
     ) -> InstructionRef {
-        log::trace!("Resolving {}", index,);
-        if let Some(reference) = self.instructions.get(&index) {
-            return reference.clone();
-        }
+        log::trace!("Resolving {}", internal_instruction,);
 
-        let instruction = &internal_bitcode.instructions[index];
-        let reference = match instruction {
+        let reference = match internal_instruction {
             crate::internal_bitcode::instructions::instruction::Instruction::Alloca(alloca) => {
                 self.create_and_resolve_instruction_alloca(internal_bitcode, alloca)
             }
@@ -82,10 +78,6 @@ impl BitcodeResolver {
             crate::internal_bitcode::instructions::instruction::Instruction::AtomicStore(
                 atomic_store,
             ) => self.create_and_resolve_instruction_atomic_store(internal_bitcode, atomic_store),
-        };
-
-        if let Some(_) = self.instructions.insert(index, reference.clone()) {
-            panic!("Resolving {}: Already resolved", index,);
         };
 
         return reference;

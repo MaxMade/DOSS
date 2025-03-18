@@ -34,7 +34,7 @@ use crate::internal_bitcode::program_counter::ProgramCounter;
 /// ```
 ///
 /// See [`atomicrmw` Instruction](https://llvm.org/docs/LangRef.html#atomicrmw-instruction).
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AtomicRMW {
     /// *Internal* program counter.
     pub(crate) pc: program_counter::PC,
@@ -352,8 +352,7 @@ impl<'a> ProcessRecord<AtomicRMW> for bitcode_reader::BitcodeReader<'a> {
         });
         log::debug!("{}", atomicrmw);
 
-        let index = bitcode.instructions.add(atomicrmw);
-        function.as_mut().add_instruction(bitcode, index);
+        function.as_mut().add_instruction(atomicrmw);
 
         return Ok(PhantomData::default());
     }

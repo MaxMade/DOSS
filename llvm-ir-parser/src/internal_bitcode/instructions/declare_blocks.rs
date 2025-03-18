@@ -16,7 +16,7 @@ use crate::parser::bitcode_reader;
 /// Especially, all parameters of the associated function must be pushed onto the operand stack.
 ///
 /// See [FUNCTION_BLOCK Contents](https://www.llvm.org/docs/BitCodeFormat.html#function-block-contents).
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DeclareBlocks {
     pub n: usize,
 }
