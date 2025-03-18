@@ -1,5 +1,6 @@
 //! (Internal) LLVM Representation of a function.
 
+use crate::internal_bitcode::basic_block::BasicBlock;
 use crate::internal_bitcode::blocks::r#type::InternalTyped;
 use crate::internal_bitcode::instructions::instruction::InstructionIndex;
 use crate::internal_bitcode::local_variable::LocalVariable;
@@ -90,7 +91,7 @@ pub struct Function {
     /// Instruction list.
     pub instructions: Vec<instruction::InstructionIndex>,
     /// List of basic blocks.
-    pub basic_blocks: Vec<basic_block::BasicBlockInternalRef>,
+    pub basic_blocks: Vec<basic_block::BasicBlock>,
 
     /// Function attributes.
     pub attributes: Vec<attribute::Attribute>,
@@ -193,35 +194,32 @@ impl Function {
 
         /* Add initial basic block if necessary */
         if self.basic_blocks.len() == 0 {
-            let basic_block =
-                basic_block::BasicBlockInternalRef::new(basic_block::BasicBlock::new(0));
+            let basic_block = basic_block::BasicBlock::new(0);
             self.basic_blocks.push(basic_block);
         }
 
-        let basic_block = self.basic_blocks.last().unwrap().clone();
+        let basic_block = self.basic_blocks.last().unwrap();
 
         /* Get last instruction (if possible) */
-        let last_instruction_idx = basic_block.as_ref().instructions.last().map(|e| e.clone());
+        let last_instruction_idx = basic_block.instructions.last().map(|e| *e);
 
         /* Append new basic block (if necessary) */
         if let Some(last_instruction_idx) = last_instruction_idx {
             let last_instruction = &bitcode.instructions[last_instruction_idx];
             if last_instruction.is_terminator() {
-                let basic_block = basic_block::BasicBlockInternalRef::new(
-                    basic_block::BasicBlock::new(self.basic_blocks.len()),
-                );
-                self.basic_blocks.push(basic_block.clone());
+                let basic_block = basic_block::BasicBlock::new(self.basic_blocks.len());
+                self.basic_blocks.push(basic_block);
             }
         }
 
-        let basic_block = self.basic_blocks.last().unwrap().clone();
-        basic_block.as_mut().instructions.push(instruction);
+        let basic_block = self.basic_blocks.last_mut().unwrap();
+        basic_block.instructions.push(instruction);
     }
 
     /// Get last added [`InstructionIndex`].
     pub fn last_instruction(&self) -> Option<InstructionIndex> {
         if let Some(basic_block) = self.basic_blocks.last() {
-            if let Some(instruction) = basic_block.as_ref().instructions.last() {
+            if let Some(instruction) = basic_block.instructions.last() {
                 return Some(instruction.clone());
             }
         }
@@ -231,32 +229,30 @@ impl Function {
     /// Get predecessors of provided basic block.
     ///
     /// * `basic_block`: Basic block.
-    pub fn get_predecessors(
-        &self,
-        basic_block: basic_block::BasicBlockInternalRef,
-    ) -> impl Iterator<Item = basic_block::BasicBlockInternalRef> + '_ {
-        assert!(&basic_block.as_ref().id < &self.basic_blocks.len());
+    pub fn get_predecessors<'a>(
+        &'a self,
+        basic_block: &'a BasicBlock,
+    ) -> impl Iterator<Item = &'a BasicBlock> + 'a {
+        assert!(&basic_block.id < &self.basic_blocks.len());
         let ret = self
             .basic_blocks
             .iter()
-            .cloned()
-            .filter(move |bb| basic_block.as_ref().predecessors.contains(&bb.as_ref().id));
+            .filter(|bb| basic_block.predecessors.contains(&bb.id));
         ret
     }
 
     /// Get predecessors of provided basic block.
     ///
     /// * `basic_block`: Basic block.
-    pub fn get_successors(
-        &self,
-        basic_block: basic_block::BasicBlockInternalRef,
-    ) -> impl Iterator<Item = basic_block::BasicBlockInternalRef> + '_ {
-        assert!(&basic_block.as_ref().id < &self.basic_blocks.len());
+    pub fn get_successors<'a>(
+        &'a self,
+        basic_block: &'a BasicBlock,
+    ) -> impl Iterator<Item = &'a BasicBlock> + 'a {
+        assert!(&basic_block.id < &self.basic_blocks.len());
         let ret = self
             .basic_blocks
             .iter()
-            .cloned()
-            .filter(move |bb| basic_block.as_ref().successors.contains(&bb.as_ref().id));
+            .filter(|bb| basic_block.successors.contains(&bb.id));
         ret
     }
 }

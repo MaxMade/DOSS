@@ -5,7 +5,6 @@ use alloc::vec::Vec;
 use core::fmt::Display;
 
 use crate::internal_bitcode::instructions::instruction;
-use crate::internal_bitcode::reference;
 
 /// Basic block ID.
 pub type BasicBlockID = usize;
@@ -21,9 +20,9 @@ pub struct BasicBlock {
     /// List of instructions.
     pub instructions: Vec<instruction::InstructionIndex>,
     /// List of (direct) preceding basic blocks.
-    pub(crate) predecessors: BTreeSet<usize>,
+    pub(crate) predecessors: BTreeSet<BasicBlockID>,
     /// List of (direct) succeeding basic blocks.
-    pub(crate) successors: BTreeSet<usize>,
+    pub(crate) successors: BTreeSet<BasicBlockID>,
 }
 
 impl Display for BasicBlock {
@@ -73,6 +72,3 @@ impl Ord for BasicBlock {
         self.id.cmp(&other.id)
     }
 }
-
-/// Type alias for shared (mutable) basic block references.
-pub type BasicBlockInternalRef = reference::InternalReference<BasicBlock>;

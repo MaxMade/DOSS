@@ -471,9 +471,7 @@ impl<'a> BitcodeReader<'a> {
     fn sanitize(&mut self, bitcode: &mut Bitcode) -> Result<(), error::ParserError> {
         /* Preprocess all basic blocks: Remove empty basic blocks */
         for mut function in bitcode.functions.iter().map(|e| e.as_mut()) {
-            function
-                .basic_blocks
-                .retain(|e| e.as_ref().instructions.len() != 0);
+            function.basic_blocks.retain(|e| e.instructions.len() != 0);
         }
 
         for function in bitcode.functions.iter().map(|e| e.as_ref()) {
@@ -515,9 +513,9 @@ impl<'a> BitcodeReader<'a> {
                 let basic_block = function
                     .basic_blocks
                     .iter()
-                    .find(|bb| bb.as_ref().get_id() == basic_block_id)
+                    .find(|bb| bb.get_id() == basic_block_id)
                     .unwrap();
-                let instruction_idx = *basic_block.as_ref().instructions.first().unwrap();
+                let instruction_idx = *basic_block.instructions.first().unwrap();
                 let instruction = &bitcode.instructions[instruction_idx];
                 *pc = Some(instruction.get_pc());
             }
@@ -578,12 +576,12 @@ impl<'a> BitcodeReader<'a> {
         }
 
         /* Allocate unique local identifier for lables */
-        for function in bitcode.functions.iter().map(|e| e.as_ref()) {
+        for mut function in bitcode.functions.iter().map(|e| e.as_mut()) {
             let mut local_identifier_cnt = function.parameters.len();
 
             /* Update local variables and create map for old to new basic block ID */
             let mut basic_block_id_map = BTreeMap::new();
-            for basic_block in function.basic_blocks.iter().map(|e| e.as_ref()) {
+            for basic_block in function.basic_blocks.iter() {
                 /* Save new basic block ID */
                 basic_block_id_map.insert(basic_block.get_id(), local_identifier_cnt);
 
@@ -605,7 +603,7 @@ impl<'a> BitcodeReader<'a> {
             }
 
             /* Update basic block IDs */
-            for mut basic_block in function.basic_blocks.iter().map(|e| e.as_mut()) {
+            for basic_block in function.basic_blocks.iter_mut() {
                 let new_id = basic_block_id_map.get(&basic_block.get_id()).unwrap();
                 basic_block.id = *new_id;
 
