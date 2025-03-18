@@ -39,7 +39,7 @@ impl BitcodeResolver {
             }
             crate::internal_bitcode::operand::Operand::LocalVariable(local_variable) => {
                 bitcode::operand::Operand::LocalVariable(
-                    self.resolve_local_variable(local_variable.clone()),
+                    self.resolve_local_variable(internal_bitcode, local_variable.clone()),
                 )
             }
             crate::internal_bitcode::operand::Operand::Metadata(metadata) => {

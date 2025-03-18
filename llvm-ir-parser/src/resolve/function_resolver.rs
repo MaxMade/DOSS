@@ -67,7 +67,9 @@ impl BitcodeResolver {
                 .as_ref()
                 .parameters
                 .iter()
-                .map(|parameter| self.create_and_resolve_local_variable(parameter.clone()))
+                .map(|parameter| {
+                    self.create_and_resolve_local_variable(internal_bitcode, *parameter)
+                })
                 .collect(),
             variadic: internal_reference.as_ref().variadic,
             local_variables: internal_reference
@@ -75,7 +77,7 @@ impl BitcodeResolver {
                 .local_variables
                 .iter()
                 .map(|local_variable| {
-                    self.create_and_resolve_local_variable(local_variable.clone())
+                    self.create_and_resolve_local_variable(internal_bitcode, *local_variable)
                 })
                 .collect(),
             ty: self.create_and_resolve_type(internal_reference.as_ref().ty.clone()),
@@ -189,7 +191,9 @@ impl BitcodeResolver {
                         .as_ref()
                         .parameters
                         .iter()
-                        .map(|parameter| self.create_and_resolve_local_variable(parameter.clone()))
+                        .map(|parameter| {
+                            self.create_and_resolve_local_variable(internal_bitcode, *parameter)
+                        })
                         .collect(),
                     variadic: internal_reference.as_ref().variadic,
                     local_variables: internal_reference
@@ -197,7 +201,10 @@ impl BitcodeResolver {
                         .local_variables
                         .iter()
                         .map(|local_variable| {
-                            self.create_and_resolve_local_variable(local_variable.clone())
+                            self.create_and_resolve_local_variable(
+                                internal_bitcode,
+                                *local_variable,
+                            )
                         })
                         .collect(),
                     ty: self.create_and_resolve_type(internal_reference.as_ref().ty.clone()),

@@ -596,7 +596,8 @@ impl<'a> BitcodeReader<'a> {
                     if instruction.has_result() {
                         let dst_operand = instruction.get_destination_operand();
                         if let operand::Operand::LocalVariable(local_var) = &*dst_operand.as_ref() {
-                            local_var.as_mut().identifier = local_identifier_cnt;
+                            let local_var = bitcode.local_variables.get_mut(*local_var);
+                            local_var.identifier = local_identifier_cnt;
                             local_identifier_cnt += 1;
                         };
                     }
@@ -1212,11 +1213,12 @@ impl<'a> BitcodeReader<'a> {
     ) -> Result<instruction::InstructionIndex, error::ParserError> {
         let constant = bitcode.constants.get(implicit_cast);
         if let constant::Constant::CeCast {
-            opcode,
-            ty: _,
-            operand,
+            opcode, operand, ..
         } = constant
         {
+            let opcode = opcode.clone();
+            let operand = operand.clone();
+
             /* Allocate new (destination) local variable */
             let function = match bitcode.functions.get(self.current_function_idx) {
                 Some(function) => function.clone(),
@@ -1238,7 +1240,10 @@ impl<'a> BitcodeReader<'a> {
                 _ => dst_ty,
             };
 
-            let dst_operand = match function.as_mut().alloc_local_variable(dst_ty.clone()) {
+            let dst_operand = match function
+                .as_mut()
+                .alloc_local_variable(bitcode, dst_ty.clone())
+            {
                 Ok(operand) => operand,
                 Err(error) => {
                     log::error!(
@@ -1301,6 +1306,11 @@ impl<'a> BitcodeReader<'a> {
             offsets,
         } = constant
         {
+            let ty = ty.clone();
+            let base_ty = base_ty.clone();
+            let src_operand = src_operand.clone();
+            let offsets = offsets.clone();
+
             /* Allocate new (destination) local variable */
             let function = match bitcode.functions.get(self.current_function_idx) {
                 Some(function) => function.clone(),
@@ -1314,7 +1324,7 @@ impl<'a> BitcodeReader<'a> {
                 }
             };
 
-            let dst_operand = match function.as_mut().alloc_local_variable(ty.clone()) {
+            let dst_operand = match function.as_mut().alloc_local_variable(bitcode, ty) {
                 Ok(operand) => operand,
                 Err(error) => {
                     log::error!(
@@ -1330,10 +1340,10 @@ impl<'a> BitcodeReader<'a> {
             /* Add fresh Gep */
             let mut gep = instruction::Instruction::Gep(gep::Gep::new(
                 true,
-                base_ty.clone(),
-                src_operand.clone(),
+                base_ty,
+                src_operand,
                 dst_operand,
-                offsets.iter().cloned().collect(),
+                offsets,
             ));
             gep.set_pc(self.allocate_pc());
             log::trace!("{}", gep);
