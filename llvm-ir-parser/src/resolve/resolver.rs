@@ -7,7 +7,6 @@ use crate::bitcode::asm::Asm;
 use crate::bitcode::bitcode::Bitcode;
 use crate::bitcode::operand::Operand;
 use crate::internal_bitcode::basic_block::BasicBlock as InternalBasicBlock;
-use crate::internal_bitcode::basic_block::BasicBlockInternalRef;
 use crate::internal_bitcode::bitcode::Bitcode as InternalBitcode;
 use crate::internal_bitcode::blocks::comdat::ComdatIndex;
 use crate::internal_bitcode::blocks::constant::Constant as InternalConstant;
@@ -67,8 +66,6 @@ impl<T> Ord for LookupWrapper<T> {
 
 /// Resolve bitcode module.
 pub struct BitcodeResolver {
-    pub(in crate::resolve) basic_blocks: BTreeMap<LookupWrapper<InternalBasicBlock>, BasicBlockRef>,
-
     pub(in crate::resolve) comdats: BTreeMap<ComdatIndex, ComdatRef>,
 
     pub(in crate::resolve) constants: BTreeMap<ConstantIndex, ConstantRef>,
@@ -96,7 +93,6 @@ impl BitcodeResolver {
     /// Create a new `BitcodeResolver` instance
     pub const fn new() -> Self {
         Self {
-            basic_blocks: BTreeMap::new(),
             comdats: BTreeMap::new(),
             constants: BTreeMap::new(),
             functions: BTreeMap::new(),
@@ -136,7 +132,7 @@ impl BitcodeResolver {
             }
         }
 
-        // XXX: Reslove functions operands first
+        // XXX: Resolve functions operands first
         for function in internal_bitcode.functions.iter() {
             self.resolve_function_operand(&internal_bitcode, function.clone());
         }
@@ -189,12 +185,11 @@ impl BitcodeResolver {
         let mut constants = Vec::with_capacity(internal_bitcode.constants.num_elements());
         internal_bitcode.constants.for_each(|index, constant| {
             if !matches!(constant, InternalConstant::SetType { .. }) {
-                log::error!("{}", constant);
                 let constant = self.resolve_constant(&internal_bitcode, index);
                 constants.push(constant);
             }
         });
-        internal_bitcode.functions.clear();
+        internal_bitcode.constants.clear();
 
         let mut comdats: Vec<_> = Vec::with_capacity(internal_bitcode.comdats.num_elements());
         internal_bitcode
@@ -228,16 +223,9 @@ impl BitcodeResolver {
     pub fn resolve_basic_block(
         &mut self,
         internal_bitcode: &InternalBitcode,
-        internal_reference: BasicBlockInternalRef,
+        internal_basicblock: &InternalBasicBlock,
     ) -> BasicBlockRef {
-        if let Some(reference) = self
-            .basic_blocks
-            .get(&LookupWrapper::new(internal_reference.clone()))
-        {
-            return reference.clone();
-        }
-
-        return self.create_and_resolve_basic_blocks(internal_bitcode, internal_reference);
+        return self.create_and_resolve_basic_blocks(internal_bitcode, internal_basicblock);
     }
 
     /// Resolve `ComdatInternalRef`.
