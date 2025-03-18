@@ -8,6 +8,7 @@ use crate::internal_bitcode::instructions::instruction::BinaryInstruction;
 use crate::internal_bitcode::instructions::instruction::HasDestinationOperand;
 use crate::internal_bitcode::instructions::instruction::TerminatorInstruction;
 use crate::internal_bitcode::instructions::instruction::UnaryInstruction;
+use crate::internal_bitcode::storage::Index;
 use alloc::vec::Vec;
 use core::fmt::Display;
 use core::marker::PhantomData;
@@ -189,20 +190,6 @@ impl<'a> ProcessRecord<Gep> for bitcode_reader::BitcodeReader<'a> {
         bitcode: &mut Bitcode,
         record: record::AbbreviatedRecord,
     ) -> Result<core::marker::PhantomData<Gep>, error::ParserError> {
-        /* Get surrounding function */
-        let function = match bitcode.functions.get(self.current_function_idx) {
-            Some(function) => function.clone(),
-            None => {
-                let error = error::ParserError::UnknownFunction;
-                log::error!(
-                    "Unable to allocate local variable for result of getelementptr instruction: {}",
-                    error
-                );
-
-                return Err(error);
-            }
-        };
-
         /* Parse in_bounds flag */
         let in_bounds = match record.values.get(1) {
             Some(in_bounds) => in_bounds,
@@ -469,17 +456,8 @@ impl<'a> ProcessRecord<Gep> for bitcode_reader::BitcodeReader<'a> {
         let dst_ty = ty::TypeInternalRef::new(dst_ty);
 
         /* Allocate destination operand */
-        let dst_operand = match function.as_mut().alloc_local_variable(bitcode, dst_ty) {
-            Ok(operand) => operand,
-            Err(error) => {
-                log::error!(
-                    "Unable to allocate local variable for result of getelementptr instruction: {}",
-                    error
-                );
-
-                return Err(error);
-            }
-        };
+        let function_idx = unsafe { Index::from_raw(self.current_function_idx) };
+        let dst_operand = bitcode.alloc_local_variable(function_idx, dst_ty);
         let dst_operand = operand::Operand::LocalVariable(dst_operand);
         let dst_operand = self.add_operand(dst_operand);
 
@@ -494,7 +472,8 @@ impl<'a> ProcessRecord<Gep> for bitcode_reader::BitcodeReader<'a> {
         });
         log::debug!("{}", gep);
 
-        function.as_mut().add_instruction(gep);
+        let function = bitcode.functions.get_mut(function_idx);
+        function.add_instruction(gep);
 
         return Ok(PhantomData::default());
     }

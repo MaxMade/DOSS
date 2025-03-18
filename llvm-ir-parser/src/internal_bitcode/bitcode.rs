@@ -7,15 +7,18 @@ use alloc::vec::Vec;
 use crate::internal_bitcode::blocks::asm;
 use crate::internal_bitcode::blocks::comdat::Comdat;
 use crate::internal_bitcode::blocks::constant::Constant;
-use crate::internal_bitcode::blocks::function;
+use crate::internal_bitcode::blocks::function::Function;
+use crate::internal_bitcode::blocks::function::FunctionDeclaration;
+use crate::internal_bitcode::blocks::function::FunctionIndex;
 use crate::internal_bitcode::blocks::global_variable::GlobalVariable;
 use crate::internal_bitcode::blocks::metadata::Metadata;
 use crate::internal_bitcode::blocks::metadata::MetadataIndex;
 use crate::internal_bitcode::blocks::r#type as ty;
+use crate::internal_bitcode::blocks::r#type::TypeInternalRef;
 use crate::internal_bitcode::blocks::section_name::SectionName;
+use crate::internal_bitcode::local_variable::LocalVariable;
+use crate::internal_bitcode::local_variable::LocalVariableIndex;
 use crate::internal_bitcode::storage::Storage;
-
-use super::local_variable::LocalVariable;
 
 /// 'Rusty' Abstraction of LLVM bitcode.
 #[derive(Debug)]
@@ -66,11 +69,11 @@ pub struct Bitcode {
     ///
     /// See [Function](crate::internal_bitcode::blocks::function::Function) and
     /// [MODULE_CODE_FUNCTION Record](https://www.llvm.org/docs/BitCodeFormat.html#module-code-function-record).
-    pub functions: Vec<function::FunctionInternalRef>,
-    /// List of functions including plain declarations.
+    pub functions: Storage<Function>,
+    /// List of functions declarations.
     ///
-    /// See [Function](crate::internal_bitcode::blocks::function::Function) and
-    pub declared_functions: Vec<function::FunctionInternalRef>,
+    /// See [FunctionDeclaration](crate::internal_bitcode::blocks::function::FunctionDeclaration).
+    pub function_declarations: Storage<FunctionDeclaration>,
     /// List of constants.
     pub constants: Storage<Constant>,
     /// Metadata Table.
@@ -106,13 +109,32 @@ impl Bitcode {
             types: Vec::new(),
             global_variables: Storage::new(),
             local_variables: Storage::new(),
-            functions: Vec::new(),
-            declared_functions: Vec::new(),
+            functions: Storage::new(),
+            function_declarations: Storage::new(),
             constants: Storage::new(),
             metadata: Storage::new(),
             named_metadata: BTreeMap::new(),
             comdats: Storage::new(),
             section_names: Storage::new(),
         }
+    }
+
+    pub(crate) fn alloc_local_variable(
+        &mut self,
+        function: FunctionIndex,
+        ty: TypeInternalRef,
+    ) -> LocalVariableIndex {
+        let function = self.functions.get_mut(function);
+        let declaration = self.function_declarations.get(function.declaration);
+
+        let local_variable = LocalVariable {
+            identifier: declaration.parameters.len() + function.local_variables.len(),
+            ty,
+            attributes: Vec::new(),
+        };
+        let index = self.local_variables.add(local_variable);
+
+        function.local_variables.push_front(index);
+        index
     }
 }

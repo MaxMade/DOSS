@@ -246,7 +246,7 @@ impl<'a> ProcessRecord<Store> for bitcode_reader::BitcodeReader<'a> {
         });
         log::debug!("{}", store);
 
-        let function = match bitcode.functions.get(self.current_function_idx) {
+        let function = match bitcode.functions.get_mut_raw(self.current_function_idx) {
             Some(function) => function,
             None => {
                 let error = error::ParserError::UnknownFunction;
@@ -259,7 +259,7 @@ impl<'a> ProcessRecord<Store> for bitcode_reader::BitcodeReader<'a> {
             }
         };
 
-        function.as_mut().add_instruction(store);
+        function.add_instruction(store);
 
         return Ok(PhantomData::default());
     }

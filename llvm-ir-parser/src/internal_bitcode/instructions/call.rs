@@ -8,6 +8,7 @@ use crate::internal_bitcode::instructions::instruction::BinaryInstruction;
 use crate::internal_bitcode::instructions::instruction::HasDestinationOperand;
 use crate::internal_bitcode::instructions::instruction::TerminatorInstruction;
 use crate::internal_bitcode::instructions::instruction::UnaryInstruction;
+use crate::internal_bitcode::storage::Index;
 use crate::parser::codes::opcode;
 use alloc::vec::Vec;
 use core::fmt::Display;
@@ -202,6 +203,8 @@ impl<'a> ProcessRecord<Call> for bitcode_reader::BitcodeReader<'a> {
         bitcode: &mut Bitcode,
         record: record::UnabbreviatedRecord,
     ) -> Result<core::marker::PhantomData<Call>, error::ParserError> {
+        let function_idx = unsafe { Index::from_raw(self.current_function_idx) };
+
         /* TODO: Unknown record operand */
         let value = match record.operands.get(0) {
             Some(value) => *value,
@@ -293,17 +296,6 @@ impl<'a> ProcessRecord<Call> for bitcode_reader::BitcodeReader<'a> {
                     return Err(error);
                 }
             };
-
-        /* Get surrounding function */
-        let function = match bitcode.functions.get(self.current_function_idx) {
-            Some(function) => function.clone(),
-            None => {
-                let error = error::ParserError::UnknownFunction;
-                log::error!("Unable to find invoking function of call: {}", error);
-
-                return Err(error);
-            }
-        };
 
         /* Parse function operand */
         let func_operand = match record.operands.get(3) {
@@ -432,7 +424,8 @@ impl<'a> ProcessRecord<Call> for bitcode_reader::BitcodeReader<'a> {
                         _ => panic!("Result of Bitcode::convert_implicit_cast must be CastOp"),
                     };
 
-                    function.as_mut().add_instruction(instruction);
+                    let function = bitcode.functions.get_mut(function_idx);
+                    function.add_instruction(instruction);
                 }
             }
         }
@@ -469,7 +462,8 @@ impl<'a> ProcessRecord<Call> for bitcode_reader::BitcodeReader<'a> {
                         }
                     };
 
-                    function.as_mut().add_instruction(instruction);
+                    let function = bitcode.functions.get_mut(function_idx);
+                    function.add_instruction(instruction);
                 }
             }
         }
@@ -484,22 +478,8 @@ impl<'a> ProcessRecord<Call> for bitcode_reader::BitcodeReader<'a> {
             | ty::Type::OpaquePointer { .. }
             | ty::Type::Array { .. }
             | ty::Type::Struct { .. } => {
-                let local_variable = match function
-                    .as_mut()
-                    .alloc_local_variable(bitcode, ret_ty.clone())
-                {
-                    Ok(local_variable) => local_variable,
-                    Err(error) => {
-                        log::error!(
-                            "Unable to allocate (destination) local variable of call: {}",
-                            error
-                        );
-
-                        return Err(error);
-                    }
-                };
-
-                let dst_operand = operand::Operand::LocalVariable(local_variable.clone());
+                let dst_operand = bitcode.alloc_local_variable(function_idx, ret_ty.clone());
+                let dst_operand = operand::Operand::LocalVariable(dst_operand);
                 let dst_operand = self.add_operand(dst_operand);
                 Some(dst_operand)
             }
@@ -523,7 +503,8 @@ impl<'a> ProcessRecord<Call> for bitcode_reader::BitcodeReader<'a> {
         });
         log::debug!("{}", call);
 
-        function.as_mut().add_instruction(call);
+        let function = bitcode.functions.get_mut(function_idx);
+        function.add_instruction(call);
 
         return Ok(PhantomData::default());
     }

@@ -152,8 +152,8 @@ impl<'a> ProcessRecord<Ret> for bitcode_reader::BitcodeReader<'a> {
         record: record::AbbreviatedRecord,
     ) -> Result<core::marker::PhantomData<Ret>, error::ParserError> {
         /* Get surrounding function */
-        let function = match bitcode.functions.get(self.current_function_idx) {
-            Some(function) => function.clone(),
+        let function = match bitcode.functions.get_mut_raw(self.current_function_idx) {
+            Some(function) => function,
             None => {
                 let error = error::ParserError::UnknownFunction;
                 log::error!(
@@ -177,22 +177,7 @@ impl<'a> ProcessRecord<Ret> for bitcode_reader::BitcodeReader<'a> {
                 });
                 log::debug!("{}", ret);
 
-                /* Type compatibility check: Return type must be void */
-                match *function.as_ref().ret_ty.as_ref() {
-                    crate::internal_bitcode::blocks::r#type::Type::Void => { /* Nothing to do here */
-                    }
-                    _ => {
-                        let error = error::ParserError::NonCompatibleType;
-                        log::error!(
-                            "Unable to process ret instruction (without operand): {}",
-                            error
-                        );
-
-                        return Err(error);
-                    }
-                }
-
-                function.as_mut().add_instruction(ret);
+                function.add_instruction(ret);
 
                 return Ok(PhantomData::default());
             }
@@ -227,7 +212,7 @@ impl<'a> ProcessRecord<Ret> for bitcode_reader::BitcodeReader<'a> {
         });
         log::debug!("{}", ret);
 
-        function.as_mut().add_instruction(ret);
+        function.add_instruction(ret);
 
         return Ok(PhantomData::default());
     }

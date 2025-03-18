@@ -8,6 +8,7 @@ use crate::internal_bitcode::bitcode::Bitcode;
 use crate::internal_bitcode::operand;
 use crate::internal_bitcode::record;
 use crate::internal_bitcode::record::ProcessRecord;
+use crate::internal_bitcode::storage::Index;
 use crate::parser::bitcode_reader;
 
 /// `DECLARE_BLOCK` pseudo-instruction.
@@ -57,16 +58,11 @@ impl<'a> ProcessRecord<DeclareBlocks> for bitcode_reader::BitcodeReader<'a> {
         log::debug!("{}", declare_blocks);
 
         /* Push arguments onto operand stack */
-        let function = match bitcode.functions.get(self.current_function_idx) {
-            Some(function) => function.clone(),
-            None => {
-                let error = error::ParserError::UnknownFunction;
-                log::error!("Unable to process DeclareBlocks: {}", error);
-
-                return Err(error);
-            }
-        };
-        for parameter in function.as_mut().parameters.iter() {
+        let function_idx = unsafe { Index::from_raw(self.current_function_idx) };
+        let function = bitcode.functions.get(function_idx);
+        let declaration_idx = function.declaration;
+        let declaration = bitcode.function_declarations.get(declaration_idx);
+        for parameter in declaration.parameters.iter() {
             let operand = operand::Operand::LocalVariable(parameter.clone());
             self.add_operand(operand);
         }
