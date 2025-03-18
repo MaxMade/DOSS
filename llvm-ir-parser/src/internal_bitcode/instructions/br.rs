@@ -36,7 +36,7 @@ use crate::internal_bitcode::program_counter::ProgramCounter;
 /// ```
 ///
 /// See [`br` Instruction](https://llvm.org/docs/LangRef.html#br-instruction).
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Br {
     /// *Internal* program counter.
     pub(crate) pc: program_counter::PC,
@@ -246,8 +246,7 @@ impl<'a> ProcessRecord<Br> for bitcode_reader::BitcodeReader<'a> {
                 }
             };
 
-            let index = bitcode.instructions.add(br);
-            function.as_mut().add_instruction(bitcode, index);
+            function.as_mut().add_instruction(br);
 
             return Ok(PhantomData::default());
         } else if record.operands.len() == 3 {
@@ -316,8 +315,7 @@ impl<'a> ProcessRecord<Br> for bitcode_reader::BitcodeReader<'a> {
                 }
             };
 
-            let index = bitcode.instructions.add(br);
-            function.as_mut().add_instruction(bitcode, index);
+            function.as_mut().add_instruction(br);
 
             return Ok(PhantomData::default());
         }

@@ -13,7 +13,6 @@ use crate::internal_bitcode::blocks::metadata::Metadata;
 use crate::internal_bitcode::blocks::metadata::MetadataIndex;
 use crate::internal_bitcode::blocks::r#type as ty;
 use crate::internal_bitcode::blocks::section_name::SectionName;
-use crate::internal_bitcode::instructions::instruction::Instruction;
 use crate::internal_bitcode::storage::Storage;
 
 use super::local_variable::LocalVariable;
@@ -72,8 +71,6 @@ pub struct Bitcode {
     ///
     /// See [Function](crate::internal_bitcode::blocks::function::Function) and
     pub declared_functions: Vec<function::FunctionInternalRef>,
-    /// Instruction sequence.
-    pub instructions: Storage<Instruction>,
     /// List of constants.
     pub constants: Storage<Constant>,
     /// Metadata Table.
@@ -111,7 +108,6 @@ impl Bitcode {
             local_variables: Storage::new(),
             functions: Vec::new(),
             declared_functions: Vec::new(),
-            instructions: Storage::new(),
             constants: Storage::new(),
             metadata: Storage::new(),
             named_metadata: BTreeMap::new(),

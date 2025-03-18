@@ -32,7 +32,7 @@ use crate::internal_bitcode::program_counter::ProgramCounter;
 /// ```
 ///
 /// See [`load` Instruction](https://llvm.org/docs/LangRef.html#load-instruction).
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AtomicLoad {
     /// *Internal* program counter.
     pub(crate) pc: program_counter::PC,
@@ -341,8 +341,7 @@ impl<'a> ProcessRecord<AtomicLoad> for bitcode_reader::BitcodeReader<'a> {
         });
         log::debug!("{}", load_atomic);
 
-        let index = bitcode.instructions.add(load_atomic);
-        function.as_mut().add_instruction(bitcode, index);
+        function.as_mut().add_instruction(load_atomic);
 
         return Ok(PhantomData::default());
     }

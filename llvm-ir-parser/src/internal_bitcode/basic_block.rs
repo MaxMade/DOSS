@@ -4,7 +4,7 @@ use alloc::collections::BTreeSet;
 use alloc::vec::Vec;
 use core::fmt::Display;
 
-use crate::internal_bitcode::instructions::instruction;
+use crate::internal_bitcode::instructions::instruction::Instruction;
 
 /// Basic block ID.
 pub type BasicBlockID = usize;
@@ -18,7 +18,7 @@ pub struct BasicBlock {
     /// Basic Block ID.
     pub(crate) id: BasicBlockID,
     /// List of instructions.
-    pub instructions: Vec<instruction::InstructionIndex>,
+    pub instructions: Vec<Instruction>,
     /// List of (direct) preceding basic blocks.
     pub(crate) predecessors: BTreeSet<BasicBlockID>,
     /// List of (direct) succeeding basic blocks.

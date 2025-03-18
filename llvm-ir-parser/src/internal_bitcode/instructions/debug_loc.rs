@@ -14,7 +14,7 @@ use crate::parser::bitcode_reader;
 /// Debug location (pseudo-)instruction instruction
 ///
 /// The `debugLoc` instruction is used to indicate a debugging location.
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DebugLoc {}
 
 impl<'a> ProcessRecord<DebugLoc> for bitcode_reader::BitcodeReader<'a> {
@@ -33,8 +33,8 @@ impl<'a> ProcessRecord<DebugLoc> for bitcode_reader::BitcodeReader<'a> {
         record: record::UnabbreviatedRecord,
     ) -> Result<core::marker::PhantomData<DebugLoc>, error::ParserError> {
         /* Get surrounding function */
-        let function = match bitcode.functions.get(self.current_function_idx) {
-            Some(function) => function.clone(),
+        let mut function = match bitcode.functions.get(self.current_function_idx) {
+            Some(function) => function.as_mut(),
             None => {
                 let error = error::ParserError::UnknownFunction;
                 log::error!("Unable to find invoking function of call: {}", error);
@@ -44,8 +44,7 @@ impl<'a> ProcessRecord<DebugLoc> for bitcode_reader::BitcodeReader<'a> {
         };
 
         /* Get current instruction */
-        let instruction_idx = function.as_ref().last_instruction().unwrap();
-        let instruction = &mut bitcode.instructions[instruction_idx];
+        let instruction = function.last_instruction_mut().unwrap();
 
         /* Check for DebugLocAgain: Repeating last instruction */
         if record.code == codes::opcode::FunctionCode::DebugLocAgain as usize {

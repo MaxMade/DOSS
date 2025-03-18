@@ -36,7 +36,7 @@ use crate::internal_bitcode::program_counter::ProgramCounter;
 ///            <ty>|<fnty> <fnptrval>(<function args>) [fn attrs] [ operand bundles ]
 /// ```
 /// See [`call` Instruction](https://llvm.org/docs/LangRef.html#call-instruction).
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Call {
     /// *Internal* program counter.
     pub(crate) pc: program_counter::PC,
@@ -408,12 +408,12 @@ impl<'a> ProcessRecord<Call> for bitcode_reader::BitcodeReader<'a> {
             if let operand::Operand::Constant(constant_idx) = &*parameter_operand.clone().as_ref() {
                 let constant = bitcode.constants.get(*constant_idx);
                 if let constant::Constant::CeCast { .. } = constant {
-                    let cast_instruction_idx = match self.convert_implicit_cast(
+                    let instruction = match self.convert_implicit_cast(
                         bitcode,
                         *constant_idx,
                         parameter_ty.clone(),
                     ) {
-                        Ok(cast_instruction_idx) => cast_instruction_idx,
+                        Ok(instruction) => instruction,
                         Err(error) => {
                             log::error!(
                                 "Unable to convert constant cast to explicit cast instruction: {}",
@@ -424,14 +424,15 @@ impl<'a> ProcessRecord<Call> for bitcode_reader::BitcodeReader<'a> {
                         }
                     };
 
-                    let cast_instruction = bitcode.instructions.get(cast_instruction_idx);
-                    match cast_instruction {
+                    match &instruction {
                         instruction::Instruction::CastOp(cast_instruction) => {
                             /* Update parameter */
                             *parameter_operand = cast_instruction.dst_operand.clone();
                         }
                         _ => panic!("Result of Bitcode::convert_implicit_cast must be CastOp"),
                     };
+
+                    function.as_mut().add_instruction(instruction);
                 }
             }
         }
@@ -446,10 +447,8 @@ impl<'a> ProcessRecord<Call> for bitcode_reader::BitcodeReader<'a> {
             if let operand::Operand::Constant(constant_idx) = &*parameter_operand.clone().as_ref() {
                 let constant = bitcode.constants.get(*constant_idx);
                 if let constant::Constant::CeInboundsGep { .. } = constant {
-                    let gep_instruction_idx = match self
-                        .convert_implicit_gep(bitcode, *constant_idx)
-                    {
-                        Ok(gep_instruction_idx) => gep_instruction_idx,
+                    let instruction = match self.convert_implicit_gep(bitcode, *constant_idx) {
+                        Ok(instruction) => instruction,
                         Err(error) => {
                             log::error!(
                                     "Unable to convert constant inbounds getelementptr to explicit getelementptr instruction: {}",
@@ -460,8 +459,7 @@ impl<'a> ProcessRecord<Call> for bitcode_reader::BitcodeReader<'a> {
                         }
                     };
 
-                    let gep_instruction = bitcode.instructions.get(gep_instruction_idx);
-                    match gep_instruction {
+                    match &instruction {
                         instruction::Instruction::Gep(gep_instruction) => {
                             /* Update parameter */
                             *parameter_operand = gep_instruction.dst_operand.clone();
@@ -470,6 +468,8 @@ impl<'a> ProcessRecord<Call> for bitcode_reader::BitcodeReader<'a> {
                             panic!("Result of Bitcode::convert_implicit_gep must be getelementptr")
                         }
                     };
+
+                    function.as_mut().add_instruction(instruction);
                 }
             }
         }
@@ -523,8 +523,7 @@ impl<'a> ProcessRecord<Call> for bitcode_reader::BitcodeReader<'a> {
         });
         log::debug!("{}", call);
 
-        let index = bitcode.instructions.add(call);
-        function.as_mut().add_instruction(bitcode, index);
+        function.as_mut().add_instruction(call);
 
         return Ok(PhantomData::default());
     }

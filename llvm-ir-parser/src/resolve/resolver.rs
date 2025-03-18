@@ -18,7 +18,7 @@ use crate::internal_bitcode::blocks::metadata::MetadataIndex;
 use crate::internal_bitcode::blocks::r#type::Type as InternalType;
 use crate::internal_bitcode::blocks::r#type::TypeInternalRef;
 use crate::internal_bitcode::blocks::section_name::SectionNameIndex;
-use crate::internal_bitcode::instructions::instruction::InstructionIndex;
+use crate::internal_bitcode::instructions::instruction::Instruction as InternalInstruction;
 use crate::internal_bitcode::local_variable::LocalVariableIndex;
 use crate::internal_bitcode::operand::OperandInternalRef;
 
@@ -77,8 +77,6 @@ pub struct BitcodeResolver {
 
     pub(in crate::resolve) global_variables: BTreeMap<GlobalVariableIndex, GlobalVariableRef>,
 
-    pub(in crate::resolve) instructions: BTreeMap<InstructionIndex, InstructionRef>,
-
     pub(in crate::resolve) local_variables: BTreeMap<LocalVariableIndex, LocalVariableRef>,
 
     pub(in crate::resolve) metadata: BTreeMap<MetadataIndex, MetadataRef>,
@@ -98,7 +96,6 @@ impl BitcodeResolver {
             functions: BTreeMap::new(),
             function_operands: BTreeMap::new(),
             global_variables: BTreeMap::new(),
-            instructions: BTreeMap::new(),
             local_variables: BTreeMap::new(),
             metadata: BTreeMap::new(),
             metadata_ids: BTreeMap::new(),
@@ -136,13 +133,6 @@ impl BitcodeResolver {
         for function in internal_bitcode.functions.iter() {
             self.resolve_function_operand(&internal_bitcode, function.clone());
         }
-
-        let mut instructions = Vec::with_capacity(internal_bitcode.instructions.num_elements());
-        internal_bitcode.instructions.for_each(|index, _| {
-            let instruction = self.resolve_instruction(&internal_bitcode, index);
-            instructions.push(instruction);
-        });
-        internal_bitcode.instructions.clear();
 
         let assembler: Vec<_> = internal_bitcode
             .assembler
@@ -210,7 +200,6 @@ impl BitcodeResolver {
             global_variables,
             functions,
             declared_functions,
-            instructions,
             constants,
             metadata,
             named_metadata,
@@ -299,13 +288,9 @@ impl BitcodeResolver {
     pub fn resolve_instruction(
         &mut self,
         internal_bitcode: &InternalBitcode,
-        index: InstructionIndex,
+        internal_instruction: &InternalInstruction,
     ) -> InstructionRef {
-        if let Some(reference) = self.instructions.get(&index) {
-            return reference.clone();
-        }
-
-        return self.create_and_resolve_instruction(internal_bitcode, index);
+        return self.create_and_resolve_instruction(internal_bitcode, internal_instruction);
     }
 
     /// Resolve `LocalVariableInternalRef`.

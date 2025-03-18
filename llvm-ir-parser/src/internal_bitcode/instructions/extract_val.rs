@@ -34,7 +34,7 @@ use crate::internal_bitcode::program_counter::ProgramCounter;
 /// ```
 ///
 /// See [`extractvalue` Instruction](https://llvm.org/docs/LangRef.html#extractvalue-instruction).
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ExtractValue {
     /// *Internal* program counter.
     pub(crate) pc: program_counter::PC,
@@ -289,8 +289,7 @@ impl<'a> ProcessRecord<ExtractValue> for bitcode_reader::BitcodeReader<'a> {
         });
         log::debug!("{}", extractvalue);
 
-        let index = bitcode.instructions.add(extractvalue);
-        function.as_mut().add_instruction(bitcode, index);
+        function.as_mut().add_instruction(extractvalue);
 
         return Ok(PhantomData::default());
     }

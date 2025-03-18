@@ -35,7 +35,7 @@ use crate::internal_bitcode::program_counter::ProgramCounter;
 /// ```
 ///
 /// See [`phi` Instruction](https://llvm.org/docs/LangRef.html#phi-instruction).
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Phi {
     /// *Internal* program counter.
     pub(crate) pc: program_counter::PC,
@@ -292,8 +292,7 @@ impl<'a> ProcessRecord<Phi> for bitcode_reader::BitcodeReader<'a> {
         });
         log::debug!("{} (XXX: source operands will be resolved later)", phi);
 
-        let index = bitcode.instructions.add(phi);
-        function.as_mut().add_instruction(bitcode, index);
+        function.as_mut().add_instruction(phi);
 
         return Ok(PhantomData::default());
     }

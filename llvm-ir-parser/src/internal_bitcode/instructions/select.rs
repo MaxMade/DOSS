@@ -33,7 +33,7 @@ use crate::internal_bitcode::program_counter::ProgramCounter;
 /// ```
 ///
 /// See [`select` Instruction](https://llvm.org/docs/LangRef.html#select-instruction).
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Select {
     /// *Internal* program counter.
     pub(crate) pc: program_counter::PC,
@@ -288,8 +288,7 @@ impl<'a> ProcessRecord<Select> for bitcode_reader::BitcodeReader<'a> {
         });
         log::debug!("{}", select);
 
-        let index = bitcode.instructions.add(select);
-        function.as_mut().add_instruction(bitcode, index);
+        function.as_mut().add_instruction(select);
 
         return Ok(PhantomData::default());
     }

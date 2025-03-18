@@ -36,7 +36,7 @@ use crate::internal_bitcode::program_counter::ProgramCounter;
 /// ```
 ///
 /// See [`switch` Instruction](https://llvm.org/docs/LangRef.html#switch-instruction).
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Switch {
     /// *Internal* program counter.
     pub(crate) pc: program_counter::PC,
@@ -284,8 +284,7 @@ impl<'a> ProcessRecord<Switch> for bitcode_reader::BitcodeReader<'a> {
             }
         };
 
-        let index = bitcode.instructions.add(switch);
-        function.as_mut().add_instruction(bitcode, index);
+        function.as_mut().add_instruction(switch);
 
         return Ok(PhantomData::default());
     }

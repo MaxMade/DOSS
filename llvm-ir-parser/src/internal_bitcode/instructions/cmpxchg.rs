@@ -35,7 +35,7 @@ use crate::internal_bitcode::program_counter::ProgramCounter;
 /// ```
 ///
 /// See [`cmpxchg` Instruction](https://llvm.org/docs/LangRef.html#cmpxchg-instruction).
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CompareExchange {
     /// *Internal* program counter.
     pub(crate) pc: program_counter::PC,
@@ -412,8 +412,7 @@ impl<'a> ProcessRecord<CompareExchange> for bitcode_reader::BitcodeReader<'a> {
         });
         log::debug!("{}", cmpxchg);
 
-        let index = bitcode.instructions.add(cmpxchg);
-        function.as_mut().add_instruction(bitcode, index);
+        function.as_mut().add_instruction(cmpxchg);
 
         return Ok(PhantomData::default());
     }

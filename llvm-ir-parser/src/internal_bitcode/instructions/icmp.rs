@@ -34,7 +34,7 @@ use crate::internal_bitcode::program_counter::ProgramCounter;
 /// ```
 ///
 /// See [`icmp` Instruction](https://llvm.org/docs/LangRef.html#icmp-instruction).
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ICmp {
     /// *Internal* program counter.
     pub(crate) pc: program_counter::PC,
@@ -294,8 +294,7 @@ impl<'a> ProcessRecord<ICmp> for bitcode_reader::BitcodeReader<'a> {
         });
         log::debug!("{}", icmp);
 
-        let index = bitcode.instructions.add(icmp);
-        function.as_mut().add_instruction(bitcode, index);
+        function.as_mut().add_instruction(icmp);
 
         return Ok(PhantomData::default());
     }
