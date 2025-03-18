@@ -12,7 +12,7 @@ use alloc::vec::Vec;
 /// Index to element of type `T` belonging to [`Storage<T>`]
 #[derive(Debug)]
 pub struct Index<T> {
-    index: usize,
+    index: u32,
     phanton: PhantomData<T>,
 }
 
@@ -61,7 +61,7 @@ impl<T> Index<T> {
     /// reposibility of programmer to ensure this property.
     pub unsafe fn from_raw(index: usize) -> Self {
         Self {
-            index,
+            index: u32::try_from(index).unwrap(),
             phanton: PhantomData,
         }
     }
@@ -69,7 +69,7 @@ impl<T> Index<T> {
 
 impl<T> Into<usize> for Index<T> {
     fn into(self) -> usize {
-        self.index
+        usize::try_from(self.index).unwrap()
     }
 }
 
@@ -93,7 +93,7 @@ impl<T> Storage<T> {
         let index = self.0.len();
         self.0.push(t);
         Index {
-            index,
+            index: u32::try_from(index).unwrap(),
             phanton: PhantomData,
         }
     }
@@ -110,12 +110,12 @@ impl<T> Storage<T> {
 
     /// Get shared reference to element using [`Index`].
     pub fn get(&self, reference: Index<T>) -> &T {
-        &self.0[reference.index]
+        &self.0[usize::try_from(reference.index).unwrap()]
     }
 
     /// Get exclusive reference to element using [`Index`].
     pub fn get_mut(&mut self, reference: Index<T>) -> &mut T {
-        &mut self.0[reference.index]
+        &mut self.0[usize::try_from(reference.index).unwrap()]
     }
 
     /// Get number of elements.
@@ -131,7 +131,7 @@ impl<T> Storage<T> {
         let mut f = f;
         for (index, element) in self.iter().enumerate() {
             let reference = Index {
-                index,
+                index: u32::try_from(index).unwrap(),
                 phanton: PhantomData,
             };
             f(reference, element);
@@ -146,7 +146,7 @@ impl<T> Storage<T> {
         let mut f = f;
         for (index, element) in self.iter_mut().enumerate() {
             let reference = Index {
-                index,
+                index: u32::try_from(index).unwrap(),
                 phanton: PhantomData,
             };
             f(reference, element);
@@ -163,13 +163,13 @@ impl<T> core::ops::Index<Index<T>> for Storage<T> {
     type Output = T;
 
     fn index(&self, reference: Index<T>) -> &Self::Output {
-        &self.0[reference.index]
+        &self.0[usize::try_from(reference.index).unwrap()]
     }
 }
 
 impl<T> core::ops::IndexMut<Index<T>> for Storage<T> {
     fn index_mut(&mut self, reference: Index<T>) -> &mut Self::Output {
-        &mut self.0[reference.index]
+        &mut self.0[usize::try_from(reference.index).unwrap()]
     }
 }
 
