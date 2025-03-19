@@ -796,7 +796,7 @@ pub mod freestanding {
         FREESTANDING_LOGGER.disable();
         let raw_bitcode = bitcode().unwrap();
         let bit_reader = BitReader::new(raw_bitcode);
-        let mut bitcode_reader = BitcodeReader::new(bit_reader, false);
+        let mut bitcode_reader = BitcodeReader::new(bit_reader, true);
         let bitcode = bitcode_reader.parse().expect("Unable to parse bitcode");
         FREESTANDING_LOGGER.enable();
 
