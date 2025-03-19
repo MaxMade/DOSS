@@ -1191,17 +1191,29 @@ impl LoweringPass {
                     file, directory, ..
                 } = &*file.as_ref()
                 {
-                    if let (
-                        LLVMMetadata::String { string: directory },
-                        LLVMMetadata::String { string: file },
-                    ) = (&*directory.as_ref(), &*file.as_ref())
-                    {
-                        let file = alloc::format!("{}/{}", directory, file);
-                        return state
-                            .debug_info
-                            .as_mut()
-                            .unwrap()
-                            .create_location(file, *line, *column);
+                    match (
+                        directory.as_ref().map(|dir| &*dir.as_ref()),
+                        &*file.as_ref(),
+                    ) {
+                        (None, LLVMMetadata::String { string: file }) => {
+                            return state.debug_info.as_mut().unwrap().create_location(
+                                file.clone(),
+                                *line,
+                                *column,
+                            );
+                        }
+                        (
+                            Some(LLVMMetadata::String { string: directory }),
+                            LLVMMetadata::String { string: file },
+                        ) => {
+                            let file = alloc::format!("{}/{}", directory, file);
+                            return state
+                                .debug_info
+                                .as_mut()
+                                .unwrap()
+                                .create_location(file, *line, *column);
+                        }
+                        _ => { /* Nothing to do here! */ }
                     }
                 }
             }
@@ -1212,17 +1224,29 @@ impl LoweringPass {
                     file, directory, ..
                 } = &*file.as_ref()
                 {
-                    if let (
-                        LLVMMetadata::String { string: directory },
-                        LLVMMetadata::String { string: file },
-                    ) = (&*directory.as_ref(), &*file.as_ref())
-                    {
-                        let file = alloc::format!("{}/{}", directory, file);
-                        return state
-                            .debug_info
-                            .as_mut()
-                            .unwrap()
-                            .create_location(file, *line, *column);
+                    match (
+                        directory.as_ref().map(|dir| &*dir.as_ref()),
+                        &*file.as_ref(),
+                    ) {
+                        (None, LLVMMetadata::String { string: file }) => {
+                            return state.debug_info.as_mut().unwrap().create_location(
+                                file.clone(),
+                                *line,
+                                *column,
+                            );
+                        }
+                        (
+                            Some(LLVMMetadata::String { string: directory }),
+                            LLVMMetadata::String { string: file },
+                        ) => {
+                            let file = alloc::format!("{}/{}", directory, file);
+                            return state
+                                .debug_info
+                                .as_mut()
+                                .unwrap()
+                                .create_location(file, *line, *column);
+                        }
+                        _ => { /* Nothing to do here! */ }
                     }
                 }
             }
@@ -1234,17 +1258,29 @@ impl LoweringPass {
                 file, directory, ..
             } = &*scope.as_ref()
             {
-                if let (
-                    LLVMMetadata::String { string: directory },
-                    LLVMMetadata::String { string: file },
-                ) = (&*directory.as_ref(), &*file.as_ref())
-                {
-                    let file = alloc::format!("{}/{}", directory, file);
-                    return state
-                        .debug_info
-                        .as_mut()
-                        .unwrap()
-                        .create_location(file, *line, 0);
+                match (
+                    directory.as_ref().map(|dir| &*dir.as_ref()),
+                    &*file.as_ref(),
+                ) {
+                    (None, LLVMMetadata::String { string: file }) => {
+                        return state.debug_info.as_mut().unwrap().create_location(
+                            file.clone(),
+                            *line,
+                            0,
+                        );
+                    }
+                    (
+                        Some(LLVMMetadata::String { string: directory }),
+                        LLVMMetadata::String { string: file },
+                    ) => {
+                        let file = alloc::format!("{}/{}", directory, file);
+                        return state
+                            .debug_info
+                            .as_mut()
+                            .unwrap()
+                            .create_location(file, *line, 0);
+                    }
+                    _ => { /* Nothing to do here! */ }
                 }
             }
         }
