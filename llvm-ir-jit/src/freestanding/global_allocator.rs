@@ -3,10 +3,10 @@
 use core::alloc::{GlobalAlloc, Layout};
 use core::ffi::c_void;
 use core::ptr::{self, NonNull};
+use core::slice;
 use core::sync::atomic::{AtomicPtr, AtomicUsize, Ordering as AtomicOrdering};
 
-use buddy_system_allocator::LockedHeap;
-
+use crate::freestanding::slab_allocator::SlabAllocator;
 use crate::jit::callbacks::Callbacks;
 use crate::jit::freestanding_callbacks::FreestandingCallbacks;
 use crate::utils::addr::Address;
@@ -17,7 +17,7 @@ pub static HEAP: Heap = Heap::new();
 
 /// Global allocator for freestanding binaries/libraries.
 pub struct Heap {
-    internal: LockedHeap<32>,
+    internal: SlabAllocator,
     mem: AtomicPtr<c_void>,
     size: AtomicUsize,
 }
@@ -26,7 +26,7 @@ impl Heap {
     /// Create a new [`Heap`] instance.
     pub const fn new() -> Self {
         Self {
-            internal: LockedHeap::new(),
+            internal: SlabAllocator::new(),
             mem: AtomicPtr::new(ptr::null_mut()),
             size: AtomicUsize::new(0),
         }
@@ -34,9 +34,10 @@ impl Heap {
 
     /// Initialize [`Heap`] using memory range `[mem, mem + size[`
     pub fn initialize(&self, mem: NonNull<c_void>, size: usize) {
-        let mut internal = self.internal.lock();
-
-        unsafe { internal.init(mem.as_ptr() as usize, size) };
+        unsafe {
+            let slice = slice::from_raw_parts(mem.as_ptr().cast(), size);
+            self.internal.initialize(slice)
+        };
 
         self.mem.store(mem.as_ptr(), AtomicOrdering::Release);
         self.size.store(size, AtomicOrdering::Release);
