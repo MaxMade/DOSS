@@ -1,5 +1,5 @@
 [alias]
-build-freestanding  = "build --lib --no-default-features --features freestanding --target ./x86_64-freestanding.json -Z build-std=core,alloc,compiler_builtins"
+build-freestanding  = "build --lib --no-default-features --features freestanding --target ./x86_64-freestanding.json -Z build-std=core,alloc,compiler_builtins -Z build-std-features=compiler-builtins-mem"
 
 [env]
 CFLAGS = "-mno-red-zone -mno-mmx -mno-sse -mno-sse2 -ffreestanding -fno-stack-protector"
