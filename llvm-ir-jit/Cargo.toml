@@ -34,6 +34,9 @@ freestanding = [ "dep:buddy_system_allocator" ]
 
 [profile.dev]
 panic = "abort"
+opt-level = 1
+debug-assertions = false
+overflow-checks = false
 
 [profile.release]
 panic = "abort"
