@@ -750,8 +750,8 @@ impl DumpIR for Metadata {
                 if let Some(address_space) = address_space {
                     write!(writer, "address_space: {}, ", address_space).unwrap();
                 }
-                if let Some(annotations) = annotations {
-                    log::warn!("Ignore annotations \"{}\"", annotations);
+                if let Some(_) = annotations {
+                    // TODO: Ignore annotations
                 }
                 write!(writer, "tag: {}", tag).unwrap();
                 writeln!(writer, ")").unwrap();
@@ -812,8 +812,8 @@ impl DumpIR for Metadata {
                 if *alignment != 0 {
                     write!(writer, "alignment: {}, ", alignment).unwrap();
                 }
-                if let Some(annotations) = annotations {
-                    log::warn!("Ignore annotations \"{}\"", annotations);
+                if let Some(_) = annotations {
+                    // TODO: Ignore annotations
                 }
                 write!(writer, "line: {}", line).unwrap();
                 writeln!(writer, ")").unwrap();
@@ -959,8 +959,8 @@ impl DumpIR for Metadata {
                 if let Some(identifier) = identifier {
                     write!(writer, "identifier: {}, ", identifier).unwrap();
                 }
-                if let Some(annotations) = annotations {
-                    log::warn!("Ignore annotations \"{}\"", annotations);
+                if let Some(_) = annotations {
+                    // TODO: Ignore annotations
                 }
                 write!(writer, "tag: {}", tag).unwrap();
                 writeln!(writer, ")").unwrap();
@@ -1035,8 +1035,8 @@ impl DumpIR for Metadata {
                 if *alignment != 0 {
                     write!(writer, "align: {}, ", alignment).unwrap();
                 }
-                if let Some(annotations) = annotations {
-                    log::warn!("Ignore annotations \"{}\"", annotations);
+                if let Some(_) = annotations {
+                    // TODO: Ignore annotations
                 }
                 write!(writer, "isLocal: {},", local).unwrap();
                 write!(writer, "isDefinition: {}", definition).unwrap();
@@ -1330,8 +1330,8 @@ impl Display for Metadata {
                 if let Some(address_space) = address_space {
                     write!(f, "address_space: {}, ", address_space)?;
                 }
-                if let Some(annotations) = annotations {
-                    log::warn!("Ignore annotations \"{}\"", annotations);
+                if let Some(_) = annotations {
+                    // TODO: Ignore annotations
                 }
                 write!(f, "tag: {}", tag)?;
                 write!(f, ")")
@@ -1392,8 +1392,8 @@ impl Display for Metadata {
                 if *alignment != 0 {
                     write!(f, "alignment: {}, ", alignment)?;
                 }
-                if let Some(annotations) = annotations {
-                    log::warn!("Ignore annotations \"{}\"", annotations);
+                if let Some(_) = annotations {
+                    // TODO: Ignore annotations
                 }
                 write!(f, "line: {}", line)?;
                 write!(f, ")")
@@ -1539,8 +1539,8 @@ impl Display for Metadata {
                 if let Some(identifier) = identifier {
                     write!(f, "identifier: {}, ", identifier)?;
                 }
-                if let Some(annotations) = annotations {
-                    log::warn!("Ignore annotations \"{}\"", annotations);
+                if let Some(_) = annotations {
+                    // TODO: Ignore annotations
                 }
                 write!(f, "tag: {}", tag).unwrap();
                 write!(f, ")")
@@ -1606,8 +1606,8 @@ impl Display for Metadata {
                 if *alignment != 0 {
                     write!(f, "align: {}", alignment)?;
                 }
-                if let Some(annotations) = annotations {
-                    log::warn!("Ignore annotations \"{}\"", annotations);
+                if let Some(_) = annotations {
+                    // TODO: Ignore annotations
                 }
                 write!(f, "isLocal: {}, ", local)?;
                 write!(f, "isDefinition: {}", definition)?;

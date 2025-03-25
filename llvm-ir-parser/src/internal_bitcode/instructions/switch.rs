@@ -185,7 +185,7 @@ impl<'a> ProcessRecord<Switch> for bitcode_reader::BitcodeReader<'a> {
             Some(operand_ty) => *operand_ty,
             None => {
                 let error = error::ParserError::InvalidRecordOperandNumber;
-                log::warn!(
+                log::error!(
                     "Unable to parse operand type of switch instruction: {}",
                     error
                 );
@@ -198,7 +198,7 @@ impl<'a> ProcessRecord<Switch> for bitcode_reader::BitcodeReader<'a> {
             Some(operand_ty) => operand_ty,
             None => {
                 let error = error::ParserError::UnknownType;
-                log::warn!(
+                log::error!(
                     "Unable to parse operand type of switch instruction: {}",
                     error
                 );
@@ -212,7 +212,7 @@ impl<'a> ProcessRecord<Switch> for bitcode_reader::BitcodeReader<'a> {
             Some(condition) => *condition,
             None => {
                 let error = error::ParserError::InvalidRecordOperandNumber;
-                log::warn!("Unable to parse condition of switch instruction: {}", error);
+                log::error!("Unable to parse condition of switch instruction: {}", error);
 
                 return Err(error);
             }
