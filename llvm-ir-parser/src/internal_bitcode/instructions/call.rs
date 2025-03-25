@@ -206,7 +206,7 @@ impl<'a> ProcessRecord<Call> for bitcode_reader::BitcodeReader<'a> {
         let function_idx = unsafe { Index::from_raw(self.current_function_idx) };
 
         /* TODO: Unknown record operand */
-        let value = match record.operands.get(0) {
+        let _ = match record.operands.get(0) {
             Some(value) => *value,
             None => {
                 let error = error::ParserError::InvalidRecordOperandNumber;
@@ -218,10 +218,6 @@ impl<'a> ProcessRecord<Call> for bitcode_reader::BitcodeReader<'a> {
                 return Err(error);
             }
         };
-        log::warn!(
-            "Unknown first record operand of call instruction: {}",
-            value
-        );
 
         /* Parse call_markers */
         let call_markers = match record.operands.get(1) {

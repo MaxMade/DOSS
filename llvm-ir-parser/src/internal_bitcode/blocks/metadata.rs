@@ -1294,7 +1294,8 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                 }
             }
             codes::metadata_code::MetadataCode::GlobalDeclAttachment => {
-                log::warn!("{} are currently unssupported!", code);
+                /* Nothing to do here! */
+                log::trace!("Ignoring {}", code);
             }
             codes::metadata_code::MetadataCode::GlobalVarExpr => todo!(),
             codes::metadata_code::MetadataCode::IndexOffset => {
@@ -2262,8 +2263,8 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
 
                 /* Operands: Unknown operands */
                 for i in 16..21 {
-                    if let Some(value) = record.operands.get(i) {
-                        log::warn!("Ignoring {}th operand of {}: {}!", i, code, value);
+                    if let Some(_) = record.operands.get(i) {
+                        // TODO: Handle (unknown) operands
                     }
                 }
 
@@ -2561,12 +2562,8 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                 };
                 let imported_entries = self.get_or_create_metadata(bitcode, imported_entries);
 
-                for (i, operand) in record.operands[14..].iter().enumerate() {
-                    log::warn!(
-                        "Ignoring operand {} (\"{}\") of metadata compile unit entry",
-                        14 + i,
-                        operand
-                    );
+                for _ in record.operands[14..].iter() {
+                    // TODO: Handle unknown operands
                 }
 
                 let metadata = Metadata::CompileUnit {
@@ -2686,12 +2683,8 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                 };
                 let ty = self.get_or_create_metadata(bitcode, ty);
 
-                for (i, operand) in record.operands[7..].iter().enumerate() {
-                    log::warn!(
-                        "Ignoring operand {} (\"{}\") of metadata subprogram entry",
-                        7 + i,
-                        operand
-                    );
+                for _ in record.operands[7..].iter() {
+                    // TODO: Handle unknown operands
                 }
 
                 let metadata = Metadata::Subprogram {
@@ -3124,7 +3117,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
             codes::metadata_code::MetadataCode::MacroFile => todo!(),
             codes::metadata_code::MetadataCode::Strings => todo!(),
             codes::metadata_code::MetadataCode::GlobalDeclAttachment => {
-                log::warn!("{} are currently unsupported!", code);
+                // TOOD: Handle GlobalDeclAttachment
             }
             codes::metadata_code::MetadataCode::GlobalVarExpr => {
                 /* Operand 0: Parse distinct */

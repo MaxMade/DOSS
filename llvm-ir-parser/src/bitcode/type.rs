@@ -261,11 +261,7 @@ impl Type {
                 16 => size_of::<i16>(),
                 32 => size_of::<i32>(),
                 64 => size_of::<i64>(),
-                x => {
-                    let size = x.next_power_of_two().checked_shr(3).unwrap_or(1);
-                    log::warn!("Rounded size of '{}': {}", self, size);
-                    size
-                }
+                x => x.next_power_of_two().checked_shr(3).unwrap_or(1),
             },
             Type::Pointer {
                 ty: _,
@@ -352,11 +348,7 @@ impl Type {
                 16 => align_of::<i16>(),
                 32 => align_of::<i32>(),
                 64 => align_of::<i64>(),
-                x => {
-                    let size = x.next_power_of_two().checked_shr(3).unwrap_or(1);
-                    log::warn!("Rounded alignment of '{}': {}", self, size);
-                    size
-                }
+                x => x.next_power_of_two().checked_shr(3).unwrap_or(1),
             },
             Type::Pointer {
                 ty: _,
