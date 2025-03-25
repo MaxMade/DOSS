@@ -347,7 +347,7 @@ impl<'a> ProcessRecord<Function> for bitcode_reader::BitcodeReader<'a> {
             Some(param_attr) => *param_attr,
             None => {
                 let error = error::ParserError::InvalidRecordOperandNumber;
-                log::warn!(
+                log::error!(
                     "Unable to read parameter attribute index of function entry: {}",
                     error
                 );
@@ -375,7 +375,7 @@ impl<'a> ProcessRecord<Function> for bitcode_reader::BitcodeReader<'a> {
             Some(section) => *section,
             None => {
                 let error = error::ParserError::InvalidRecordOperandNumber;
-                log::warn!("Unable to read section of function entry: {}", error);
+                log::error!("Unable to read section of function entry: {}", error);
 
                 return Err(error);
             }
@@ -606,30 +606,21 @@ impl<'a> ProcessRecord<Function> for bitcode_reader::BitcodeReader<'a> {
                                     .iter()
                                     .filter(|a| {
                                         if **a != attribute::Attribute::StructRet {
-                                            /* BUG: The `sret` attribute is currently ignored... */
-                                            log::warn!(
-                                                "TODO: The sret attribute is currently ignored!"
-                                            );
+                                            // TODO: The sret attribute is currently ignored!
                                             return true;
                                         }
                                         return false;
                                     })
                                     .filter(|a| {
                                         if **a != attribute::Attribute::ByRef {
-                                            /* BUG: The `byref` attribute is currently ignored... */
-                                            log::warn!(
-                                                "TODO: The byref attribute is currently ignored!"
-                                            );
+                                            // TODO: The byref attribute is currently ignored!
                                             return true;
                                         }
                                         return false;
                                     })
                                     .filter(|a| {
                                         if **a != attribute::Attribute::ByVal {
-                                            /* BUG: The `byval` attribute is currently ignored... */
-                                            log::warn!(
-                                                "TODO: The byval attribute is currently ignored!"
-                                            );
+                                            // TODO: The byval attribute is currently ignored!
                                             return true;
                                         }
                                         return false;
@@ -638,7 +629,7 @@ impl<'a> ProcessRecord<Function> for bitcode_reader::BitcodeReader<'a> {
                             );
                         }
                         attribute::AttributeGroupTarget::Type(_ty) => {
-                            log::warn!("Type Attributes are currently unsupported!")
+                            // TODO: Type Attributes are currently unsupported!
                         }
                     }
                 }

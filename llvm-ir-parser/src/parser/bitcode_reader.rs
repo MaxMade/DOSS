@@ -1094,7 +1094,7 @@ impl<'a> BitcodeReader<'a> {
             }
 
             codes::block_id::BlockID::ValueSymtab => {
-                log::warn!("TODO: Skipping value symtab: {}", record);
+                // TODO: Skipping value symtab
             }
             codes::block_id::BlockID::Metadata => {
                 if !self.ignore_metadata {
@@ -1110,7 +1110,7 @@ impl<'a> BitcodeReader<'a> {
             }
             codes::block_id::BlockID::MetadataAttachment => {
                 if !self.ignore_metadata {
-                    log::warn!("TODO: Skipping metadata attachment ID record: {}", record);
+                    // TODO: Skipping metadata attachment ID record
                 }
             }
 
@@ -1125,7 +1125,7 @@ impl<'a> BitcodeReader<'a> {
             }
 
             codes::block_id::BlockID::Uselist => {
-                log::warn!("TODO: Skipping use list record: {}", record);
+                // TODO: Skipping use list record
             }
             codes::block_id::BlockID::ModuleStrtab => {
                 todo!("TODO: process {} for module strtab", record)
@@ -1134,11 +1134,11 @@ impl<'a> BitcodeReader<'a> {
                 todo!("TODO: process {} for global value summary block", record)
             }
             codes::block_id::BlockID::OperandBundleTags => {
-                log::warn!("TODO: Skipping operand bundle tags record: {}", record)
+                // TODO: Skipping operand bundle tags record
             }
             codes::block_id::BlockID::MetadataKind => {
                 if !self.ignore_metadata {
-                    log::warn!("TODO: Skipping metadata kind record: {}", record);
+                    // TODO: Skipping metadata kind record
                 }
             }
 
@@ -1153,10 +1153,7 @@ impl<'a> BitcodeReader<'a> {
             }
 
             codes::block_id::BlockID::FullLTOGlobalValSummary => {
-                log::warn!(
-                    "TODO: Skipping Full LTO global variable summary: {}",
-                    record
-                );
+                // TODO: Skipping Full LTO global variable summary
             }
             codes::block_id::BlockID::Symtab => {
                 let _: PhantomData<strtab::Strtab> = match self.process_record(bitcode, record) {
@@ -1168,10 +1165,10 @@ impl<'a> BitcodeReader<'a> {
                 };
             }
             codes::block_id::BlockID::SyncScopeNames => {
-                log::warn!("TODO: Skipping sync scope names: {}", record);
+                // TODO: Skipping sync scope names
             }
             codes::block_id::BlockID::Unknown => {
-                log::warn!("Skipping unknown record: {}", record);
+                // Skipping unknown record
             }
         }
 

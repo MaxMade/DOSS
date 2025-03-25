@@ -265,7 +265,7 @@ impl<'a> ProcessRecord<GlobalVariable> for bitcode_reader::BitcodeReader<'a> {
             Some(alignment) => *alignment,
             None => {
                 let error = error::ParserError::InvalidRecordOperandNumber;
-                log::warn!(
+                log::error!(
                     "Unable to read alignment of global variable entry: {}",
                     error
                 );
@@ -279,7 +279,7 @@ impl<'a> ProcessRecord<GlobalVariable> for bitcode_reader::BitcodeReader<'a> {
             Some(raw_section_idx) => *raw_section_idx,
             None => {
                 let error = error::ParserError::InvalidRecordOperandNumber;
-                log::warn!("Unable to read section of global variable entry: {}", error);
+                log::error!("Unable to read section of global variable entry: {}", error);
 
                 return Err(error);
             }
@@ -372,8 +372,7 @@ impl<'a> ProcessRecord<GlobalVariable> for bitcode_reader::BitcodeReader<'a> {
         /* Try to parse comdat_id */
         let comdat_id = record.operands.get(12).cloned();
 
-        /* XXX: Ignore attributes */
-        log::warn!("Potentially ignoring `attributes` field of global variable!");
+        // TODO: Potentially ignoring `attributes` field of global variable!
 
         /* Try to parse preemptionspecifier */
         let preemptionspecifier = match record.operands.get(15) {
@@ -651,7 +650,7 @@ impl<'a> ProcessRecord<GlobalVariable> for bitcode_reader::BitcodeReader<'a> {
             Some(alignment) => alignment,
             None => {
                 let error = error::ParserError::InvalidRecordOperandNumber;
-                log::warn!(
+                log::error!(
                     "Unable to read alignment of global variable entry: {}",
                     error
                 );
@@ -685,7 +684,7 @@ impl<'a> ProcessRecord<GlobalVariable> for bitcode_reader::BitcodeReader<'a> {
             Some(section_idx) => section_idx,
             None => {
                 let error = error::ParserError::InvalidRecordOperandNumber;
-                log::warn!("Unable to read section of global variable entry: {}", error);
+                log::error!("Unable to read section of global variable entry: {}", error);
 
                 return Err(error);
             }
@@ -704,19 +703,9 @@ impl<'a> ProcessRecord<GlobalVariable> for bitcode_reader::BitcodeReader<'a> {
         };
         let section_name = match raw_section_idx {
             0 => None,
-            // _ => match bitcode.section_names.get(section_idx) {
-            //     Some(section_name) => Some(section_name.clone()),
-            //     None => {
-            //         log::warn!("Unable to determine section name!");
-            //         None
-            //     }
-            // },
             _ => match raw_section_idx < bitcode.section_names.num_elements() {
                 true => unsafe { Some(SectionNameIndex::from_raw(raw_section_idx)) },
-                false => {
-                    log::warn!("Unable to determine section name!");
-                    None
-                }
+                false => None,
             },
         };
 
@@ -899,8 +888,7 @@ impl<'a> ProcessRecord<GlobalVariable> for bitcode_reader::BitcodeReader<'a> {
             None => None,
         };
 
-        /* XXX: Ignore attributes */
-        log::warn!("Potentially ignoring `attributes` field of global variable!");
+        // TODO: Potentially ignoring `attributes` field of global variable!
 
         /* Try to parse preemptionspecifier */
         let preemptionspecifier = match record.values.get(16) {

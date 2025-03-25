@@ -170,7 +170,7 @@ impl<'a> ProcessRecord<Select> for bitcode_reader::BitcodeReader<'a> {
             Some(true_operand) => *true_operand,
             None => {
                 let error = error::ParserError::InvalidRecordOperandNumber;
-                log::warn!(
+                log::error!(
                     "Unable to parse true operand of select instruction: {}",
                     error
                 );
@@ -197,7 +197,7 @@ impl<'a> ProcessRecord<Select> for bitcode_reader::BitcodeReader<'a> {
             Some(false_operand) => *false_operand,
             None => {
                 let error = error::ParserError::InvalidRecordOperandNumber;
-                log::warn!(
+                log::error!(
                     "Unable to parse false operand of select instruction: {}",
                     error
                 );
@@ -225,7 +225,7 @@ impl<'a> ProcessRecord<Select> for bitcode_reader::BitcodeReader<'a> {
             Some(condition_operand) => *condition_operand,
             None => {
                 let error = error::ParserError::InvalidRecordOperandNumber;
-                log::warn!(
+                log::error!(
                     "Unable to parse condition operand of select instruction: {}",
                     error
                 );
