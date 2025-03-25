@@ -21,7 +21,7 @@ use crate::utils::ticketlock::TicketLock;
 pub struct FreestandingAllocator<CBs: Callbacks + Send + Sync> {
     executable_buffer_allocator: TicketLock<BuddyAllocator<5, 16>>, /* Min. Size: 32 Bytes (2^5 Bytes), Max. Size: 65536 Bytes (2^16 Bytes) */
     read_only_buffer_allocator: TicketLock<BuddyAllocator<3, 16>>, /* Min. Size: 8 Bytes (2^3 Bytes), Max. Size: 65536 Bytes (2^16 Bytes) */
-    read_write_buffer_allocator: TicketLock<BuddyAllocator<3, 16>>, /* Min. Size: 8 Bytes (2^3 Bytes), Max. Size: 65536 Bytes (2^16 Bytes) */
+    read_write_buffer_allocator: TicketLock<BuddyAllocator<3, 29>>, /* Min. Size: 8 Bytes (2^3 Bytes), Max. Size: 536870912 Bytes (2^16 Bytes) */
 
     phantom: PhantomData<CBs>,
 }
@@ -119,7 +119,7 @@ impl<CBs: Callbacks + Send + Sync> Allocator for FreestandingAllocator<CBs> {
         };
 
         match self
-            .executable_buffer_allocator
+            .read_only_buffer_allocator
             .cs(|allocator| allocator.allocate(layout))
         {
             Ok(ptr) => {
@@ -129,7 +129,7 @@ impl<CBs: Callbacks + Send + Sync> Allocator for FreestandingAllocator<CBs> {
                         virt.cast(),
                         layout.size(),
                         layout.align(),
-                        Some(TargetBufferType::ExecutableBuffer),
+                        Some(TargetBufferType::ReadOnlyBuffer),
                     )
                 };
                 log::trace!("Allocated {}", buffer);
@@ -153,7 +153,7 @@ impl<CBs: Callbacks + Send + Sync> Allocator for FreestandingAllocator<CBs> {
 
     fn allocate_read_write_buffer(&self, layout: Layout) -> Result<WritableBuffer, AssemblerError> {
         match self
-            .executable_buffer_allocator
+            .read_write_buffer_allocator
             .cs(|allocator| allocator.allocate(layout))
         {
             Ok(ptr) => {
@@ -163,7 +163,7 @@ impl<CBs: Callbacks + Send + Sync> Allocator for FreestandingAllocator<CBs> {
                         ptr.cast(),
                         layout.size(),
                         layout.align(),
-                        Some(TargetBufferType::ExecutableBuffer),
+                        None,
                     )
                 };
                 log::trace!("Allocated {}", buffer);
