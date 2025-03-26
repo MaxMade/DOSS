@@ -1,6 +1,6 @@
 //! Abstraction of an address.
 
-use core::ptr::NonNull;
+use core::{fmt::Pointer, ptr::NonNull};
 
 /// Abstraction of an address.
 #[derive(Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -30,6 +30,12 @@ impl<T> Address<T> {
     /// Acquires the underlying `*mut` pointer.
     pub const fn as_ptr(self) -> *mut T {
         self.0 as _
+    }
+}
+
+impl<T> Pointer for Address<T> {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        write!(f, "{:p}", self.0)
     }
 }
 
