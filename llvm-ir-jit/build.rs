@@ -238,7 +238,7 @@ lazy_static! {{
     for symbol in imported_symbols.iter() {
         writeln!(
             file,
-            "\t\t(\"{}\", unsafe {{ Address::new({}) }}),",
+            "\t\t(\"{}\", unsafe {{ Address::new((&{} as *const *const c_void) as *const c_void) }}),",
             symbol, symbol
         )?;
     }
