@@ -36,9 +36,13 @@ extern "C" {
 }
 
 impl Callbacks for FreestandingCallbacks {
-    fn get_tid() -> TID {
-        let raw_tid = unsafe { u32::try_from(doss_get_tid()).unwrap() };
-        TID::new(raw_tid)
+    fn get_tid() -> Option<TID> {
+        unsafe {
+            match doss_get_tid() {
+                -1 => None,
+                raw_tid => Some(TID::new(u32::try_from(raw_tid).unwrap())),
+            }
+        }
     }
 
     fn putchar(c: char) {

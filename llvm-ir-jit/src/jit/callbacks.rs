@@ -38,7 +38,7 @@ impl TID {
 /// Callbacks for Just-in-Time compiler
 pub trait Callbacks {
     /// Gets thread ID.
-    fn get_tid() -> TID;
+    fn get_tid() -> Option<TID>;
 
     /// Output the character `c`, cast to an [`u8`].
     fn putchar(c: char);
