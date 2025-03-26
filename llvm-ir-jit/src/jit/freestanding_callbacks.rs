@@ -40,7 +40,7 @@ impl Callbacks for FreestandingCallbacks {
         unsafe {
             match doss_get_tid() {
                 -1 => None,
-                raw_tid => Some(TID::new(u32::try_from(raw_tid).unwrap())),
+                raw_tid => Some(TID::new(raw_tid as _)),
             }
         }
     }
