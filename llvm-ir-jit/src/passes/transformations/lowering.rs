@@ -2401,7 +2401,6 @@ impl Pass for LoweringPass {
                         lir_function.curr_basic_block_mut().add_phi(phi);
                     }
                     llvm_ir_parser::bitcode::instructions::instruction::Instruction::Switch(instruction) => {
-                        log::warn!("Unoptimized switch instruction");
                         let left_src = Self::resolve_operand(&mut state, compiler, compiler_state, instruction.condition.clone(), &mut lir_function);
 
                         let right_srcs: Vec<_> = instruction.values.iter().map(|operand| Self::resolve_operand(&mut state, compiler, compiler_state, operand.clone(), &mut lir_function)).zip(instruction.labels.iter()).collect();

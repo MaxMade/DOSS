@@ -827,6 +827,74 @@ pub mod freestanding {
                 if let Err(error) = jit.initialize_symbols() {
                     panic!("Unable to initialize symbols: {}", error);
                 };
+
+                for symbol in jit.compiler.symbols.iter() {
+                    // Skip every external symbol
+                    if symbol.external() {
+                        if !Compiler::is_callable_intrinsic(symbol) {
+                            continue;
+                        }
+                    }
+
+                    // Skip every non-function symbol
+                    if symbol.ty() != SymbolType::Function {
+                        continue;
+                    }
+
+                    log::info!("Compiling function {}", symbol.identifier());
+                    let symbol_id = symbol.id();
+
+                    // Get request GFP entry
+                    let request = jit
+                        .gfp
+                        .get_mut()
+                        .get_mut(&symbol_id)
+                        .unwrap()
+                        .try_compiling::<FreestandingCallbacks>();
+
+                    let cap_compile = match request {
+                        Ok(cap_compile) => cap_compile,
+                        _ => panic!(),
+                    };
+
+                    // Run compiler passes
+                    let state = match jit.compiler.run_passes(symbol.id()) {
+                        Ok(state) => state,
+                        Err(error) => {
+                            panic!(
+                                "Unable to compile function \"{}\": {}",
+                                symbol.identifier(),
+                                error
+                            );
+                        }
+                    };
+
+                    // Assemble function
+                    let buffer = match jit.assemble(state.assembly_function()) {
+                        Ok(addr) => addr,
+                        Err(error) => {
+                            panic!(
+                                "Unable to generate machine code for function \"{}\": {}",
+                                symbol.identifier(),
+                                error
+                            );
+                        }
+                    };
+
+                    jit.symbols
+                        .get_mut()
+                        .insert(symbol_id, buffer.get_start().into());
+
+                    if let Some(old_buffer) = jit
+                        .gfp
+                        .get_mut()
+                        .get_mut(&symbol_id)
+                        .unwrap()
+                        .finished_compiling(cap_compile, buffer)
+                    {
+                        jit.allocator.deallocate_executable_buffer(old_buffer);
+                    }
+                }
             })
         };
 
