@@ -82,6 +82,7 @@ impl BitcodeResolver {
             ret_ty: self.create_and_resolve_type(internal_declaration.ret_ty.clone()),
             calling_convention: internal_declaration.calling_convention.clone(),
             prototype: internal_declaration.prototype,
+            alignment: internal_declaration.alignment,
             linkage: internal_declaration.linkage.clone(),
             visibility: internal_declaration.visibility.clone(),
             unnamed_addr: internal_declaration.unnamed_addr.clone(),
@@ -112,6 +113,9 @@ impl BitcodeResolver {
                 .iter()
                 .map(|attribute| self.resolve_attribute(&attribute))
                 .collect(),
+            section: internal_declaration
+                .section
+                .map(|section| self.create_and_resolve_section_name(internal_bitcode, section)),
             metadata,
         });
 
@@ -195,6 +199,7 @@ impl BitcodeResolver {
                     ret_ty: self.create_and_resolve_type(internal_declaration.ret_ty.clone()),
                     calling_convention: internal_declaration.calling_convention.clone(),
                     prototype: internal_declaration.prototype,
+                    alignment: internal_declaration.alignment.clone(),
                     linkage: internal_declaration.linkage.clone(),
                     visibility: internal_declaration.visibility.clone(),
                     unnamed_addr: internal_declaration.unnamed_addr.clone(),
@@ -229,6 +234,9 @@ impl BitcodeResolver {
                         .iter()
                         .map(|attribute| self.resolve_attribute(&attribute))
                         .collect(),
+                    section: internal_declaration.section.map(|section| {
+                        self.create_and_resolve_section_name(internal_bitcode, section)
+                    }),
                     metadata,
                 };
 
