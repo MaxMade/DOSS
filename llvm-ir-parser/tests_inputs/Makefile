@@ -6,6 +6,7 @@ CFLAGS=-mno-mmx -mno-sse -mno-sse2
 
 C_SRCS = \
 	external_var \
+	function_alignment \
 	main_add_signed \
 	main_add_signed_overflow \
 	main_add_signed_underflow \
