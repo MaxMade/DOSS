@@ -7,6 +7,7 @@ use core::marker::PhantomData;
 use core::sync::atomic::Ordering as AtomicOrdering;
 
 use alloc::collections::btree_map::BTreeMap;
+use alloc::collections::btree_set::BTreeSet;
 use alloc::fmt;
 use alloc::format;
 use alloc::string::String;
@@ -72,6 +73,8 @@ pub struct JIT<CBs: Callbacks, Alloc: Allocator> {
     allocator: Alloc,
 
     symbols: TicketLock<BTreeMap<SymbolID, Address<c_void>>>,
+
+    mem_symbols: TicketLock<BTreeSet<SymbolID>>,
 
     gfp: TicketLock<BTreeMap<SymbolID, GFPEntry>>,
 
@@ -365,6 +368,36 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
         }
 
         Ok(())
+    }
+
+    fn initialize_mem_symbols(&mut self) {
+        if let Some(symbol) = self.compiler.symbols.get_by_identifier("doss_malloc") {
+            self.compiler.for_each_reachable_function_symbol_id(
+                symbol.id(),
+                |symbol_id, indirect| {
+                    log::trace!(
+                        "Found memory symbol \"{}\" (indirect reachable from doss_malloc: {})",
+                        self.compiler.symbols.get_by_id(symbol_id),
+                        indirect
+                    );
+                    self.mem_symbols.get_mut().insert(symbol_id);
+                },
+            );
+        };
+
+        if let Some(symbol) = self.compiler.symbols.get_by_identifier("doss_free") {
+            self.compiler.for_each_reachable_function_symbol_id(
+                symbol.id(),
+                |symbol_id, indirect| {
+                    log::trace!(
+                        "Found memory symbol \"{}\" (indirect reachable from doss_free: {})",
+                        self.compiler.symbols.get_by_id(symbol_id),
+                        indirect
+                    );
+                    self.mem_symbols.get_mut().insert(symbol_id);
+                },
+            );
+        };
     }
 
     fn assemble(&self, function: &Function) -> Result<ExecutableBuffer, JITError> {
@@ -668,12 +701,15 @@ pub mod userspace {
                     compiler,
                     allocator,
                     symbols: TicketLock::new(BTreeMap::new()),
+                    mem_symbols: TicketLock::new(BTreeSet::new()),
                     gfp: TicketLock::new(BTreeMap::new()),
                     global_symbols: TicketLock::new(BTreeMap::new()),
                     const_global_symbols: TicketLock::new(BTreeMap::new()),
                     gdb_interface: TicketLock::new(GDBInterface::new()),
                     phantom: PhantomData,
                 });
+
+                jit.initialize_mem_symbols();
 
                 if let Err(error) = jit.initialize_gfp() {
                     panic!(
@@ -810,12 +846,15 @@ pub mod freestanding {
                     compiler,
                     allocator,
                     symbols: TicketLock::new(BTreeMap::new()),
+                    mem_symbols: TicketLock::new(BTreeSet::new()),
                     gfp: TicketLock::new(BTreeMap::new()),
                     global_symbols: TicketLock::new(BTreeMap::new()),
                     const_global_symbols: TicketLock::new(BTreeMap::new()),
                     gdb_interface: TicketLock::new(GDBInterface::new()),
                     phantom: PhantomData,
                 });
+
+                jit.initialize_mem_symbols();
 
                 if let Err(error) = jit.initialize_gfp() {
                     panic!(

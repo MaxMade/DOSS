@@ -18,8 +18,8 @@ use crate::{
 
 use core::error::Error;
 
-use alloc::collections::BTreeSet;
 use alloc::fmt;
+use alloc::{collections::BTreeSet, vec};
 
 use crate::assembly::function::Function as AsmFunction;
 use crate::assembly::global_variable::GlobalVariable as AsmGlobalVariable;
@@ -41,7 +41,8 @@ use crate::passes::pass::PassError;
 use crate::passes::transformations::code_generation::CodeGenerationPass;
 use crate::passes::transformations::lowering::LoweringPass;
 
-use llvm_ir_parser::bitcode::bitcode::Bitcode;
+use llvm_ir_parser::bitcode::{bitcode::Bitcode, operand::Operand};
+use llvm_ir_parser::bitcode::{instructions::instruction::Instruction, r#type::Typed};
 
 /// Errors related to Ahead-of-Time compiling.
 #[derive(Debug)]
@@ -522,5 +523,110 @@ impl Compiler {
         }
 
         return true;
+    }
+
+    /// Execute `f` for every from `symbol` reachable function.
+    ///
+    /// Call `f` with the [`SymbolID`] of every from `symbol` reachable function symbol along with
+    /// a boolean flag whether symbol was reached indirectly.
+    pub fn for_each_reachable_function_symbol_id<Fn: FnMut(SymbolID, bool)>(
+        &self,
+        symbol: SymbolID,
+        f: Fn,
+    ) {
+        let mut f = f;
+        let caller_symbol_id = symbol;
+
+        let mut reachable = BTreeSet::new();
+        let mut indirect_reachable = BTreeSet::new();
+
+        reachable.insert(caller_symbol_id);
+        f(caller_symbol_id, false);
+
+        let mut working_set = vec![caller_symbol_id];
+
+        while let Some(caller_symbol_id) = working_set.pop() {
+            let indirect = indirect_reachable.contains(&caller_symbol_id);
+
+            // Get symbol
+            let symbol = self.symbols.get_by_id(caller_symbol_id);
+
+            // Try to find associated function (if declaration, skip entry)
+            let function = match self
+                .bitcode
+                .functions
+                .iter()
+                .find(|function| function.identifier == symbol.identifier())
+            {
+                Some(function) => function,
+                None => continue,
+            };
+
+            for basic_blocks in function.basic_blocks.iter() {
+                for instruction in basic_blocks.instructions.iter() {
+                    if let Instruction::Call(call) = &**instruction {
+                        match &call.func {
+                            Operand::Function(weak_reference) => {
+                                let callee = weak_reference.upgrade().unwrap();
+                                let callee_symbol =
+                                    match self.symbols.get_by_identifier(&callee.identifier) {
+                                        Some(callee_symbol) => callee_symbol,
+                                        None => continue,
+                                    };
+                                let callee_symbol_id = callee_symbol.id();
+
+                                let unprocessed = match indirect {
+                                    true => {
+                                        if !reachable.contains(&caller_symbol_id) {
+                                            indirect_reachable.insert(callee_symbol_id)
+                                        } else {
+                                            false
+                                        }
+                                    }
+                                    false => reachable.insert(callee_symbol_id),
+                                };
+
+                                if unprocessed {
+                                    f(callee_symbol_id, indirect);
+                                    working_set.push(callee_symbol_id);
+                                }
+                            }
+                            Operand::LocalVariable(_) | Operand::GlobalVariable(_) => {
+                                for callee in self.bitcode.functions.iter() {
+                                    if callee.fn_ty != call.ty {
+                                        continue;
+                                    }
+
+                                    let callee_symbol =
+                                        match self.symbols.get_by_identifier(&callee.identifier) {
+                                            Some(callee_symbol) => callee_symbol,
+                                            None => continue,
+                                        };
+                                    let callee_symbol_id = callee_symbol.id();
+
+                                    let unprocessed = match reachable.contains(&caller_symbol_id) {
+                                        true => false,
+                                        false => indirect_reachable.insert(callee_symbol_id),
+                                    };
+
+                                    if unprocessed {
+                                        f(callee_symbol_id, true);
+                                        working_set.push(callee_symbol_id);
+                                    }
+                                }
+                            }
+                            Operand::Constant(_) => {
+                                // Nothing to do here!
+                            }
+                            Operand::Metadata(_) => {
+                                // Nothing to do here!
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        assert!(reachable.is_disjoint(&indirect_reachable));
     }
 }
