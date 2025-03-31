@@ -990,3 +990,6 @@ parse_ir!(parse_ir_main_goto_label, main_goto_label, Some("dbg"));
 // compile_and_execute_ir!(validate_ir_main_bool_0, main_bool, None, &[], 0);
 // compile_and_execute_ir!(validate_ir_main_bool_1, main_bool, None, &["foo"], 1);
 parse_ir!(parse_ir_main_bool, main_bool, Some("dbg"));
+
+compile_and_execute_ir!(validate_ir_sections, sections, None, &[], 1);
+parse_ir!(parse_ir_sections, sections, Some("dbg"));
