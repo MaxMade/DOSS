@@ -7,6 +7,7 @@ use crate::internal_bitcode::bitcode::Bitcode;
 use crate::internal_bitcode::blocks::attribute;
 use crate::internal_bitcode::blocks::r#type as ty;
 use crate::internal_bitcode::blocks::r#type::InternalTyped;
+use crate::internal_bitcode::blocks::section_name::SectionNameIndex;
 use crate::internal_bitcode::instructions::instruction::Instruction;
 use crate::internal_bitcode::local_variable::LocalVariable;
 use crate::internal_bitcode::local_variable::LocalVariableIndex;
@@ -52,6 +53,8 @@ pub struct FunctionDeclaration {
     pub calling_convention: codes::calling_convention::CallingConventionCode,
     /// Function prototype flag.
     pub prototype: bool,
+    /// Alignment
+    pub alignment: usize,
     /// Linkage.
     pub linkage: codes::linkage_code::LinkageCode,
     /// Visibility.
@@ -64,6 +67,8 @@ pub struct FunctionDeclaration {
     pub compat: usize,
     /// preemption specifier.
     pub preemption_specifier: codes::preemption_specifier_code::PreemptionSpecifierCode,
+    /// Section Name index.
+    pub section: Option<SectionNameIndex>,
 
     /// Function attributes.
     pub attributes: Vec<attribute::Attribute>,
@@ -351,8 +356,22 @@ impl<'a> ProcessRecord<Function> for bitcode_reader::BitcodeReader<'a> {
             }
         };
 
+        /* Try to parse alignment */
+        let alignment = match record.operands.get(7) {
+            Some(alignment) => 1 << (alignment.saturating_sub(1)),
+            None => {
+                let error = error::ParserError::InvalidRecordOperandNumber;
+                log::warn!(
+                    "Unable to read parameter attribute index of function entry: {}",
+                    error
+                );
+
+                return Err(error);
+            }
+        };
+
         /* Try to parse section */
-        let _ = match record.operands.get(7) {
+        let section = match record.operands.get(8) {
             Some(section) => *section,
             None => {
                 let error = error::ParserError::InvalidRecordOperandNumber;
@@ -361,9 +380,13 @@ impl<'a> ProcessRecord<Function> for bitcode_reader::BitcodeReader<'a> {
                 return Err(error);
             }
         };
+        let section = match section {
+            0 => None,
+            idx => unsafe { Some(Index::from_raw(idx - 1)) },
+        };
 
         /* Try to parse visibility */
-        let visibility = match record.operands.get(8) {
+        let visibility = match record.operands.get(9) {
             Some(visibility) => *visibility,
             None => {
                 let error = error::ParserError::InvalidRecordOperandNumber;
@@ -388,7 +411,7 @@ impl<'a> ProcessRecord<Function> for bitcode_reader::BitcodeReader<'a> {
         };
 
         /* Try to parse garbage collector index (within MODULE_CODE_GCNAME entries) */
-        let _ = match record.operands.get(9) {
+        let _ = match record.operands.get(10) {
             Some(gc_idx) => *gc_idx,
             None => {
                 let error = error::ParserError::InvalidRecordOperandNumber;
@@ -402,7 +425,7 @@ impl<'a> ProcessRecord<Function> for bitcode_reader::BitcodeReader<'a> {
         };
 
         /* Try to parse unnamed address */
-        let unnamed_addr = match record.operands.get(10) {
+        let unnamed_addr = match record.operands.get(11) {
             Some(unnamed_addr) => *unnamed_addr,
             None => {
                 let error = error::ParserError::InvalidRecordOperandNumber;
@@ -427,7 +450,7 @@ impl<'a> ProcessRecord<Function> for bitcode_reader::BitcodeReader<'a> {
         };
 
         /* Try to proglogue_data index */
-        let _ = match record.operands.get(11) {
+        let _ = match record.operands.get(12) {
             Some(prologue_data_idx) => *prologue_data_idx,
             None => {
                 let error = error::ParserError::InvalidRecordOperandNumber;
@@ -441,7 +464,7 @@ impl<'a> ProcessRecord<Function> for bitcode_reader::BitcodeReader<'a> {
         };
 
         /* Try to parse dll storage class */
-        let dll_storage_class = match record.operands.get(12) {
+        let dll_storage_class = match record.operands.get(13) {
             Some(dll_storage_class) => *dll_storage_class,
             None => {
                 let error = error::ParserError::InvalidRecordOperandNumber;
@@ -468,7 +491,7 @@ impl<'a> ProcessRecord<Function> for bitcode_reader::BitcodeReader<'a> {
         };
 
         /* Try to parse compat */
-        let compat = match record.operands.get(13) {
+        let compat = match record.operands.get(14) {
             Some(compat) => *compat,
             None => {
                 let error = error::ParserError::InvalidRecordOperandNumber;
@@ -479,7 +502,7 @@ impl<'a> ProcessRecord<Function> for bitcode_reader::BitcodeReader<'a> {
         };
 
         /* Try to prefix_data index */
-        let _ = match record.operands.get(14) {
+        let _ = match record.operands.get(15) {
             Some(prefix_data_idx) => *prefix_data_idx,
             None => {
                 let error = error::ParserError::InvalidRecordOperandNumber;
@@ -493,7 +516,7 @@ impl<'a> ProcessRecord<Function> for bitcode_reader::BitcodeReader<'a> {
         };
 
         /* Try to personality function index */
-        let _ = match record.operands.get(15) {
+        let _ = match record.operands.get(16) {
             Some(personality_fn_idx) => *personality_fn_idx,
             None => {
                 let error = error::ParserError::InvalidRecordOperandNumber;
@@ -507,7 +530,7 @@ impl<'a> ProcessRecord<Function> for bitcode_reader::BitcodeReader<'a> {
         };
 
         /* Try to preemption specifier */
-        let preemption_specifier = match record.operands.get(16) {
+        let preemption_specifier = match record.operands.get(17) {
             Some(preemption_specifier) => *preemption_specifier,
             None => {
                 let error = error::ParserError::InvalidRecordOperandNumber;
@@ -650,6 +673,7 @@ impl<'a> ProcessRecord<Function> for bitcode_reader::BitcodeReader<'a> {
             ret_ty,
             calling_convention,
             prototype,
+            alignment,
             linkage,
             visibility,
             unnamed_addr,
@@ -659,6 +683,7 @@ impl<'a> ProcessRecord<Function> for bitcode_reader::BitcodeReader<'a> {
 
             attributes,
             ret_attributes,
+            section,
 
             implementation: function_index,
         };
