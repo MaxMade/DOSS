@@ -16,6 +16,7 @@ use crate::bitcode::metadata;
 use crate::bitcode::r#type as ty;
 use crate::bitcode::r#type::Typed;
 use crate::bitcode::reference;
+use crate::bitcode::section_name::SectionNameRef;
 use crate::parser::codes;
 
 /// Module Function
@@ -41,6 +42,8 @@ pub struct Function {
     pub calling_convention: codes::calling_convention::CallingConventionCode,
     /// Function prototype flag.
     pub prototype: bool,
+    /// Function alignment.
+    pub alignment: usize,
     /// Linkage.
     pub linkage: codes::linkage_code::LinkageCode,
     /// Visibility.
@@ -61,6 +64,8 @@ pub struct Function {
     pub attributes: Vec<attribute::Attribute>,
     /// Return value attributes.
     pub ret_attributes: Vec<attribute::Attribute>,
+    /// Optional section name specifier.
+    pub section: Option<SectionNameRef>,
 
     /// Optional Metadata [`Subprogram`](metadata::Metadata).
     pub metadata: Option<metadata::MetadataID>,
@@ -115,6 +120,10 @@ impl DumpIR for Function {
         }
 
         write!(writer, ")").unwrap();
+
+        if let Some(section) = &self.section {
+            write!(writer, " section \"{}\"", section).unwrap();
+        }
 
         if let Some(metadata) = &self.metadata {
             write!(writer, " !dbg {}", metadata).unwrap();
@@ -172,6 +181,7 @@ impl Function {
     ///     fn_ty,
     ///     CallingConventionCode::CCC,
     ///     true,
+    ///     16,
     ///     LinkageCode::External,
     ///     VisibilityCode::Default,
     ///     UnnamedAddrCode::UnnamedAddr,
@@ -180,6 +190,7 @@ impl Function {
     ///     PreemptionSpecifierCode::DSOPreemptable,
     ///     vec![],
     ///     vec![],
+    ///     None,
     /// );
     /// ```
     ///
@@ -193,6 +204,7 @@ impl Function {
         ty: ty::TypeRef,
         calling_convention: codes::calling_convention::CallingConventionCode,
         prototype: bool,
+        alignment: usize,
         linkage: codes::linkage_code::LinkageCode,
         visibility: codes::visibility_code::VisibilityCode,
         unnamed_addr: codes::unnamed_addr_code::UnnamedAddrCode,
@@ -201,6 +213,7 @@ impl Function {
         preemption_specifier: codes::preemption_specifier_code::PreemptionSpecifierCode,
         attributes: Vec<attribute::Attribute>,
         ret_attributes: Vec<attribute::Attribute>,
+        section: Option<SectionNameRef>,
     ) -> Self {
         let (variadic, ret_ty) = match &*ty.as_ref() {
             ty::Type::Function {
@@ -219,6 +232,7 @@ impl Function {
             ret_ty,
             calling_convention,
             prototype,
+            alignment,
             linkage,
             visibility,
             unnamed_addr,
@@ -230,6 +244,7 @@ impl Function {
             attributes,
             ret_attributes,
             metadata: None,
+            section,
         }
     }
 
