@@ -94,6 +94,7 @@ C_SRCS = \
 	main_xor \
 	printf_hello_world \
 	printf_integer \
+	sections \
 	sprintf_hello_world \
 	strcmp_eq \
 	strcmp_ne \
