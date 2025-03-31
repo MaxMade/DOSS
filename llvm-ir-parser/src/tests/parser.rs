@@ -993,3 +993,7 @@ parse_ir!(parse_ir_main_bool, main_bool, Some("dbg"));
 
 compile_and_execute_ir!(validate_ir_sections, sections, None, &[], 0);
 parse_ir!(parse_ir_sections, sections, Some("dbg"));
+
+
+compile_and_execute_ir!(validate_ir_function_alignment, function_alignment, None, &[], 0);
+parse_ir!(parse_ir_function_alignment, function_alignment, Some("dbg"));
