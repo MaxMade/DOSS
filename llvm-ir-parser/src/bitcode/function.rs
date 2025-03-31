@@ -121,6 +121,8 @@ impl DumpIR for Function {
 
         write!(writer, ")").unwrap();
 
+        write!(writer, " align {}", self.alignment).unwrap();
+
         if let Some(section) = &self.section {
             write!(writer, " section \"{}\"", section).unwrap();
         }
