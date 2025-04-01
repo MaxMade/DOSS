@@ -7,7 +7,6 @@ use core::marker::PhantomData;
 use core::sync::atomic::Ordering as AtomicOrdering;
 
 use alloc::collections::btree_map::BTreeMap;
-use alloc::collections::btree_set::BTreeSet;
 use alloc::fmt;
 use alloc::format;
 use alloc::string::String;
@@ -74,7 +73,10 @@ pub struct JIT<CBs: Callbacks, Alloc: Allocator> {
 
     symbols: TicketLock<BTreeMap<SymbolID, Address<c_void>>>,
 
-    mem_symbols: TicketLock<BTreeSet<SymbolID>>,
+    #[cfg(feature = "precompile")]
+    mem_symbols: TicketLock<BTreeMap<SymbolID, bool>>,
+    #[cfg(feature = "precompile")]
+    preemption_symbols: TicketLock<BTreeMap<SymbolID, bool>>,
 
     gfp: TicketLock<BTreeMap<SymbolID, GFPEntry>>,
 
@@ -370,6 +372,7 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
         Ok(())
     }
 
+    #[cfg(feature = "precompile")]
     fn initialize_mem_symbols(&mut self) {
         if let Some(symbol) = self.compiler.symbols.get_by_identifier("doss_malloc") {
             self.compiler.for_each_reachable_function_symbol_id(
@@ -380,7 +383,16 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
                         self.compiler.symbols.get_by_id(symbol_id),
                         indirect
                     );
-                    self.mem_symbols.get_mut().insert(symbol_id);
+
+                    let mem_symbol = self.mem_symbols.get_mut();
+                    match mem_symbol.get_mut(&symbol_id) {
+                        Some(state) => {
+                            *state &= indirect;
+                        }
+                        None => {
+                            mem_symbol.insert(symbol_id, indirect);
+                        }
+                    };
                 },
             );
         };
@@ -394,10 +406,61 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
                         self.compiler.symbols.get_by_id(symbol_id),
                         indirect
                     );
-                    self.mem_symbols.get_mut().insert(symbol_id);
+
+                    let mem_symbol = self.mem_symbols.get_mut();
+                    match mem_symbol.get_mut(&symbol_id) {
+                        Some(state) => {
+                            *state &= indirect;
+                        }
+                        None => {
+                            mem_symbol.insert(symbol_id, indirect);
+                        }
+                    };
                 },
             );
         };
+    }
+
+    #[cfg(feature = "precompile")]
+    fn initialize_premption_symbols(&mut self) {
+        for function in self.compiler.bitcode.functions.iter() {
+            let section = match &function.section {
+                Some(section) => section,
+                _ => continue,
+            };
+
+            if section.as_ref().name != ".prologue.text" {
+                continue;
+            }
+
+            if let Some(symbol) = self
+                .compiler
+                .symbols
+                .get_by_identifier(function.identifier.as_str())
+            {
+                self.compiler.for_each_reachable_function_symbol_id(
+                    symbol.id(),
+                    |symbol_id, indirect| {
+                        log::trace!(
+                            "Found preemption symbol \"{}\" (indirect reachable from {}: {})",
+                            self.compiler.symbols.get_by_id(symbol_id),
+                            symbol.identifier(),
+                            indirect
+                        );
+
+                        let preemption_symbol = self.preemption_symbols.get_mut();
+                        match preemption_symbol.get_mut(&symbol_id) {
+                            Some(state) => {
+                                *state &= indirect;
+                            }
+                            None => {
+                                preemption_symbol.insert(symbol_id, indirect);
+                            }
+                        };
+                    },
+                );
+            };
+        }
     }
 
     fn assemble(&self, function: &Function) -> Result<ExecutableBuffer, JITError> {
@@ -701,7 +764,10 @@ pub mod userspace {
                     compiler,
                     allocator,
                     symbols: TicketLock::new(BTreeMap::new()),
-                    mem_symbols: TicketLock::new(BTreeSet::new()),
+                    #[cfg(feature = "precompile")]
+                    mem_symbols: TicketLock::new(BTreeMap::new()),
+                    #[cfg(feature = "precompile")]
+                    preemption_symbols: TicketLock::new(BTreeMap::new()),
                     gfp: TicketLock::new(BTreeMap::new()),
                     global_symbols: TicketLock::new(BTreeMap::new()),
                     const_global_symbols: TicketLock::new(BTreeMap::new()),
@@ -709,7 +775,12 @@ pub mod userspace {
                     phantom: PhantomData,
                 });
 
-                jit.initialize_mem_symbols();
+                #[cfg(feature = "precompile")]
+                {
+                    jit.initialize_mem_symbols();
+                    jit.initialize_premption_symbols();
+                }
+
 
                 if let Err(error) = jit.initialize_gfp() {
                     panic!(
@@ -846,7 +917,10 @@ pub mod freestanding {
                     compiler,
                     allocator,
                     symbols: TicketLock::new(BTreeMap::new()),
-                    mem_symbols: TicketLock::new(BTreeSet::new()),
+                    #[cfg(feature = "precompile")]
+                    mem_symbols: TicketLock::new(BTreeMap::new()),
+                    #[cfg(feature = "precompile")]
+                    preemption_symbols: TicketLock::new(BTreeMap::new()),
                     gfp: TicketLock::new(BTreeMap::new()),
                     global_symbols: TicketLock::new(BTreeMap::new()),
                     const_global_symbols: TicketLock::new(BTreeMap::new()),
@@ -854,7 +928,11 @@ pub mod freestanding {
                     phantom: PhantomData,
                 });
 
-                jit.initialize_mem_symbols();
+                #[cfg(feature = "precompile")]
+                {
+                    jit.initialize_mem_symbols();
+                    jit.initialize_premption_symbols();
+                }
 
                 if let Err(error) = jit.initialize_gfp() {
                     panic!(

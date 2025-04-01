@@ -549,14 +549,14 @@ impl Compiler {
             let indirect = indirect_reachable.contains(&caller_symbol_id);
 
             // Get symbol
-            let symbol = self.symbols.get_by_id(caller_symbol_id);
+            let caller_symbol = self.symbols.get_by_id(caller_symbol_id);
 
             // Try to find associated function (if declaration, skip entry)
             let function = match self
                 .bitcode
                 .functions
                 .iter()
-                .find(|function| function.identifier == symbol.identifier())
+                .find(|function| function.identifier == caller_symbol.identifier())
             {
                 Some(function) => function,
                 None => continue,
@@ -577,13 +577,19 @@ impl Compiler {
 
                                 let unprocessed = match indirect {
                                     true => {
-                                        if !reachable.contains(&caller_symbol_id) {
+                                        if !reachable.contains(&callee_symbol_id) {
                                             indirect_reachable.insert(callee_symbol_id)
                                         } else {
                                             false
                                         }
                                     }
-                                    false => reachable.insert(callee_symbol_id),
+                                    false => {
+                                        if !indirect_reachable.contains(&callee_symbol_id) {
+                                            reachable.insert(callee_symbol_id)
+                                        } else {
+                                            false
+                                        }
+                                    }
                                 };
 
                                 if unprocessed {
@@ -604,7 +610,7 @@ impl Compiler {
                                         };
                                     let callee_symbol_id = callee_symbol.id();
 
-                                    let unprocessed = match reachable.contains(&caller_symbol_id) {
+                                    let unprocessed = match reachable.contains(&callee_symbol_id) {
                                         true => false,
                                         false => indirect_reachable.insert(callee_symbol_id),
                                     };
