@@ -7,6 +7,7 @@ use core::marker::PhantomData;
 use core::sync::atomic::Ordering as AtomicOrdering;
 
 use alloc::collections::btree_map::BTreeMap;
+use alloc::collections::btree_set::BTreeSet;
 use alloc::fmt;
 use alloc::format;
 use alloc::string::String;
@@ -77,6 +78,8 @@ pub struct JIT<CBs: Callbacks, Alloc: Allocator> {
     mem_symbols: TicketLock<BTreeMap<SymbolID, bool>>,
     #[cfg(feature = "precompile")]
     preemption_symbols: TicketLock<BTreeMap<SymbolID, bool>>,
+    #[cfg(feature = "precompile")]
+    indirect_function_symbols: TicketLock<BTreeSet<SymbolID>>,
 
     gfp: TicketLock<BTreeMap<SymbolID, GFPEntry>>,
 
@@ -394,6 +397,16 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
                         }
                     };
                 },
+                |symbol_id, indirect| {
+                    if !indirect {
+                        return false;
+                    }
+
+                    !self
+                        .indirect_function_symbols
+                        .get_mut()
+                        .contains(&symbol_id)
+                },
             );
         };
 
@@ -416,6 +429,16 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
                             mem_symbol.insert(symbol_id, indirect);
                         }
                     };
+                },
+                |symbol_id, indirect| {
+                    if !indirect {
+                        return false;
+                    }
+
+                    !self
+                        .indirect_function_symbols
+                        .get_mut()
+                        .contains(&symbol_id)
                 },
             );
         };
@@ -458,8 +481,51 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
                             }
                         };
                     },
+                    |symbol_id, indirect| {
+                        if !indirect {
+                            return false;
+                        }
+
+                        !self
+                            .indirect_function_symbols
+                            .get_mut()
+                            .contains(&symbol_id)
+                    },
                 );
             };
+        }
+    }
+
+    #[cfg(feature = "precompile")]
+    fn initialize_indirect_fn_symbols(&mut self) {
+        for function in self.compiler.bitcode.functions.iter() {
+            for instruction in function.instructions.iter() {
+                let store = match &**instruction {
+                    llvm_ir_parser::bitcode::instructions::instruction::Instruction::Store(
+                        store,
+                    ) => store,
+                    _ => continue,
+                };
+
+                let function = match &store.src_operand {
+                    llvm_ir_parser::bitcode::operand::Operand::Function(weak_reference) => {
+                        weak_reference.upgrade().unwrap()
+                    }
+                    _ => continue,
+                };
+
+                let symbol = self
+                    .compiler
+                    .symbols
+                    .get_by_identifier(&function.identifier)
+                    .unwrap();
+
+                if symbol.external() {
+                    continue;
+                }
+
+                self.indirect_function_symbols.get_mut().insert(symbol.id());
+            }
         }
     }
 
@@ -768,6 +834,8 @@ pub mod userspace {
                     mem_symbols: TicketLock::new(BTreeMap::new()),
                     #[cfg(feature = "precompile")]
                     preemption_symbols: TicketLock::new(BTreeMap::new()),
+                    #[cfg(feature = "precompile")]
+                    indirect_function_symbols: TicketLock::new(BTreeSet::new()),
                     gfp: TicketLock::new(BTreeMap::new()),
                     global_symbols: TicketLock::new(BTreeMap::new()),
                     const_global_symbols: TicketLock::new(BTreeMap::new()),
@@ -777,10 +845,10 @@ pub mod userspace {
 
                 #[cfg(feature = "precompile")]
                 {
+                    jit.initialize_indirect_fn_symbols();
                     jit.initialize_mem_symbols();
                     jit.initialize_premption_symbols();
                 }
-
 
                 if let Err(error) = jit.initialize_gfp() {
                     panic!(
@@ -921,6 +989,8 @@ pub mod freestanding {
                     mem_symbols: TicketLock::new(BTreeMap::new()),
                     #[cfg(feature = "precompile")]
                     preemption_symbols: TicketLock::new(BTreeMap::new()),
+                    #[cfg(feature = "precompile")]
+                    indirect_function_symbols: TicketLock::new(BTreeSet::new()),
                     gfp: TicketLock::new(BTreeMap::new()),
                     global_symbols: TicketLock::new(BTreeMap::new()),
                     const_global_symbols: TicketLock::new(BTreeMap::new()),
@@ -930,6 +1000,7 @@ pub mod freestanding {
 
                 #[cfg(feature = "precompile")]
                 {
+                    jit.initialize_indirect_fn_symbols();
                     jit.initialize_mem_symbols();
                     jit.initialize_premption_symbols();
                 }

@@ -41,8 +41,8 @@ use crate::passes::pass::PassError;
 use crate::passes::transformations::code_generation::CodeGenerationPass;
 use crate::passes::transformations::lowering::LoweringPass;
 
+use llvm_ir_parser::bitcode::instructions::instruction::Instruction;
 use llvm_ir_parser::bitcode::{bitcode::Bitcode, operand::Operand};
-use llvm_ir_parser::bitcode::{instructions::instruction::Instruction, r#type::Typed};
 
 /// Errors related to Ahead-of-Time compiling.
 #[derive(Debug)]
@@ -529,19 +529,24 @@ impl Compiler {
     ///
     /// Call `f` with the [`SymbolID`] of every from `symbol` reachable function symbol along with
     /// a boolean flag whether symbol was reached indirectly.
-    pub fn for_each_reachable_function_symbol_id<Fn: FnMut(SymbolID, bool)>(
+    pub fn for_each_reachable_function_symbol_id<
+        Callback: FnMut(SymbolID, bool),
+        Filter: FnMut(SymbolID, bool) -> bool,
+    >(
         &self,
         symbol: SymbolID,
-        f: Fn,
+        callback: Callback,
+        filter: Filter,
     ) {
-        let mut f = f;
+        let mut callback = callback;
+        let mut filter = filter;
         let caller_symbol_id = symbol;
 
         let mut reachable = BTreeSet::new();
         let mut indirect_reachable = BTreeSet::new();
 
         reachable.insert(caller_symbol_id);
-        f(caller_symbol_id, false);
+        callback(caller_symbol_id, false);
 
         let mut working_set = vec![caller_symbol_id];
 
@@ -575,6 +580,10 @@ impl Compiler {
                                     };
                                 let callee_symbol_id = callee_symbol.id();
 
+                                if filter(callee_symbol_id, indirect) {
+                                    continue;
+                                }
+
                                 let unprocessed = match indirect {
                                     true => {
                                         if !reachable.contains(&callee_symbol_id) {
@@ -593,7 +602,7 @@ impl Compiler {
                                 };
 
                                 if unprocessed {
-                                    f(callee_symbol_id, indirect);
+                                    callback(callee_symbol_id, indirect);
                                     working_set.push(callee_symbol_id);
                                 }
                             }
@@ -610,13 +619,17 @@ impl Compiler {
                                         };
                                     let callee_symbol_id = callee_symbol.id();
 
+                                    if filter(callee_symbol_id, true) {
+                                        continue;
+                                    }
+
                                     let unprocessed = match reachable.contains(&callee_symbol_id) {
                                         true => false,
                                         false => indirect_reachable.insert(callee_symbol_id),
                                     };
 
                                     if unprocessed {
-                                        f(callee_symbol_id, true);
+                                        callback(callee_symbol_id, true);
                                         working_set.push(callee_symbol_id);
                                     }
                                 }
