@@ -51,9 +51,9 @@ impl Callbacks for FreestandingCallbacks {
         unsafe { doss_putchar(c as i32) };
     }
 
-    fn mask_preemption(enabled: bool) -> bool {
+    fn mask_preemption(enable: bool) -> bool {
         unsafe {
-            match doss_mask_preemption(enabled as _) {
+            match doss_mask_preemption(enable as _) {
                 0 => false,
                 _ => true,
             }

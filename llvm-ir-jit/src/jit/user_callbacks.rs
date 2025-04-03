@@ -22,8 +22,8 @@ impl Callbacks for UserspaceCallbacks {
         todo!("Currently unused callback in userspace!");
     }
 
-    fn mask_preemption(_: bool) {
-        todo!("Currently unused callback in userspace!");
+    fn mask_preemption(_: bool) -> bool {
+        true
     }
 
     fn malloc(_: usize) -> Option<Address<c_void>> {
