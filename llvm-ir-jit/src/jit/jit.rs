@@ -705,16 +705,16 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
         let target = SymbolID::from_raw(usize::try_from(id).unwrap());
 
         // Get request GFP entry
-        let enabled = CBs::mask_preemption(true);
+        let blocked = CBs::mask_preemption(true);
         let request = jit.gfp.cs(|gfp| {
             let entry = gfp.get_mut(&target).unwrap();
             entry.try_compiling::<CBs>()
         });
-        CBs::mask_preemption(enabled);
+        CBs::mask_preemption(blocked);
 
         let cap_compile = match request {
             Ok(cap_compile) => cap_compile,
-            Err((GFPState::Pending, _)) if !enabled => {
+            Err((GFPState::Pending, _)) if blocked => {
                 todo!();
             }
             Err((GFPState::Pending, handle)) => {

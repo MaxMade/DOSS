@@ -44,7 +44,7 @@ pub trait Callbacks {
     fn putchar(c: char);
 
     /// Changes preemption mask and returns its prior state.
-    fn mask_preemption(enable: bool) -> bool;
+    fn mask_preemption(block: bool) -> bool;
 
     /// Allocates `size` bytes and returns a pointer to the allocated memory.
     ///

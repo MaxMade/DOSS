@@ -23,7 +23,7 @@ impl Callbacks for UserspaceCallbacks {
     }
 
     fn mask_preemption(_: bool) -> bool {
-        true
+        false
     }
 
     fn malloc(_: usize) -> Option<Address<c_void>> {
