@@ -7,7 +7,6 @@ use core::marker::PhantomData;
 use core::sync::atomic::Ordering as AtomicOrdering;
 
 use alloc::collections::btree_map::BTreeMap;
-use alloc::collections::btree_set::BTreeSet;
 use alloc::fmt;
 use alloc::format;
 use alloc::string::String;
@@ -32,6 +31,9 @@ use crate::jit::relocation::RelocationWidth;
 use crate::jit::state::State;
 use crate::utils::addr::Address;
 use crate::utils::ticketlock::TicketLock;
+
+#[cfg(feature = "precompile")]
+use alloc::collections::btree_set::BTreeSet;
 
 /// Errors related to JIT-in-Time compiling.
 #[derive(Debug)]
@@ -498,19 +500,75 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
 
     #[cfg(feature = "precompile")]
     fn initialize_indirect_fn_symbols(&mut self) {
+        use alloc::vec::Vec;
+        use llvm_ir_parser::bitcode::constant::Constant as LLVMConstant;
+        use llvm_ir_parser::bitcode::instructions::instruction::Instruction as LLVMInstruction;
+        use llvm_ir_parser::bitcode::operand::Operand as LLVMOperand;
+
+        for global_var in self.compiler.bitcode.global_variables.iter() {
+            let mut working_list = Vec::new();
+            match &global_var.initializer {
+                Some(initializer) => working_list.push(initializer.clone()),
+                None => continue,
+            };
+
+            let mut functions = Vec::new();
+            while let Some(operand) = working_list.pop() {
+                match operand {
+                    LLVMOperand::Constant(constant) => {
+                        match &*constant {
+                            LLVMConstant::Null { .. } => { /* Nothing to do here! */ }
+                            LLVMConstant::Undef { .. } => { /* Nothing to do here! */ }
+                            LLVMConstant::Poison { .. } => { /* Nothing to do here! */ }
+                            LLVMConstant::Integer { .. } => { /* Nothing to do here! */ }
+                            LLVMConstant::Float { .. } => { /* Nothing to do here! */ }
+                            LLVMConstant::Aggregate { values, .. } => {
+                                working_list.extend(values.iter().cloned());
+                            }
+                            LLVMConstant::String { .. } => { /* Nothing to do here! */ }
+                            LLVMConstant::CeBinop { .. } => todo!(),
+                            LLVMConstant::CeCast { .. } => todo!(),
+                            LLVMConstant::CeGep { .. } => todo!(),
+                            LLVMConstant::CeInboundsGep { src_operand, .. } => {
+                                working_list.push(src_operand.clone());
+                            }
+                            LLVMConstant::Data { values, .. } => {
+                                working_list.extend(values.iter().cloned());
+                            }
+                            LLVMConstant::Inlineasm { .. } => { /* Nothing to do here! */ }
+                        }
+                    }
+                    LLVMOperand::Function(function) => functions.push(function.upgrade().unwrap()),
+                    LLVMOperand::GlobalVariable(_) => { /* Nothing to do here! */ }
+                    LLVMOperand::LocalVariable(_) => { /* Nothing to do here! */ }
+                    LLVMOperand::Metadata(_) => { /* Nothing to do here! */ }
+                }
+            }
+
+            for function in functions {
+                let symbol = self
+                    .compiler
+                    .symbols
+                    .get_by_identifier(&function.identifier)
+                    .unwrap();
+
+                if symbol.external() {
+                    continue;
+                }
+
+                self.indirect_function_symbols.get_mut().insert(symbol.id());
+            }
+        }
+
         for function in self.compiler.bitcode.functions.iter() {
             for instruction in function.instructions.iter() {
                 let store = match &**instruction {
-                    llvm_ir_parser::bitcode::instructions::instruction::Instruction::Store(
-                        store,
-                    ) => store,
+                    LLVMInstruction::Store(store) => store,
                     _ => continue,
                 };
 
                 let function = match &store.src_operand {
-                    llvm_ir_parser::bitcode::operand::Operand::Function(weak_reference) => {
-                        weak_reference.upgrade().unwrap()
-                    }
+                    LLVMOperand::Function(weak_reference) => weak_reference.upgrade().unwrap(),
                     _ => continue,
                 };
 
