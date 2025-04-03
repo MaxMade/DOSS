@@ -906,13 +906,6 @@ pub mod userspace {
                     phantom: PhantomData,
                 });
 
-                #[cfg(feature = "precompile")]
-                {
-                    jit.initialize_indirect_fn_symbols();
-                    jit.initialize_mem_symbols();
-                    jit.initialize_premption_symbols();
-                }
-
                 if let Err(error) = jit.initialize_gfp() {
                     panic!(
                         "Unable to initialize global function pointer table (GFP): {}",
@@ -1061,13 +1054,6 @@ pub mod freestanding {
                     phantom: PhantomData,
                 });
 
-                #[cfg(feature = "precompile")]
-                {
-                    jit.initialize_indirect_fn_symbols();
-                    jit.initialize_mem_symbols();
-                    jit.initialize_premption_symbols();
-                }
-
                 if let Err(error) = jit.initialize_gfp() {
                     panic!(
                         "Unable to initialize global function pointer table (GFP): {}",
@@ -1079,71 +1065,88 @@ pub mod freestanding {
                     panic!("Unable to initialize symbols: {}", error);
                 };
 
-                for symbol in jit.compiler.symbols.iter() {
-                    // Skip every external symbol
-                    if symbol.external() {
-                        if !Compiler::is_callable_intrinsic(symbol) {
+                #[cfg(feature = "precompile")]
+                {
+                    jit.initialize_indirect_fn_symbols();
+                    jit.initialize_mem_symbols();
+                    jit.initialize_premption_symbols();
+
+                    let mut precompiled_symbols = BTreeSet::new();
+                    for (symbol_id, _) in jit.mem_symbols.get_mut().iter() {
+                        precompiled_symbols.insert(*symbol_id);
+                    }
+
+                    for (symbol_id, _) in jit.preemption_symbols.get_mut().iter() {
+                        precompiled_symbols.insert(*symbol_id);
+                    }
+
+                    for symbol_id in precompiled_symbols.into_iter() {
+                        let symbol = jit.compiler.symbols.get_by_id(symbol_id);
+
+                        // Skip every external symbol
+                        if symbol.external() {
+                            if !Compiler::is_callable_intrinsic(&symbol) {
+                                continue;
+                            }
+                        }
+
+                        // Skip every non-function symbol
+                        if symbol.ty() != SymbolType::Function {
                             continue;
                         }
-                    }
 
-                    // Skip every non-function symbol
-                    if symbol.ty() != SymbolType::Function {
-                        continue;
-                    }
+                        log::info!("Precompiling function {}", symbol.identifier());
 
-                    log::info!("Compiling function {}", symbol.identifier());
-                    let symbol_id = symbol.id();
+                        // Get request GFP entry
+                        let request = jit
+                            .gfp
+                            .get_mut()
+                            .get_mut(&symbol_id)
+                            .unwrap()
+                            .try_compiling::<FreestandingCallbacks>();
 
-                    // Get request GFP entry
-                    let request = jit
-                        .gfp
-                        .get_mut()
-                        .get_mut(&symbol_id)
-                        .unwrap()
-                        .try_compiling::<FreestandingCallbacks>();
+                        let cap_compile = match request {
+                            Ok(cap_compile) => cap_compile,
+                            _ => panic!(),
+                        };
 
-                    let cap_compile = match request {
-                        Ok(cap_compile) => cap_compile,
-                        _ => panic!(),
-                    };
+                        // Run compiler passes
+                        let state = match jit.compiler.run_passes(symbol.id()) {
+                            Ok(state) => state,
+                            Err(error) => {
+                                panic!(
+                                    "Unable to compile function \"{}\": {}",
+                                    symbol.identifier(),
+                                    error
+                                );
+                            }
+                        };
 
-                    // Run compiler passes
-                    let state = match jit.compiler.run_passes(symbol.id()) {
-                        Ok(state) => state,
-                        Err(error) => {
-                            panic!(
-                                "Unable to compile function \"{}\": {}",
-                                symbol.identifier(),
-                                error
-                            );
+                        // Assemble function
+                        let buffer = match jit.assemble(state.assembly_function()) {
+                            Ok(addr) => addr,
+                            Err(error) => {
+                                panic!(
+                                    "Unable to generate machine code for function \"{}\": {}",
+                                    symbol.identifier(),
+                                    error
+                                );
+                            }
+                        };
+
+                        jit.symbols
+                            .get_mut()
+                            .insert(symbol_id, buffer.get_start().into());
+
+                        if let Some(old_buffer) = jit
+                            .gfp
+                            .get_mut()
+                            .get_mut(&symbol_id)
+                            .unwrap()
+                            .finished_compiling(cap_compile, buffer)
+                        {
+                            jit.allocator.deallocate_executable_buffer(old_buffer);
                         }
-                    };
-
-                    // Assemble function
-                    let buffer = match jit.assemble(state.assembly_function()) {
-                        Ok(addr) => addr,
-                        Err(error) => {
-                            panic!(
-                                "Unable to generate machine code for function \"{}\": {}",
-                                symbol.identifier(),
-                                error
-                            );
-                        }
-                    };
-
-                    jit.symbols
-                        .get_mut()
-                        .insert(symbol_id, buffer.get_start().into());
-
-                    if let Some(old_buffer) = jit
-                        .gfp
-                        .get_mut()
-                        .get_mut(&symbol_id)
-                        .unwrap()
-                        .finished_compiling(cap_compile, buffer)
-                    {
-                        jit.allocator.deallocate_executable_buffer(old_buffer);
                     }
                 }
             })
