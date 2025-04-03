@@ -40,8 +40,11 @@ pub trait Callbacks {
     /// Gets thread ID.
     fn get_tid() -> Option<TID>;
 
-    /// Output the character `c`, cast to an [`u8`].
+    /// Outputs the character `c`, cast to an [`u8`].
     fn putchar(c: char);
+
+    /// Change preemption mask and returns its prior state.
+    fn mask_preemption(enabled: bool) -> bool;
 
     /// Allocates `size` bytes and returns a pointer to the allocated memory.
     ///
@@ -51,7 +54,7 @@ pub trait Callbacks {
     /// Frees the memory space pointed to by `ptr`, which must have been returned by a previous call to [`malloc`](Callbacks::malloc).
     unsafe fn free(ptr: Address<c_void>);
 
-    /// Copy from `src` to `dst` across mapping boundaries. If `dst` is currently mapped read-only
+    /// Copies from `src` to `dst` across mapping boundaries. If `dst` is currently mapped read-only
     /// or executable, [`mmemcpy`](Callbacks::mmemcpy) must not fail.
     ///
     /// # Panics

@@ -16,6 +16,8 @@ extern "C" {
 
     fn doss_putchar(c: c_int) -> c_int;
 
+    fn doss_mask_preemption(enabled: c_int) -> c_int;
+
     fn doss_malloc(size: c_ulong) -> *mut c_void;
 
     fn doss_free(ptr: *mut c_void);
@@ -47,6 +49,15 @@ impl Callbacks for FreestandingCallbacks {
 
     fn putchar(c: char) {
         unsafe { doss_putchar(c as i32) };
+    }
+
+    fn mask_preemption(enabled: bool) -> bool {
+        unsafe {
+            match doss_mask_preemption(enabled as _) {
+                0 => false,
+                _ => true,
+            }
+        }
     }
 
     fn malloc(size: usize) -> Option<Address<c_void>> {
