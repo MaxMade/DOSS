@@ -4,6 +4,7 @@ use std::fmt::Display;
 use std::fs::OpenOptions;
 use std::io::Error as IOError;
 use std::io::Write;
+use std::path::Path;
 use std::process::Command;
 
 #[derive(Debug)]
@@ -334,7 +335,6 @@ pub fn bitcode() -> Option<&'static [u8]> {{
 fn main() -> Result<(), BuildError> {
     // Rerun build script, if CFLAGS or TARGET_BITCODE environment variables has changed
     println!("cargo::rerun-if-env-changed=CFLAGS");
-    println!("cargo::rerun-if-env-changed=TARGET_BITCODE");
 
     // Check if thread_local environment variable exists
     let target_bitcode = match env::var("TARGET_BITCODE") {
@@ -369,6 +369,19 @@ fn main() -> Result<(), BuildError> {
             return Ok(());
         }
     };
+
+    let path = Path::new(&target_bitcode);
+    match path.exists() {
+        true => println!("cargo:rerun-if-changed={}", path.display()),
+        false => {
+            println!(
+                "cargo::error=unable to process {}: {}",
+                path.display(),
+                std::io::Error::from(std::io::ErrorKind::NotFound)
+            );
+            return Err(BuildError::new());
+        }
+    }
 
     // Process externally defined symbols
     //
