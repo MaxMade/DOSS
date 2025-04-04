@@ -38,13 +38,8 @@ extern "C" {
 }
 
 impl Callbacks for FreestandingCallbacks {
-    fn get_tid() -> Option<TID> {
-        unsafe {
-            match doss_get_tid() {
-                -1 => None,
-                raw_tid => Some(TID::new(raw_tid as _)),
-            }
-        }
+    fn get_tid() -> TID {
+        unsafe { TID::new(doss_get_tid() as _) }
     }
 
     fn putchar(c: char) {

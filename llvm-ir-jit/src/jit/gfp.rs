@@ -137,7 +137,7 @@ impl Entry {
         match self.state.load(AtomicOrdering::Relaxed) {
             State::UNUSED => {
                 assert!(self.tid.is_none());
-                self.tid = CBs::get_tid();
+                self.tid = Some(CBs::get_tid());
                 self.state.store(State::PENDING, AtomicOrdering::Relaxed);
                 Ok(CompilingCapability(PhantomData))
             }
@@ -145,11 +145,11 @@ impl Entry {
                 let new = CBs::get_tid();
                 match self.tid {
                     None => {
-                        self.tid = CBs::get_tid();
+                        self.tid = Some(CBs::get_tid());
                         Ok(CompilingCapability(PhantomData))
                     }
                     Some(old) => {
-                        if matches!(new, Some(new) if new == old) {
+                        if new == old {
                             Err((State::CycleDetected, Handle(self.state.clone())))
                         } else {
                             Err((State::Pending, Handle(self.state.clone())))

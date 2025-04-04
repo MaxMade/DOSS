@@ -13,9 +13,8 @@ use core::ffi::c_void;
 pub struct UserspaceCallbacks();
 
 impl Callbacks for UserspaceCallbacks {
-    fn get_tid() -> Option<TID> {
-        let tid = unsafe { libc::gettid() };
-        Some(TID::new(u32::try_from(tid).unwrap()))
+    fn get_tid() -> TID {
+        unsafe { TID::new(libc::gettid() as _) }
     }
 
     fn putchar(_: char) {
