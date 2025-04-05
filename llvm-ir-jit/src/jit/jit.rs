@@ -454,7 +454,7 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
                 _ => continue,
             };
 
-            if section.as_ref().name != ".prologue.text" {
+            if section.as_ref().name != ".preemption.text" {
                 continue;
             }
 
