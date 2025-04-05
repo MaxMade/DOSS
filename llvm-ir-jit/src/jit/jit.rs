@@ -704,11 +704,21 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
         let jit = &*jit;
         let target = SymbolID::from_raw(usize::try_from(id).unwrap());
 
-        // Get request GFP entry
         let blocked = CBs::mask_preemption(true);
+
+        let symbol = jit.compiler.symbols.get_by_id(target);
+
+        // Get request GFP entry
         let request = jit.gfp.cs(|gfp| {
             let entry = gfp.get_mut(&target).unwrap();
-            entry.try_compiling::<CBs>()
+            match blocked {
+                true => {
+                    log::info!("Interpreting function \"{}\"", symbol.identifier());
+                    entry.request_compiling();
+                    todo!();
+                }
+                false => entry.try_compiling::<CBs>()
+            }
         });
         CBs::mask_preemption(blocked);
 
@@ -735,7 +745,6 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
             }
         };
 
-        let symbol = jit.compiler.symbols.get_by_id(target);
         log::info!("Compiling function \"{}\"", symbol.identifier());
 
         // Run compiler passes
