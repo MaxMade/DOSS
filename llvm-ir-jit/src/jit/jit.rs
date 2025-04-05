@@ -724,9 +724,6 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
 
         let cap_compile = match request {
             Ok(cap_compile) => cap_compile,
-            Err((GFPState::Pending, _)) if blocked => {
-                todo!();
-            }
             Err((GFPState::Pending, handle)) => {
                 while handle.poll() != GFPState::Finshied {
                     core::hint::spin_loop();
@@ -738,7 +735,7 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
                 return;
             }
             Err((GFPState::CycleDetected, _)) => {
-                todo!();
+                todo!("Resolve cycle around {}", symbol.identifier());
             }
             Err((GFPState::Unused, _)) => {
                 panic!();
