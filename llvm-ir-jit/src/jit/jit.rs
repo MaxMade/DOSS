@@ -713,11 +713,15 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
             let entry = gfp.get_mut(&target).unwrap();
             match blocked {
                 true => {
-                    log::info!("Interpreting function \"{}\"", symbol.identifier());
+                    log::info!(
+                        "Interpreting function \"{}\" (TID: {:#x})",
+                        symbol.identifier(),
+                        CBs::get_tid()
+                    );
                     entry.request_compiling();
                     todo!();
                 }
-                false => entry.try_compiling::<CBs>()
+                false => entry.try_compiling::<CBs>(),
             }
         });
         CBs::mask_preemption(blocked);
@@ -735,14 +739,22 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
                 return;
             }
             Err((GFPState::CycleDetected, _)) => {
-                todo!("Resolve cycle around {}", symbol.identifier());
+                todo!(
+                    "Resolve cycle around {} (TID: {:#x})",
+                    symbol.identifier(),
+                    CBs::get_tid()
+                );
             }
             Err((GFPState::Unused, _)) => {
                 panic!();
             }
         };
 
-        log::info!("Compiling function \"{}\"", symbol.identifier());
+        log::info!(
+            "Compiling function \"{}\" (TID: {:#x})",
+            symbol.identifier(),
+            CBs::get_tid()
+        );
 
         // Run compiler passes
         let state = match jit.compiler.run_passes(target) {

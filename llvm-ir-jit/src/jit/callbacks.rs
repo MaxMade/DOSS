@@ -1,6 +1,9 @@
 //! Callbacks for Just-in-Time compiler
 
 use core::ffi::c_void;
+use core::fmt::Display;
+use core::fmt::LowerHex;
+use core::fmt::UpperHex;
 
 use crate::utils::addr::Address;
 
@@ -17,6 +20,24 @@ impl TID {
     /// Get raw underlying ID.
     pub const fn raw(&self) -> u32 {
         self.0
+    }
+}
+
+impl Display for TID {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        write!(f, "{}", self.0)
+    }
+}
+
+impl LowerHex for TID {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        LowerHex::fmt(&self.0, f)
+    }
+}
+
+impl UpperHex for TID {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        UpperHex::fmt(&self.0, f)
     }
 }
 
