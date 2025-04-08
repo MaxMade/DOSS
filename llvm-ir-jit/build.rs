@@ -165,6 +165,8 @@ fn create_empty_env_rs() -> Result<(), IOError> {
         "\
 //! Imported/exported symbols from bitcode file.
 
+#![allow(unused)]
+
 use core::ffi::c_void;
 
 use crate::jit::allocator::Allocator;
