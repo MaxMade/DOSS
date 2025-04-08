@@ -9,6 +9,7 @@ use core::sync::atomic::Ordering as AtomicOrdering;
 use alloc::collections::btree_map::BTreeMap;
 use alloc::fmt;
 use alloc::format;
+use alloc::slice;
 use alloc::string::String;
 
 use crate::arch::arch;
@@ -26,6 +27,7 @@ use crate::jit::assembler::AssemblerError;
 use crate::jit::callbacks::Callbacks;
 use crate::jit::gfp::Entry as GFPEntry;
 use crate::jit::gfp::State as GFPState;
+use crate::jit::interpreter::interpreter::interpret;
 use crate::jit::relocation::RelocationType;
 use crate::jit::relocation::RelocationWidth;
 use crate::jit::state::State;
@@ -65,6 +67,82 @@ impl Error for JITError {
 
     fn cause(&self) -> Option<&dyn Error> {
         self.source()
+    }
+}
+
+/// Saved register state by GFP table.
+#[derive(Debug)]
+pub struct JITRegisterState<'a>(&'a mut [u64]);
+
+impl<'a> JITRegisterState<'a> {
+    /// Get `RAX` register.
+    pub fn rax(&self) -> &u64 {
+        &self.0[0]
+    }
+
+    /// Get `RAX` register.
+    pub fn rax_mut(&mut self) -> &mut u64 {
+        &mut self.0[0]
+    }
+
+    /// Get `RDI` register.
+    pub fn rdi(&self) -> &u64 {
+        &self.0[1]
+    }
+
+    /// Get `RDI` register.
+    pub fn rdi_mut(&mut self) -> &mut u64 {
+        &mut self.0[1]
+    }
+
+    /// Get `RSI` register.
+    pub fn rsi(&self) -> &u64 {
+        &self.0[2]
+    }
+
+    /// Get `RSI` register.
+    pub fn rsi_mut(&mut self) -> &mut u64 {
+        &mut self.0[2]
+    }
+
+    /// Get `RDX` register.
+    pub fn rdx(&self) -> &u64 {
+        &self.0[3]
+    }
+
+    /// Get `RDX` register.
+    pub fn rdx_mut(&mut self) -> &mut u64 {
+        &mut self.0[3]
+    }
+
+    /// Get `RCX` register.
+    pub fn rcx(&self) -> &u64 {
+        &self.0[4]
+    }
+
+    /// Get `RCX` register.
+    pub fn rcx_mut(&mut self) -> &mut u64 {
+        &mut self.0[4]
+    }
+
+    /// Get `R8` register.
+    pub fn r8(&self) -> &u64 {
+        &self.0[5]
+    }
+
+    /// Get `R8` register.
+    pub fn r8_mut(&mut self) -> &mut u64 {
+        &mut self.0[5]
+    }
+
+    /// Get `R9` register.
+    pub fn r9(&self) -> &u64 {
+        &self.0[6]
+    }
+
+    /// Get `R9` register.
+    pub fn r9_mut(&mut self) -> &mut u64 {
+        &mut self.0[6]
     }
 }
 
@@ -140,7 +218,7 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
             let entry = self.gfp.get_mut().get_mut(&symbol.id()).unwrap();
 
             // Allocate trampoline
-            const TRAMPOLINE_SIZE: usize = 0x70;
+            const TRAMPOLINE_SIZE: usize = 0x80;
             let layout = Layout::from_size_align(
                 TRAMPOLINE_SIZE,
                 usize::max(symbol.alignment(), arch::FUNCTION_ALIGNMENT),
@@ -160,41 +238,48 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
             //    0:	49 ba 88 99 aa bb cc 	movabs $0xffeeddccbbaa9988,%r10 # entry.destination (1)
             //    7:	dd ee ff
             //    a:	41 ff 22             	jmp    *(%r10)
+            //
             // 000000000000000d <L0>:
             //    d:	55                   	push   %rbp
             //    e:	48 89 e5             	mov    %rsp,%rbp
-            //   11:	48 83 ec 30          	sub    $0x30,%rsp
-            //   15:	48 89 7d d0          	mov    %rdi,-0x30(%rbp)
-            //   19:	48 89 75 d8          	mov    %rsi,-0x28(%rbp)
-            //   1d:	48 89 55 e0          	mov    %rdx,-0x20(%rbp)
-            //   21:	48 89 4d e8          	mov    %rcx,-0x18(%rbp)
-            //   25:	4c 89 45 f0          	mov    %r8,-0x10(%rbp)
-            //   29:	4c 89 4d f8          	mov    %r9,-0x8(%rbp)
-            //   2d:	48 b8 88 99 aa bb cc 	movabs $0xffeeddccbbaa9988,%rax # entry.destination (1)
-            //   34:	dd ee ff
-            //   37:	48 bf 00 11 22 33 44 	movabs $0x7766554433221100,%rdi # raw_symbol_id (3)
-            //   3e:	55 66 77
-            //   41:	48 be 88 99 aa bb cc 	movabs $0xffeeddccbbaa9988,%rsi # raw_jit_ptr (4)
-            //   48:	dd ee ff
-            //   4b:	ff d0                	call   *%rax
-            //   4d:	48 8b 7d d0          	mov    -0x30(%rbp),%rdi
-            //   51:	48 8b 75 d8          	mov    -0x28(%rbp),%rsi
-            //   55:	48 8b 55 e0          	mov    -0x20(%rbp),%rdx
-            //   59:	48 8b 4d e8          	mov    -0x18(%rbp),%rcx
-            //   5d:	4c 8b 45 f0          	mov    -0x10(%rbp),%r8
-            //   61:	4c 8b 4d f8          	mov    -0x8(%rbp),%r9
-            //   65:	48 89 ec             	mov    %rbp,%rsp
-            //   68:	5d                   	pop    %rbp
-            //   69:	eb 95                	jmp    0 <entry>
+            //   11:	48 83 ec 40          	sub    $0x40,%rsp
+            //   15:	48 89 45 c8          	mov    %rax,-0x38(%rbp)
+            //   19:	48 89 7d d0          	mov    %rdi,-0x30(%rbp)
+            //   1d:	48 89 75 d8          	mov    %rsi,-0x28(%rbp)
+            //   21:	48 89 55 e0          	mov    %rdx,-0x20(%rbp)
+            //   25:	48 89 4d e8          	mov    %rcx,-0x18(%rbp)
+            //   29:	4c 89 45 f0          	mov    %r8,-0x10(%rbp)
+            //   2d:	4c 89 4d f8          	mov    %r9,-0x8(%rbp)
+            //   31:	48 b8 88 99 aa bb cc 	movabs $0xffeeddccbbaa9988,%rax # entry.destination (1)
+            //   38:	dd ee ff
+            //   3b:	48 bf 00 11 22 33 44 	movabs $0x7766554433221100,%rdi # raw_symbol_id (3)
+            //   42:	55 66 77
+            //   45:	48 be 88 99 aa bb cc 	movabs $0xffeeddccbbaa9988,%rsi # raw_jit_ptr (4)
+            //   4c:	dd ee ff
+            //   4f:	48 8d 55 c8          	lea    -0x38(%rbp),%rdx
+            //   53:	48 8d 4d 10          	lea    0x10(%rbp),%rcx
+            //   57:	ff d0                	call   *%rax
+            //   59:	48 8b 45 c8          	mov    -0x38(%rbp),%rax
+            //   5d:	48 8b 7d d0          	mov    -0x30(%rbp),%rdi
+            //   61:	48 8b 75 d8          	mov    -0x28(%rbp),%rsi
+            //   65:	48 8b 55 e0          	mov    -0x20(%rbp),%rdx
+            //   69:	48 8b 4d e8          	mov    -0x18(%rbp),%rcx
+            //   6d:	4c 8b 45 f0          	mov    -0x10(%rbp),%r8
+            //   71:	4c 8b 4d f8          	mov    -0x8(%rbp),%r9
+            //   75:	48 89 ec             	mov    %rbp,%rsp
+            //   78:	5d                   	pop    %rbp
+            //   79:	eb 85                	jmp    0 <entry>
             let code: [u8; TRAMPOLINE_SIZE] = [
                 0x49, 0xba, 0x88, 0x99, 0xaa, 0xbb, 0xcc, 0xdd, 0xee, 0xff, 0x41, 0xff, 0x22, 0x55,
-                0x48, 0x89, 0xe5, 0x48, 0x83, 0xec, 0x30, 0x48, 0x89, 0x7d, 0xd0, 0x48, 0x89, 0x75,
-                0xd8, 0x48, 0x89, 0x55, 0xe0, 0x48, 0x89, 0x4d, 0xe8, 0x4c, 0x89, 0x45, 0xf0, 0x4c,
-                0x89, 0x4d, 0xf8, 0x48, 0xb8, 0x88, 0x99, 0xaa, 0xbb, 0xcc, 0xdd, 0xee, 0xff, 0x48,
-                0xbf, 0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x48, 0xbe, 0x88, 0x99, 0xaa,
-                0xbb, 0xcc, 0xdd, 0xee, 0xff, 0xff, 0xd0, 0x48, 0x8b, 0x7d, 0xd0, 0x48, 0x8b, 0x75,
-                0xd8, 0x48, 0x8b, 0x55, 0xe0, 0x48, 0x8b, 0x4d, 0xe8, 0x4c, 0x8b, 0x45, 0xf0, 0x4c,
-                0x8b, 0x4d, 0xf8, 0x48, 0x89, 0xec, 0x5d, 0xeb, 0x95, 0xcc, 0xcc, 0xcc, 0xcc, 0xcc,
+                0x48, 0x89, 0xe5, 0x48, 0x83, 0xec, 0x40, 0x48, 0x89, 0x45, 0xc8, 0x48, 0x89, 0x7d,
+                0xd0, 0x48, 0x89, 0x75, 0xd8, 0x48, 0x89, 0x55, 0xe0, 0x48, 0x89, 0x4d, 0xe8, 0x4c,
+                0x89, 0x45, 0xf0, 0x4c, 0x89, 0x4d, 0xf8, 0x48, 0xb8, 0x88, 0x99, 0xaa, 0xbb, 0xcc,
+                0xdd, 0xee, 0xff, 0x48, 0xbf, 0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x48,
+                0xbe, 0x88, 0x99, 0xaa, 0xbb, 0xcc, 0xdd, 0xee, 0xff, 0x48, 0x8d, 0x55, 0xc8, 0x48,
+                0x8d, 0x4d, 0x10, 0xff, 0xd0, 0x48, 0x8b, 0x45, 0xc8, 0x48, 0x8b, 0x7d, 0xd0, 0x48,
+                0x8b, 0x75, 0xd8, 0x48, 0x8b, 0x55, 0xe0, 0x48, 0x8b, 0x4d, 0xe8, 0x4c, 0x8b, 0x45,
+                0xf0, 0x4c, 0x8b, 0x4d, 0xf8, 0x48, 0x89, 0xec, 0x5d, 0xeb, 0x85, 0xcc, 0xcc, 0xcc,
+                0xcc, 0xcc,
             ];
             let raw_entry_destination_ptr = entry.destination().as_ptr();
 
@@ -217,17 +302,17 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
             trampoline.write_bytes(&(raw_entry_destination_ptr as u64).to_le_bytes());
 
             // Relocate JIT::complile (2)
-            let offset = 0x2f;
+            let offset = 0x33;
             trampoline.set_cursor_position(offset);
             trampoline.write_bytes(&(raw_jit_compile_ptr as u64).to_le_bytes());
 
             // Relocate raw_symbol_id (3)
-            let offset = 0x39;
+            let offset = 0x3d;
             trampoline.set_cursor_position(offset);
             trampoline.write_bytes(&(raw_symbol_id as u64).to_le_bytes());
 
             // Relocate raw_jit_ptr (4)
-            let offset = 0x43;
+            let offset = 0x47;
             trampoline.set_cursor_position(offset);
             trampoline.write_bytes(&(raw_jit_ptr as u64).to_le_bytes());
 
@@ -699,10 +784,16 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
     /// The embedded code does not/can not known the restrictions imposed by the Rust's safety
     /// guarantees. Thus, it is the responsibility of the programmer to enforce these, e.g. to ensure
     /// that, there is only valid `id`s are passed
-    unsafe extern "C" fn handler(id: u64, jit: *const Self) {
+    unsafe extern "C" fn handler(
+        id: u64,
+        jit: *const Self,
+        reg_state: *mut c_void,
+        param_save_space: *mut c_void,
+    ) {
         // Convert raw values to Rust types
         let jit = &*jit;
         let target = SymbolID::from_raw(usize::try_from(id).unwrap());
+        let mut reg_state = JITRegisterState(slice::from_raw_parts_mut(reg_state as *mut u64, 7));
 
         let blocked = CBs::mask_preemption(true);
 
@@ -719,12 +810,20 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
                         CBs::get_tid()
                     );
                     entry.request_compiling();
-                    todo!();
+                    interpret(&symbol, jit, &mut reg_state, param_save_space);
+                    None
                 }
-                false => entry.try_compiling::<CBs>(),
+                false => Some(entry.try_compiling::<CBs>()),
             }
         });
         CBs::mask_preemption(blocked);
+
+        let request = match request {
+            // Symbol should be compiled
+            Some(request) => request,
+            // Symbol was already interpreted
+            None => return,
+        };
 
         let cap_compile = match request {
             Ok(cap_compile) => cap_compile,

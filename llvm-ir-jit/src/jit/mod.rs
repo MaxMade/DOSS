@@ -13,6 +13,7 @@ pub mod operand;
 pub mod prefix;
 pub mod relocation;
 pub mod state;
+pub mod interpreter;
 
 #[cfg(feature = "std")]
 pub mod user_allocator;
