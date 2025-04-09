@@ -9,7 +9,7 @@ use llvm_ir_parser::bitcode::r#type::TypeRef as LLVMTypeRef;
 use crate::jit::interpreter::interpreter::OperandID;
 
 /// 8-bit integer Operand.
-#[derive(Debug)]
+#[derive(Debug, Clone, Copy)]
 pub struct Integer8(pub i8);
 
 impl Display for Integer8 {
@@ -19,7 +19,7 @@ impl Display for Integer8 {
 }
 
 /// 16-bit integer Operand.
-#[derive(Debug)]
+#[derive(Debug, Clone, Copy)]
 pub struct Integer16(pub i16);
 
 impl Display for Integer16 {
@@ -29,7 +29,7 @@ impl Display for Integer16 {
 }
 
 /// 32-bit integer Operand.
-#[derive(Debug)]
+#[derive(Debug, Clone, Copy)]
 pub struct Integer32(pub i32);
 
 impl Display for Integer32 {
@@ -39,7 +39,7 @@ impl Display for Integer32 {
 }
 
 /// 64-bit integer Operand.
-#[derive(Debug)]
+#[derive(Debug, Clone, Copy)]
 pub struct Integer64(pub i64);
 
 impl Display for Integer64 {
@@ -49,7 +49,7 @@ impl Display for Integer64 {
 }
 
 /// Pointer operand.
-#[derive(Debug)]
+#[derive(Debug, Clone, Copy)]
 pub struct Pointer(*mut c_void);
 
 impl Display for Pointer {
@@ -59,7 +59,7 @@ impl Display for Pointer {
 }
 
 /// Operand representation used by interpreter.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub enum Operand {
     /// 8-bit integer Operand.
     Integer8(Integer8),
@@ -81,7 +81,7 @@ pub enum Operand {
 }
 
 impl Operand {
-    /// Create `Operand` from raw integer `value`.
+    /// Create [`Operand`] from raw integer `value`.
     pub fn from_raw(ty: LLVMTypeRef, value: u64) -> Self {
         match &*ty {
             LLVMType::Void => todo!(),

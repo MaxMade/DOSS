@@ -15,8 +15,11 @@ use crate::jit::jit::INTERPRETER_STACKS;
 use crate::jit::jit::JIT;
 use crate::utils::bump_allocator::BumpAllocators;
 
+use llvm_ir_parser::bitcode::constant::Constant as LLVMConstant;
 use llvm_ir_parser::bitcode::instructions::alloca::Alloca as LLVMAlloca;
 use llvm_ir_parser::bitcode::instructions::instruction::Instruction as LLVMInstruction;
+use llvm_ir_parser::bitcode::instructions::ret::Ret as LLVMRet;
+use llvm_ir_parser::bitcode::instructions::store::Store as LLVMStore;
 use llvm_ir_parser::bitcode::local_variable::LocalVariableRef as LLVMLocalVariableRef;
 use llvm_ir_parser::bitcode::operand::Operand as LLVMOperand;
 use llvm_ir_parser::bitcode::program_counter::ProgramCounter;
@@ -57,11 +60,28 @@ impl<CBs: Callbacks + 'static> InterpreterState<CBs> {
         self.operands.push_back((None, operand));
         id
     }
-}
 
-impl<CBs: Callbacks + 'static> Drop for InterpreterState<CBs> {
-    fn drop(&mut self) {
-        while let Some(_) = self.operands.pop_back() {}
+    /// Get Operand for [`LLVMLocalVariableRef`].
+    pub fn get_operand_for_local_var(&self, local_var: &LLVMLocalVariableRef) -> Option<&Operand> {
+        for element in self.operands.iter() {
+            if matches!(&element.0, Some(element) if element == local_var) {
+                return Some(&element.1);
+            }
+        }
+        None
+    }
+
+    /// Get Operand for [`LLVMLocalVariableRef`].
+    pub fn get_operand_for_local_var_mut(
+        &mut self,
+        local_var: &LLVMLocalVariableRef,
+    ) -> Option<&mut Operand> {
+        for element in self.operands.iter_mut() {
+            if matches!(&element.0, Some(element) if element == local_var) {
+                return Some(&mut element.1);
+            }
+        }
+        None
     }
 }
 
@@ -117,9 +137,14 @@ pub fn interpret<CBs: Callbacks, Alloc: Allocator>(
             LLVMInstruction::Alloca(instruction) => {
                 interpret_alloca(instruction, &mut state, jit);
             }
-            LLVMInstruction::Store(_instruction) => todo!(),
+            LLVMInstruction::Store(instruction) => {
+                interpret_store(instruction, &mut state, jit);
+            }
             LLVMInstruction::Load(_instruction) => todo!(),
-            LLVMInstruction::Ret(_instruction) => todo!(),
+            LLVMInstruction::Ret(instruction) => {
+                *reg_state.rax_mut() = interpret_ret(instruction, &mut state, jit) as _;
+                break;
+            }
             LLVMInstruction::Call(_instruction) => todo!(),
             LLVMInstruction::ICmp(_instruction) => todo!(),
             LLVMInstruction::Br(_instruction) => todo!(),
@@ -142,6 +167,36 @@ pub fn interpret<CBs: Callbacks, Alloc: Allocator>(
     }
 }
 
+fn interpret_operand<JITCBs: Callbacks, StateCBs: Callbacks, Alloc: Allocator>(
+    operand: &LLVMOperand,
+    state: &mut InterpreterState<StateCBs>,
+    _: &JIT<JITCBs, Alloc>,
+) -> Operand {
+    match operand {
+        LLVMOperand::Constant(constant) => match &**constant {
+            LLVMConstant::Null { ty } => Operand::from_raw(ty.clone(), 0),
+            LLVMConstant::Undef { ty } => Operand::from_raw(ty.clone(), 0),
+            LLVMConstant::Poison { ty } => Operand::from_raw(ty.clone(), 0),
+            LLVMConstant::Integer { ty, value } => Operand::from_raw(ty.clone(), *value as _),
+            LLVMConstant::Float { .. } => todo!(),
+            LLVMConstant::Aggregate { .. } => todo!(),
+            LLVMConstant::String { .. } => todo!(),
+            LLVMConstant::CeBinop { .. } => todo!(),
+            LLVMConstant::CeCast { .. } => todo!(),
+            LLVMConstant::CeGep { .. } => todo!(),
+            LLVMConstant::CeInboundsGep { .. } => todo!(),
+            LLVMConstant::Data { .. } => todo!(),
+            LLVMConstant::Inlineasm { .. } => todo!(),
+        },
+        LLVMOperand::Function(_) => todo!(),
+        LLVMOperand::GlobalVariable(_) => todo!(),
+        LLVMOperand::LocalVariable(local_var) => {
+            state.get_operand_for_local_var(local_var).unwrap().clone()
+        }
+        operand => panic!("Unexpected operand: {}", operand),
+    }
+}
+
 fn interpret_alloca<JITCBs: Callbacks, StateCBs: Callbacks, Alloc: Allocator>(
     instruction: &LLVMAlloca,
     state: &mut InterpreterState<StateCBs>,
@@ -161,4 +216,24 @@ fn interpret_alloca<JITCBs: Callbacks, StateCBs: Callbacks, Alloc: Allocator>(
     };
 
     state.register_local_variable(local_var, operand);
+}
+
+fn interpret_store<JITCBs: Callbacks, StateCBs: Callbacks, Alloc: Allocator>(
+    instruction: &LLVMStore,
+    state: &mut InterpreterState<StateCBs>,
+    jit: &JIT<JITCBs, Alloc>,
+) {
+    let src_operand = interpret_operand(&instruction.src_operand, state, jit);
+
+    match &instruction.dst_operand {
+        LLVMOperand::GlobalVariable(_) => todo!(),
+        LLVMOperand::LocalVariable(local_variable) => {
+            let dst_operand = state.get_operand_for_local_var_mut(local_variable).unwrap();
+            *dst_operand = src_operand;
+        }
+        dst_operand => panic!(
+            "Unexpected destination operand for store instruction: {}",
+            dst_operand
+        ),
+    }
 }
