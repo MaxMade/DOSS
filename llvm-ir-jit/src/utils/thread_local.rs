@@ -24,11 +24,9 @@ impl<T, CBs: Callbacks> ThreadLocalStorage<T, CBs> {
         }
     }
 
-    /// Initialize [`ThreadLocalStorage`] from [`Iterator`].
-    pub fn initialize<Iter: Iterator<Item = (TID, T)>>(&mut self, iter: Iter) {
-        for (key, value) in iter {
-            self.storage.insert(key, UnsafeCell::new(value));
-        }
+    /// Add `element` for [`TID`] to [`ThreadLocalStorage`].
+    pub fn add(&mut self, tid: TID, element: T) {
+        self.storage.insert(tid, UnsafeCell::new(element));
     }
 
     /// Get element of type `T` associated with current thread.

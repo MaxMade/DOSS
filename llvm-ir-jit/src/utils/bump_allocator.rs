@@ -9,6 +9,7 @@ use core::ptr::NonNull;
 use alloc::alloc::AllocError;
 
 use crate::jit::callbacks::Callbacks;
+use crate::jit::callbacks::TID;
 use crate::utils::thread_local::ThreadLocalStorage;
 
 /// Simple bump allocator.
@@ -81,17 +82,22 @@ impl BumpAllocator {
 }
 
 /// Thread-local [`BumpAllocator`] implementation.
-#[derive(Debug, Clone)]
-pub struct BumpAllocators<'a, CBs: Callbacks>(&'a ThreadLocalStorage<BumpAllocator, CBs>);
+#[derive(Debug)]
+pub struct BumpAllocators<CBs: Callbacks>(ThreadLocalStorage<BumpAllocator, CBs>);
 
-impl<'a, CBs: Callbacks> BumpAllocators<'a, CBs> {
+impl<CBs: Callbacks> BumpAllocators<CBs> {
     /// Create an new [`BumpAllocators`] instance.
-    pub const fn new(allocators: &'a ThreadLocalStorage<BumpAllocator, CBs>) -> Self {
-        Self(allocators)
+    pub const fn new() -> Self {
+        Self(ThreadLocalStorage::new())
+    }
+
+    /// Add [`BumpAllocator`] for [`TID`] to [`BumpAllocators`].
+    pub fn add(&mut self, tid: TID, allocator: BumpAllocator) {
+        self.0.add(tid, allocator);
     }
 }
 
-unsafe impl<'a, CBs: Callbacks> Allocator for BumpAllocators<'a, CBs> {
+unsafe impl<CBs: Callbacks> Allocator for BumpAllocators<CBs> {
     fn allocate(&self, layout: Layout) -> Result<NonNull<[u8]>, AllocError> {
         let allocator = self.0.get_mut();
         allocator.allocate(layout)
@@ -106,5 +112,11 @@ unsafe impl<'a, CBs: Callbacks> Allocator for BumpAllocators<'a, CBs> {
 impl Clone for BumpAllocator {
     fn clone(&self) -> Self {
         panic!("Unable to clone BumpAllocator")
+    }
+}
+
+impl<CBs: Callbacks> Clone for BumpAllocators<CBs> {
+    fn clone(&self) -> Self {
+        panic!("Unable to clone BumpAllocators")
     }
 }
