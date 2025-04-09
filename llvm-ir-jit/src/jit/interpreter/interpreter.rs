@@ -237,3 +237,34 @@ fn interpret_store<JITCBs: Callbacks, StateCBs: Callbacks, Alloc: Allocator>(
         ),
     }
 }
+
+fn interpret_ret<JITCBs: Callbacks, StateCBs: Callbacks, Alloc: Allocator>(
+    instruction: &LLVMRet,
+    _: &mut InterpreterState<StateCBs>,
+    _: &JIT<JITCBs, Alloc>,
+) -> usize {
+    match &instruction.operand {
+        None => 0,
+        Some(LLVMOperand::Constant(constant)) => match &**constant {
+            LLVMConstant::Null { .. } => 0,
+            LLVMConstant::Undef { .. } => 0,
+            LLVMConstant::Poison { .. } => 0,
+            LLVMConstant::Integer { value, .. } => *value as _,
+            LLVMConstant::Float { .. } => todo!(),
+            LLVMConstant::Aggregate { .. } => todo!(),
+            LLVMConstant::String { .. } => todo!(),
+            LLVMConstant::CeBinop { .. } => todo!(),
+            LLVMConstant::CeCast { .. } => todo!(),
+            LLVMConstant::CeGep { .. } => todo!(),
+            LLVMConstant::CeInboundsGep { .. } => todo!(),
+            LLVMConstant::Data { .. } => todo!(),
+            LLVMConstant::Inlineasm { .. } => todo!(),
+        },
+        Some(LLVMOperand::LocalVariable(_)) => todo!(),
+        Some(LLVMOperand::GlobalVariable(_)) => todo!(),
+        Some(operand) => panic!(
+            "Unexpected destination operand for ret instruction: {}",
+            operand
+        ),
+    }
+}

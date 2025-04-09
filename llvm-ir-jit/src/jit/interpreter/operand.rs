@@ -109,6 +109,18 @@ impl Operand {
         }
     }
 
+    /// Get raw integer value from [`Operand`].
+    pub fn to_raw(operand: Operand) -> u64 {
+        match operand {
+            Operand::Integer8(_) => todo!(),
+            Operand::Integer16(_) => todo!(),
+            Operand::Integer32(_) => todo!(),
+            Operand::Integer64(_) => todo!(),
+            Operand::Pointer(_) => todo!(),
+            Operand::LocalPointer(_) => todo!(),
+        }
+    }
+
     /// Create `Operand` from raw integer `value`.
     pub fn zeroed(ty: LLVMTypeRef) -> Self {
         Self::from_raw(ty, 0)
