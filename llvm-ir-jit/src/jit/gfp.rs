@@ -17,7 +17,7 @@ use crate::jit::callbacks::TID;
 #[derive(Debug)]
 pub struct CompilingCapability(PhantomData<()>);
 
-/// Current [`State`] of GFP [`Entry`] from the perspektive of the [`JIT`](crate::jit::jit::JIT).
+/// Current [`State`] of GFP [`Entry`] from the perspektive of the [`JIT`](struct@crate::jit::jit::JIT).
 #[derive(Debug, PartialEq, Eq)]
 #[repr(u8)]
 pub enum State {

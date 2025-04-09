@@ -8,12 +8,12 @@ pub mod allocator;
 pub mod assembler;
 pub mod callbacks;
 pub mod gfp;
+pub mod interpreter;
 pub mod jit;
 pub mod operand;
 pub mod prefix;
 pub mod relocation;
 pub mod state;
-pub mod interpreter;
 
 #[cfg(feature = "std")]
 pub mod user_allocator;

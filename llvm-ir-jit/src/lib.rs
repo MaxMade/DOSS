@@ -2,9 +2,9 @@
 
 #![no_std]
 #![warn(missing_docs)]
-#![cfg_attr(test, feature(allocator_api))]
-#![cfg_attr(feature = "freestanding", feature(allocator_api))]
+#![feature(allocator_api)]
 #![feature(vec_into_raw_parts)]
+#![feature(btreemap_alloc)]
 
 extern crate alloc;
 

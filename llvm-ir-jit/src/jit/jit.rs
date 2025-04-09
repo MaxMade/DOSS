@@ -771,8 +771,19 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
     /// Try to lookup [`Address`] for identifier.
     pub fn address(&self, identifier: &str) -> Option<Address<c_void>> {
         let symbol = self.compiler.symbols.get_by_identifier(identifier)?;
-        self.symbols
-            .cs(|symbols| symbols.get(&symbol.id()).cloned())
+
+        let blocked = CBs::mask_preemption(true);
+        let address = self
+            .symbols
+            .cs(|symbols| symbols.get(&symbol.id()).cloned());
+        CBs::mask_preemption(blocked);
+
+        address
+    }
+
+    /// Get underlying [`Compiler`] instance.
+    pub fn compiler(&self) -> &Compiler {
+        &self.compiler
     }
 
     /// Low-level wrapper for [`compile`] routine of [`JIT`].
@@ -798,6 +809,13 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
         let blocked = CBs::mask_preemption(true);
 
         let symbol = jit.compiler.symbols.get_by_id(target);
+
+        if cfg!(feature = "interpreter-only") {
+            // Run in interpreter only mode
+            CBs::mask_preemption(blocked);
+            interpret(&symbol, jit, &mut reg_state, param_save_space);
+            return;
+        }
 
         // Get request GFP entry
         let request = jit.gfp.cs(|gfp| {
@@ -939,11 +957,19 @@ pub mod userspace {
     use super::*;
     use crate::jit::user_allocator::DefaultUserspaceAllocator;
     use crate::jit::user_callbacks::UserspaceCallbacks;
+    use crate::utils::bump_allocator::BumpAllocator;
+    use crate::utils::bump_allocator::BumpAllocators;
     use crate::utils::initcell::InitCell;
 
     type UserspaceJIT = JIT<UserspaceCallbacks, DefaultUserspaceAllocator>;
 
-    static JIT: InitCell<UserspaceJIT> = InitCell::new();
+    /// Global [`JIT`] instance.
+    pub static JIT: InitCell<UserspaceJIT> = InitCell::new();
+
+    type UserspaceBumpAllocators = BumpAllocators<UserspaceCallbacks>;
+
+    /// Global interpreter stacks
+    pub static INTERPRETER_STACKS: InitCell<UserspaceBumpAllocators> = InitCell::new();
 
     fn run<'c, S: AsRef<str>>(
         jit: &UserspaceJIT,
@@ -1036,6 +1062,26 @@ pub mod userspace {
             })
         };
 
+        // Step 4: Initialize interpreter stacks
+        unsafe {
+            INTERPRETER_STACKS.initialize_from_fn(|stacks| {
+                let layout = Layout::from_size_align(4 * 4096, 4096).unwrap();
+                let stacks = stacks.write(BumpAllocators::new());
+
+                // XXX: Support more than a single thread
+                let tid = UserspaceCallbacks::get_tid();
+                let memory = alloc::alloc::alloc(layout);
+                if memory.is_null() {
+                    panic!("Unable to allocate interpreter stacks");
+                }
+
+                let mut stack = BumpAllocator::new();
+                stack.initialize(memory.cast(), layout.size());
+
+                stacks.add(tid, stack);
+            });
+        }
+
         //
         // Run main function
         //
@@ -1085,7 +1131,15 @@ pub mod userspace {
     }
 }
 
-/// Freestanding implementation of [`JIT`].
+#[cfg(feature = "std")]
+/// Global [`JIT`] instance.
+pub use userspace::JIT;
+
+#[cfg(feature = "std")]
+/// Global interpreter stacks
+pub use userspace::INTERPRETER_STACKS;
+
+/// Freestanding implementation of [`struct@JIT`].
 #[cfg(feature = "freestanding")]
 pub mod freestanding {
     use core::ffi::CStr;
@@ -1098,15 +1152,24 @@ pub mod freestanding {
     use crate::env::bitcode::bitcode;
     use crate::freestanding::global_allocator::HEAP;
     use crate::freestanding::logger::FREESTANDING_LOGGER;
+    use crate::jit::callbacks::TID;
     use crate::jit::freestanding_allocator::FreestandingAllocator;
     use crate::jit::freestanding_callbacks::FreestandingCallbacks;
 
+    use crate::utils::bump_allocator::{BumpAllocator, BumpAllocators};
     use crate::utils::initcell::InitCell;
 
     type FreestandingJIT = JIT<FreestandingCallbacks, FreestandingAllocator<FreestandingCallbacks>>;
-    static JIT: InitCell<FreestandingJIT> = InitCell::new();
 
-    /// Initialize [`JIT`] compiler and try to run function specified by `identifier`.
+    /// Global interpreter stacks
+    pub static JIT: InitCell<FreestandingJIT> = InitCell::new();
+
+    type FreestandingBumpAllocators = BumpAllocators<FreestandingCallbacks>;
+
+    /// Global interpreter stacks
+    pub static INTERPRETER_STACKS: InitCell<FreestandingBumpAllocators> = InitCell::new();
+
+    /// Initialize [`struct@JIT`] compiler and try to run function specified by `identifier`.
     ///
     /// # Panics
     #[no_mangle]
@@ -1269,7 +1332,29 @@ pub mod freestanding {
             })
         };
 
-        // Step 4: Execute function
+        // Step 4: Initialize interpreter stacks
+        unsafe {
+            INTERPRETER_STACKS.initialize_from_fn(|stacks| {
+                let layout = Layout::from_size_align(4 * 4096, 4096).unwrap();
+                let stacks = stacks.write(BumpAllocators::new());
+
+                // XXX: Handle TID more transparently
+                for i in 0..8 {
+                    let tid = TID::new(i);
+                    let memory = alloc::alloc::alloc(layout);
+                    if memory.is_null() {
+                        panic!("Unable to allocate interpreter stacks");
+                    }
+
+                    let mut stack = BumpAllocator::new();
+                    stack.initialize(memory.cast(), layout.size());
+
+                    stacks.add(tid, stack);
+                }
+            });
+        }
+
+        // Step 5: Execute function
         let identifier = unsafe { CStr::from_ptr(identifier).to_str().unwrap() };
         let symbol = JIT
             .compiler
@@ -1281,3 +1366,11 @@ pub mod freestanding {
         function();
     }
 }
+
+#[cfg(feature = "freestanding")]
+/// Global [`struct@JIT`] instance.
+pub use freestanding::JIT;
+
+#[cfg(feature = "freestanding")]
+/// Global interpreter stacks
+pub use freestanding::INTERPRETER_STACKS;

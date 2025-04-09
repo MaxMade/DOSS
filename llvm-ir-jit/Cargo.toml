@@ -31,6 +31,7 @@ std = [ "dep:env_logger", "dep:libc", "dep:clap" ]
 bin = [ "std" ]
 freestanding = []
 precompile = []
+interpreter-only = []
 
 [profile.dev]
 panic = "abort"
