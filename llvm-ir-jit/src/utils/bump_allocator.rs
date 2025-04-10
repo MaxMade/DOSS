@@ -117,6 +117,11 @@ impl<CBs: Callbacks> BumpAllocatorFactory<CBs> {
         *self.remaining.get_mut() = size;
     }
 
+    /// Get size of allocatable memory in bytes.
+    pub fn remaining(&self) -> usize {
+        self.remaining.load(AtomicOrdering::Relaxed)
+    }
+
     /// Try to produce new [`BumpAllocator`].
     pub fn produce(&self) -> Option<BumpAllocator> {
         // Check if produce was used more than once if the current context

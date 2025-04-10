@@ -208,7 +208,9 @@ pub fn interpret<CBs: Callbacks, Alloc: Allocator>(
         .find(|function| function.identifier == symbol.identifier())
         .unwrap();
 
-    let allocator = INTERPRETER_STACKS.as_ref().get().produce().unwrap();
+    let stack = INTERPRETER_STACKS.as_ref().get();
+    let remaining = stack.remaining();
+    let allocator = stack.produce().unwrap();
     let mut state = InterpreterState {
         pc: function.instructions.first().unwrap().get_pc(),
         operands: LinkedList::new_in(&allocator),
@@ -251,7 +253,7 @@ pub fn interpret<CBs: Callbacks, Alloc: Allocator>(
             LLVMInstruction::Load(_instruction) => todo!(),
             LLVMInstruction::Ret(instruction) => {
                 *reg_state.rax_mut() = interpret_ret(instruction, &mut state, &allocator, jit);
-                return;
+                break;
             }
             LLVMInstruction::Call(_instruction) => todo!(),
             LLVMInstruction::ICmp(_instruction) => todo!(),
@@ -273,6 +275,10 @@ pub fn interpret<CBs: Callbacks, Alloc: Allocator>(
 
         state.pc += 1;
     }
+
+    drop(state);
+    drop(allocator);
+    assert!(stack.remaining() == remaining);
 }
 
 fn interpret_operand<'a, 'b, CBs: Callbacks, Alloc: Allocator>(
