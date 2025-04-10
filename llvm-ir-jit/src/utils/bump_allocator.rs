@@ -14,13 +14,19 @@ use alloc::alloc::AllocError;
 
 use crate::jit::callbacks::Callbacks;
 
+const STATE_UNUSED: u8 = 0;
+const STATE_PREEMPTABLE_PENDING: u8 = 1 << 0;
+const STATE_NON_PREEMPTABLE_PENDING: u8 = 1 << 1;
+
 /// Simple bump allocator.
 #[derive(Debug)]
 pub struct BumpAllocator<'a> {
     start: *mut c_void,
     remaining: &'a AtomicUsize,
-    state: &'a AtomicU8,
     saved: usize,
+
+    preemptable: bool,
+    state: &'a AtomicU8,
 }
 
 unsafe impl<'a> Allocator for BumpAllocator<'a> {
@@ -61,22 +67,23 @@ unsafe impl<'a> Allocator for BumpAllocator<'a> {
     }
 
     unsafe fn deallocate(&self, _: NonNull<u8>, _: Layout) {
-        // TODO: Optimize me!
+        // Nothing to do here!
     }
 }
 
 unsafe impl<'a> Sync for BumpAllocator<'a> {}
 
-impl<'a> Clone for BumpAllocator<'a> {
-    fn clone(&self) -> Self {
-        panic!("Unable to clone allocator!")
-    }
-}
-
 impl<'a> Drop for BumpAllocator<'a> {
     fn drop(&mut self) {
         self.remaining.store(self.saved, AtomicOrdering::Relaxed);
-        self.state.fetch_sub(1, AtomicOrdering::Relaxed);
+
+        if self.preemptable {
+            self.state
+                .fetch_add(!STATE_PREEMPTABLE_PENDING, AtomicOrdering::Relaxed);
+        } else {
+            self.state
+                .fetch_add(!STATE_NON_PREEMPTABLE_PENDING, AtomicOrdering::Relaxed);
+        }
     }
 }
 
@@ -95,7 +102,7 @@ impl<CBs: Callbacks> BumpAllocatorFactory<CBs> {
         Self {
             start: ptr::null_mut(),
             remaining: AtomicUsize::new(0),
-            state: AtomicU8::new(0),
+            state: AtomicU8::new(STATE_UNUSED),
             phantom: PhantomData,
         }
     }
@@ -112,29 +119,35 @@ impl<CBs: Callbacks> BumpAllocatorFactory<CBs> {
 
     /// Try to produce new [`BumpAllocator`].
     pub fn produce(&self) -> Option<BumpAllocator> {
-        let prev_state = self.state.fetch_add(1, AtomicOrdering::Relaxed);
-        if prev_state != 0 {
-            // Check if preemptiv context
-            let blocked = CBs::mask_preemption(true);
-            CBs::mask_preemption(blocked);
-
-            // If non-preemtive context and not unused: no allocator for you!
-            if !blocked {
-                return None;
+        // Check if produce was used more than once if the current context
+        let preemptable = CBs::preemptable();
+        let success = match preemptable {
+            true => {
+                self.state
+                    .fetch_or(STATE_PREEMPTABLE_PENDING, AtomicOrdering::Relaxed)
+                    & STATE_PREEMPTABLE_PENDING
+                    == 0
             }
-
-            // If preemtive context and already in used, no allocator for you!
-            if prev_state > 1 {
-                return None;
+            false => {
+                self.state
+                    .fetch_or(STATE_NON_PREEMPTABLE_PENDING, AtomicOrdering::Relaxed)
+                    & STATE_NON_PREEMPTABLE_PENDING
+                    == 0
             }
+        };
+        if !success {
+            panic!("Unexpected use of bump allocator");
         }
 
+        // Get remaining memory
         let saved = self.remaining.load(AtomicOrdering::Relaxed);
 
+        // Create new bump allocator
         let allocator = BumpAllocator {
             start: self.start,
             remaining: &self.remaining,
             state: &self.state,
+            preemptable,
             saved,
         };
 

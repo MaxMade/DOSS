@@ -4,12 +4,11 @@ use core::ffi::c_void;
 use core::fmt::Display;
 
 use alloc::collections::linked_list::LinkedList;
-use llvm_ir_parser::bitcode::instructions::instruction::HasDestinationOperand;
+use alloc::vec::Vec;
 
 use crate::compiler::symbol::Symbol;
 use crate::jit::allocator::Allocator;
 use crate::jit::callbacks::Callbacks;
-use crate::jit::interpreter::operand::Operand;
 use crate::jit::jit::JITRegisterState;
 use crate::jit::jit::INTERPRETER_STACKS;
 use crate::jit::jit::JIT;
@@ -24,45 +23,152 @@ use llvm_ir_parser::bitcode::local_variable::LocalVariableRef as LLVMLocalVariab
 use llvm_ir_parser::bitcode::operand::Operand as LLVMOperand;
 use llvm_ir_parser::bitcode::program_counter::ProgramCounter;
 use llvm_ir_parser::bitcode::program_counter::PC as LLVMPC;
+use llvm_ir_parser::bitcode::r#type::Type as LLVMType;
 
-/// Unique identifer for a [`Operand`] within [`InterpreterState`].
-#[derive(Debug, Clone, Copy, Eq, PartialEq, Ord, PartialOrd)]
-pub struct OperandID(usize);
+type Value = u64;
 
-impl Display for OperandID {
+/// Operand representation used by interpreter.
+#[derive(Debug)]
+struct Operand<'a, 'b>(Vec<u8, &'a BumpAllocator<'b>>);
+
+impl<'a, 'b> Operand<'a, 'b> {
+    /// Create uninitialized [`Operand`].
+    const fn new(allocator: &'a BumpAllocator<'b>) -> Self {
+        Self(Vec::new_in(allocator))
+    }
+
+    /// Assign a raw `value` to an [`Operand`].
+    fn write_raw(&mut self, ty: &LLVMType, value: Value) {
+        if self.0.len() != 0 && self.0.len() != ty.size() {
+            panic!("Unable to modify size of operand!");
+        }
+
+        match ty {
+            LLVMType::Void => todo!(),
+            LLVMType::Float => todo!(),
+            LLVMType::Double => todo!(),
+            LLVMType::Label => todo!(),
+            LLVMType::Opaque { .. } => todo!(),
+            LLVMType::Integer { width } if *width == 8 => {
+                self.0.resize(1, 0);
+                self.0[0] = value as _;
+            }
+            LLVMType::Integer { width } if *width == 16 => {
+                let value = value as u16;
+                self.0.resize(core::mem::size_of_val(&value), 0);
+                self.0[0..].copy_from_slice(value.to_ne_bytes().as_slice());
+            }
+            LLVMType::Integer { width } if *width == 32 => {
+                let value = value as u32;
+                self.0.resize(core::mem::size_of_val(&value), 0);
+                self.0[0..].copy_from_slice(value.to_ne_bytes().as_slice());
+            }
+            LLVMType::Integer { width } if *width == 64 => {
+                let value = value as Value;
+                self.0.resize(core::mem::size_of_val(&value), 0);
+                self.0[0..].copy_from_slice(value.to_ne_bytes().as_slice());
+            }
+            LLVMType::Array { .. } => todo!(),
+            LLVMType::Struct { .. } => todo!(),
+            LLVMType::Function { .. } => todo!(),
+            LLVMType::Pointer { .. } | LLVMType::OpaquePointer { .. } => {
+                let value = value as Value;
+                self.0.resize(core::mem::size_of_val(&value), 0);
+                self.0[0..].copy_from_slice(value.to_ne_bytes().as_slice());
+            }
+            _ => panic!("Unexpected operand type: {}", ty),
+        }
+    }
+
+    /// Read raw value from [`Operand`].
+    fn read_raw(&self, ty: &LLVMType) -> Value {
+        match ty {
+            LLVMType::Void => todo!(),
+            LLVMType::Float => todo!(),
+            LLVMType::Double => todo!(),
+            LLVMType::Label => todo!(),
+            LLVMType::Opaque { .. } => todo!(),
+            LLVMType::Integer { width } if *width == 8 => {
+                let mut bytes = [0; 1];
+                bytes.copy_from_slice(&self.0[..]);
+                u8::from_ne_bytes(bytes) as _
+            }
+            LLVMType::Integer { width } if *width == 16 => {
+                let mut bytes = [0; 2];
+                bytes.copy_from_slice(&self.0[..]);
+                u16::from_ne_bytes(bytes) as _
+            }
+            LLVMType::Integer { width } if *width == 32 => {
+                let mut bytes = [0; 4];
+                bytes.copy_from_slice(&self.0[..]);
+                u32::from_ne_bytes(bytes) as _
+            }
+            LLVMType::Integer { width } if *width == 32 => {
+                let mut bytes = [0; 8];
+                bytes.copy_from_slice(&self.0[..]);
+                u64::from_ne_bytes(bytes) as _
+            }
+            LLVMType::Pointer { .. } => todo!(),
+            LLVMType::Array { .. } => todo!(),
+            LLVMType::Metadata => todo!(),
+            LLVMType::Struct { .. } => todo!(),
+            LLVMType::Function { .. } | LLVMType::OpaquePointer { .. } => {
+                let mut bytes = [0; 8];
+                bytes.copy_from_slice(&self.0[..]);
+                u64::from_ne_bytes(bytes) as _
+            }
+            _ => panic!("Unexpected operand type: {}", ty),
+        }
+    }
+
+    /// Zero an [`Operand`].
+    fn zeroed(&mut self, ty: &LLVMType) {
+        self.write_raw(ty, 0);
+    }
+
+    /// Get underlying pointer of [`Operand`].
+    fn as_ptr(&self) -> *const c_void {
+        if self.0.len() == 0 {
+            panic!("Unable to determine address of uninitialized operand!");
+        }
+
+        self.0.as_ptr().cast()
+    }
+}
+
+impl<'a, 'b> Display for Operand<'a, 'b> {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        write!(f, "OperandID({:04x})", self.0)
+        write!(f, "{:x?}", self.0)
     }
 }
 
 /// Function-specific state of interpreter.
 #[derive(Debug)]
-pub struct InterpreterState<'a> {
+pub struct InterpreterState<'a, 'b> {
     pc: LLVMPC,
-    operands: LinkedList<(Option<LLVMLocalVariableRef>, Operand), BumpAllocator<'a>>,
+    operands: LinkedList<(Option<LLVMLocalVariableRef>, Operand<'a, 'b>), &'a BumpAllocator<'b>>,
 }
 
-impl<'a> InterpreterState<'a> {
+impl<'a, 'b> InterpreterState<'a, 'b> {
     /// Register [`Operand`] for given [`LLVMLocalVariableRef`].
-    pub fn register_local_variable(
+    fn register_local_variable(
         &mut self,
-        local_var: LLVMLocalVariableRef,
-        operand: Operand,
-    ) -> OperandID {
-        let id = OperandID(self.operands.len());
-        self.operands.push_back((Some(local_var), operand));
-        id
+        local_var: &LLVMLocalVariableRef,
+        operand: Operand<'a, 'b>,
+    ) {
+        self.operands.push_back((Some(local_var.clone()), operand));
     }
 
     /// Register anonymous [`Operand`].
-    pub fn create_anonymous(&mut self, operand: Operand) -> OperandID {
-        let id = OperandID(self.operands.len());
+    fn register_anonymous(&mut self, operand: Operand<'a, 'b>) {
         self.operands.push_back((None, operand));
-        id
     }
 
     /// Get Operand for [`LLVMLocalVariableRef`].
-    pub fn get_operand_for_local_var(&self, local_var: &LLVMLocalVariableRef) -> Option<&Operand> {
+    fn get_operand_for_local_var(
+        &self,
+        local_var: &LLVMLocalVariableRef,
+    ) -> Option<&Operand<'a, 'b>> {
         for element in self.operands.iter() {
             if matches!(&element.0, Some(element) if element == local_var) {
                 return Some(&element.1);
@@ -72,10 +178,10 @@ impl<'a> InterpreterState<'a> {
     }
 
     /// Get Operand for [`LLVMLocalVariableRef`].
-    pub fn get_operand_for_local_var_mut(
+    fn get_operand_for_local_var_mut(
         &mut self,
         local_var: &LLVMLocalVariableRef,
-    ) -> Option<&mut Operand> {
+    ) -> Option<&mut Operand<'a, 'b>> {
         for element in self.operands.iter_mut() {
             if matches!(&element.0, Some(element) if element == local_var) {
                 return Some(&mut element.1);
@@ -105,7 +211,7 @@ pub fn interpret<CBs: Callbacks, Alloc: Allocator>(
     let allocator = INTERPRETER_STACKS.as_ref().get().produce().unwrap();
     let mut state = InterpreterState {
         pc: function.instructions.first().unwrap().get_pc(),
-        operands: LinkedList::new_in(allocator),
+        operands: LinkedList::new_in(&allocator),
     };
 
     // Step 1: Prepare parameters
@@ -120,8 +226,9 @@ pub fn interpret<CBs: Callbacks, Alloc: Allocator>(
             _ => todo!(),
         };
 
-        let operand = Operand::from_raw(parameter.ty.clone(), u64::try_from(*value).unwrap());
-        state.register_local_variable(parameter.clone(), operand);
+        let mut operand = Operand::new(&allocator);
+        operand.write_raw(&parameter.ty, Value::try_from(*value).unwrap());
+        state.register_local_variable(parameter, operand);
     }
 
     // Step 2: Interpret next instruction
@@ -136,15 +243,15 @@ pub fn interpret<CBs: Callbacks, Alloc: Allocator>(
 
         match &**instruction {
             LLVMInstruction::Alloca(instruction) => {
-                interpret_alloca(instruction, &mut state, jit);
+                interpret_alloca(instruction, &mut state, &allocator, jit);
             }
             LLVMInstruction::Store(instruction) => {
-                interpret_store(instruction, &mut state, jit);
+                interpret_store(instruction, &mut state, &allocator, jit);
             }
             LLVMInstruction::Load(_instruction) => todo!(),
             LLVMInstruction::Ret(instruction) => {
-                *reg_state.rax_mut() = interpret_ret(instruction, &mut state, jit) as _;
-                break;
+                *reg_state.rax_mut() = interpret_ret(instruction, &mut state, &allocator, jit);
+                return;
             }
             LLVMInstruction::Call(_instruction) => todo!(),
             LLVMInstruction::ICmp(_instruction) => todo!(),
@@ -168,85 +275,14 @@ pub fn interpret<CBs: Callbacks, Alloc: Allocator>(
     }
 }
 
-fn interpret_operand<'a, CBs: Callbacks, Alloc: Allocator>(
+fn interpret_operand<'a, 'b, CBs: Callbacks, Alloc: Allocator>(
     operand: &LLVMOperand,
-    state: &mut InterpreterState<'a>,
+    state: &mut InterpreterState<'a, 'b>,
+    _: &'a BumpAllocator<'b>,
     _: &JIT<CBs, Alloc>,
-) -> Operand {
-    match operand {
+) -> Value {
+    let ret = match operand {
         LLVMOperand::Constant(constant) => match &**constant {
-            LLVMConstant::Null { ty } => Operand::from_raw(ty.clone(), 0),
-            LLVMConstant::Undef { ty } => Operand::from_raw(ty.clone(), 0),
-            LLVMConstant::Poison { ty } => Operand::from_raw(ty.clone(), 0),
-            LLVMConstant::Integer { ty, value } => Operand::from_raw(ty.clone(), *value as _),
-            LLVMConstant::Float { .. } => todo!(),
-            LLVMConstant::Aggregate { .. } => todo!(),
-            LLVMConstant::String { .. } => todo!(),
-            LLVMConstant::CeBinop { .. } => todo!(),
-            LLVMConstant::CeCast { .. } => todo!(),
-            LLVMConstant::CeGep { .. } => todo!(),
-            LLVMConstant::CeInboundsGep { .. } => todo!(),
-            LLVMConstant::Data { .. } => todo!(),
-            LLVMConstant::Inlineasm { .. } => todo!(),
-        },
-        LLVMOperand::Function(_) => todo!(),
-        LLVMOperand::GlobalVariable(_) => todo!(),
-        LLVMOperand::LocalVariable(local_var) => {
-            state.get_operand_for_local_var(local_var).unwrap().clone()
-        }
-        operand => panic!("Unexpected operand: {}", operand),
-    }
-}
-
-fn interpret_alloca<'a, CBs: Callbacks, Alloc: Allocator>(
-    instruction: &LLVMAlloca,
-    state: &mut InterpreterState<'a>,
-    _: &JIT<CBs, Alloc>,
-) {
-    let anonymus_operand = Operand::zeroed(instruction.ty.clone());
-    let anonymus_operand_id = state.create_anonymous(anonymus_operand);
-
-    let operand = Operand::LocalPointer(anonymus_operand_id);
-
-    let local_var = match instruction.get_destination_operand() {
-        LLVMOperand::LocalVariable(local_var) => local_var,
-        llvm_operand => panic!(
-            "Unexpected destination operand for alloca instruction: {}",
-            llvm_operand
-        ),
-    };
-
-    state.register_local_variable(local_var, operand);
-}
-
-fn interpret_store<'a, CBs: Callbacks, Alloc: Allocator>(
-    instruction: &LLVMStore,
-    state: &mut InterpreterState<'a>,
-    jit: &JIT<CBs, Alloc>,
-) {
-    let src_operand = interpret_operand(&instruction.src_operand, state, jit);
-
-    match &instruction.dst_operand {
-        LLVMOperand::GlobalVariable(_) => todo!(),
-        LLVMOperand::LocalVariable(local_variable) => {
-            let dst_operand = state.get_operand_for_local_var_mut(local_variable).unwrap();
-            *dst_operand = src_operand;
-        }
-        dst_operand => panic!(
-            "Unexpected destination operand for store instruction: {}",
-            dst_operand
-        ),
-    }
-}
-
-fn interpret_ret<'a, CBs: Callbacks, Alloc: Allocator>(
-    instruction: &LLVMRet,
-    _: &mut InterpreterState<'a>,
-    _: &JIT<CBs, Alloc>,
-) -> usize {
-    match &instruction.operand {
-        None => 0,
-        Some(LLVMOperand::Constant(constant)) => match &**constant {
             LLVMConstant::Null { .. } => 0,
             LLVMConstant::Undef { .. } => 0,
             LLVMConstant::Poison { .. } => 0,
@@ -261,11 +297,75 @@ fn interpret_ret<'a, CBs: Callbacks, Alloc: Allocator>(
             LLVMConstant::Data { .. } => todo!(),
             LLVMConstant::Inlineasm { .. } => todo!(),
         },
-        Some(LLVMOperand::LocalVariable(_)) => todo!(),
-        Some(LLVMOperand::GlobalVariable(_)) => todo!(),
-        Some(operand) => panic!(
-            "Unexpected destination operand for ret instruction: {}",
-            operand
+        LLVMOperand::Function(_) => todo!(),
+        LLVMOperand::GlobalVariable(_) => todo!(),
+        LLVMOperand::LocalVariable(local_variable) => {
+            let operand = state.get_operand_for_local_var(local_variable).unwrap();
+            operand.read_raw(&local_variable.ty)
+        }
+        LLVMOperand::Metadata(_) => todo!(),
+    };
+
+    if operand.size() > core::mem::size_of_val(&ret) {
+        panic!("Unable to operand to raw value: {}", operand);
+    }
+
+    ret
+}
+
+fn interpret_alloca<'a, 'b, CBs: Callbacks, Alloc: Allocator>(
+    instruction: &LLVMAlloca,
+    state: &mut InterpreterState<'a, 'b>,
+    allocator: &'a BumpAllocator<'b>,
+    _: &JIT<CBs, Alloc>,
+) {
+    let mut anonymus_operand = Operand::new(allocator);
+    anonymus_operand.zeroed(&instruction.ty);
+    let ptr = anonymus_operand.as_ptr();
+    state.register_anonymous(anonymus_operand);
+
+    let local_var = match &instruction.dst_operand {
+        LLVMOperand::LocalVariable(local_var) => local_var,
+        llvm_operand => panic!(
+            "Unexpected destination operand for alloca instruction: {}",
+            llvm_operand
         ),
+    };
+
+    let mut dst_operand = Operand::new(allocator);
+    dst_operand.write_raw(&local_var.ty, ptr as _);
+    state.register_local_variable(local_var, dst_operand);
+}
+
+fn interpret_store<'a, 'b, CBs: Callbacks, Alloc: Allocator>(
+    instruction: &LLVMStore,
+    state: &mut InterpreterState<'a, 'b>,
+    allocator: &'a BumpAllocator<'b>,
+    jit: &JIT<CBs, Alloc>,
+) {
+    let value = interpret_operand(&instruction.src_operand, state, allocator, jit);
+
+    match &instruction.dst_operand {
+        LLVMOperand::GlobalVariable(_) => todo!(),
+        LLVMOperand::LocalVariable(local_variable) => {
+            let dst_operand = state.get_operand_for_local_var_mut(local_variable).unwrap();
+            dst_operand.write_raw(&local_variable.ty, value);
+        }
+        dst_operand => panic!(
+            "Unexpected destination operand for store instruction: {}",
+            dst_operand
+        ),
+    }
+}
+
+fn interpret_ret<'a, 'b, CBs: Callbacks, Alloc: Allocator>(
+    instruction: &LLVMRet,
+    state: &mut InterpreterState<'a, 'b>,
+    allocator: &'a BumpAllocator<'b>,
+    jit: &JIT<CBs, Alloc>,
+) -> Value {
+    match &instruction.operand {
+        None => 0,
+        Some(operand) => interpret_operand(operand, state, allocator, jit),
     }
 }

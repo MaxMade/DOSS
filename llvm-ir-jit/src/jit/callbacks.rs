@@ -52,6 +52,13 @@ pub trait Callbacks {
     /// Changes preemption mask and returns its prior state.
     fn mask_preemption(block: bool) -> bool;
 
+    /// Checks if currently preemptable.
+    fn preemptable() -> bool {
+        let blocked = Self::mask_preemption(true);
+        Self::mask_preemption(blocked);
+        !blocked
+    }
+
     /// Allocates `size` bytes and returns a pointer to the allocated memory.
     ///
     /// On error, [`malloc`](Callbacks::malloc) return `None`.
