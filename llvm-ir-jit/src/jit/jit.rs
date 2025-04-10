@@ -235,7 +235,7 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
 
             let raw_symbol_id = symbol.id().raw();
             // 0000000000000000 <entry>:
-            //    0:	49 ba 88 99 aa bb cc 	movabs $0xffeeddccbbaa9988,%r10 # entry.destination (1)
+            //    0:	49 ba 88 99 aa bb cc 	movabs $0xffeeddccbbaa9988,%r10 // entry.destination (1)
             //    7:	dd ee ff
             //    a:	41 ff 22             	jmp    *(%r10)
             //
@@ -250,25 +250,27 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
             //   25:	48 89 4d e8          	mov    %rcx,-0x18(%rbp)
             //   29:	4c 89 45 f0          	mov    %r8,-0x10(%rbp)
             //   2d:	4c 89 4d f8          	mov    %r9,-0x8(%rbp)
-            //   31:	48 b8 88 99 aa bb cc 	movabs $0xffeeddccbbaa9988,%rax # entry.destination (1)
+            //   31:	48 b8 88 99 aa bb cc 	movabs $0xffeeddccbbaa9988,%rax // entry.destination (1)
             //   38:	dd ee ff
-            //   3b:	48 bf 00 11 22 33 44 	movabs $0x7766554433221100,%rdi # raw_symbol_id (3)
+            //   3b:	48 bf 00 11 22 33 44 	movabs $0x7766554433221100,%rdi // raw_symbol_id (3)
             //   42:	55 66 77
-            //   45:	48 be 88 99 aa bb cc 	movabs $0xffeeddccbbaa9988,%rsi # raw_jit_ptr (4)
+            //   45:	48 be 88 99 aa bb cc 	movabs $0xffeeddccbbaa9988,%rsi // raw_jit_ptr (4)
             //   4c:	dd ee ff
             //   4f:	48 8d 55 c8          	lea    -0x38(%rbp),%rdx
             //   53:	48 8d 4d 10          	lea    0x10(%rbp),%rcx
             //   57:	ff d0                	call   *%rax
-            //   59:	48 8b 45 c8          	mov    -0x38(%rbp),%rax
-            //   5d:	48 8b 7d d0          	mov    -0x30(%rbp),%rdi
-            //   61:	48 8b 75 d8          	mov    -0x28(%rbp),%rsi
-            //   65:	48 8b 55 e0          	mov    -0x20(%rbp),%rdx
-            //   69:	48 8b 4d e8          	mov    -0x18(%rbp),%rcx
-            //   6d:	4c 8b 45 f0          	mov    -0x10(%rbp),%r8
-            //   71:	4c 8b 4d f8          	mov    -0x8(%rbp),%r9
-            //   75:	48 89 ec             	mov    %rbp,%rsp
-            //   78:	5d                   	pop    %rbp
-            //   79:	eb 85                	jmp    0 <entry>
+            //   59:	48 85 c0             	test   %rax,%rax
+            //   5c:	48 8b 45 c8          	mov    -0x38(%rbp),%rax
+            //   60:	48 8b 7d d0          	mov    -0x30(%rbp),%rdi
+            //   64:	48 8b 75 d8          	mov    -0x28(%rbp),%rsi
+            //   68:	48 8b 55 e0          	mov    -0x20(%rbp),%rdx
+            //   6c:	48 8b 4d e8          	mov    -0x18(%rbp),%rcx
+            //   70:	4c 8b 45 f0          	mov    -0x10(%rbp),%r8
+            //   74:	4c 8b 4d f8          	mov    -0x8(%rbp),%r9
+            //   78:	48 89 ec             	mov    %rbp,%rsp
+            //   7b:	5d                   	pop    %rbp
+            //   7c:	74 82                	je     0 <entry>
+            //   7e:	c3                   	ret
             let code: [u8; TRAMPOLINE_SIZE] = [
                 0x49, 0xba, 0x88, 0x99, 0xaa, 0xbb, 0xcc, 0xdd, 0xee, 0xff, 0x41, 0xff, 0x22, 0x55,
                 0x48, 0x89, 0xe5, 0x48, 0x83, 0xec, 0x40, 0x48, 0x89, 0x45, 0xc8, 0x48, 0x89, 0x7d,
@@ -276,10 +278,10 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
                 0x89, 0x45, 0xf0, 0x4c, 0x89, 0x4d, 0xf8, 0x48, 0xb8, 0x88, 0x99, 0xaa, 0xbb, 0xcc,
                 0xdd, 0xee, 0xff, 0x48, 0xbf, 0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x48,
                 0xbe, 0x88, 0x99, 0xaa, 0xbb, 0xcc, 0xdd, 0xee, 0xff, 0x48, 0x8d, 0x55, 0xc8, 0x48,
-                0x8d, 0x4d, 0x10, 0xff, 0xd0, 0x48, 0x8b, 0x45, 0xc8, 0x48, 0x8b, 0x7d, 0xd0, 0x48,
-                0x8b, 0x75, 0xd8, 0x48, 0x8b, 0x55, 0xe0, 0x48, 0x8b, 0x4d, 0xe8, 0x4c, 0x8b, 0x45,
-                0xf0, 0x4c, 0x8b, 0x4d, 0xf8, 0x48, 0x89, 0xec, 0x5d, 0xeb, 0x85, 0xcc, 0xcc, 0xcc,
-                0xcc, 0xcc,
+                0x8d, 0x4d, 0x10, 0xff, 0xd0, 0x48, 0x85, 0xc0, 0x48, 0x8b, 0x45, 0xc8, 0x48, 0x8b,
+                0x7d, 0xd0, 0x48, 0x8b, 0x75, 0xd8, 0x48, 0x8b, 0x55, 0xe0, 0x48, 0x8b, 0x4d, 0xe8,
+                0x4c, 0x8b, 0x45, 0xf0, 0x4c, 0x8b, 0x4d, 0xf8, 0x48, 0x89, 0xec, 0x5d, 0x74, 0x82,
+                0xc3, 0xcc,
             ];
             let raw_entry_destination_ptr = entry.destination().as_ptr();
 
@@ -788,6 +790,8 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
 
     /// Low-level wrapper for [`compile`] routine of [`JIT`].
     ///
+    /// Returns `0` upon sucessfull compilation; in case of interpretation, returns `-1`.
+    ///
     /// # Safety
     /// This function will be directly called from the *global function pointer* table (*GFP*) which
     /// is generated using [`prepare_gfp`](Assembler::prepare_gfp) at runtime.
@@ -800,7 +804,7 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
         jit: *const Self,
         reg_state: *mut c_void,
         param_save_space: *mut c_void,
-    ) {
+    ) -> isize {
         // Convert raw values to Rust types
         let jit = &*jit;
         let target = SymbolID::from_raw(usize::try_from(id).unwrap());
@@ -814,7 +818,7 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
             // Run in interpreter only mode
             CBs::mask_preemption(blocked);
             interpret(&symbol, jit, &mut reg_state, param_save_space);
-            return;
+            return -1;
         }
 
         // Get request GFP entry
@@ -840,7 +844,7 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
             // Symbol should be compiled
             Some(request) => request,
             // Symbol was already interpreted
-            None => return,
+            None => return -1,
         };
 
         let cap_compile = match request {
@@ -850,10 +854,10 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
                     core::hint::spin_loop();
                 }
 
-                return;
+                return 0;
             }
             Err((GFPState::Finshied, _)) => {
-                return;
+                return 0;
             }
             Err((GFPState::CycleDetected, _)) => {
                 todo!(
@@ -917,6 +921,8 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
         // For more details, see `8.1.3 Handling Self- and Cross-Modifying Code` of `Intel® 64 and
         // IA-32 Architectures Software Developer’s Manual Volume 3`
         arch::serialize();
+
+        return 0;
     }
 }
 
