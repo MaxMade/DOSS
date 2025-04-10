@@ -35,13 +35,6 @@ impl<T, CBs: Callbacks> ThreadLocalStorage<T, CBs> {
         let element = self.storage.get(&tid).unwrap();
         unsafe { &*element.get() }
     }
-
-    /// Get element of type `T` associated with current thread.
-    pub fn get_mut(&self) -> &mut T {
-        let tid = CBs::get_tid();
-        let element = self.storage.get(&tid).unwrap();
-        unsafe { &mut *element.get() }
-    }
 }
 
 unsafe impl<T, CBs: Callbacks> Send for ThreadLocalStorage<T, CBs> {}
