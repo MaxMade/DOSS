@@ -13,7 +13,7 @@ use crate::jit::interpreter::operand::Operand;
 use crate::jit::jit::JITRegisterState;
 use crate::jit::jit::INTERPRETER_STACKS;
 use crate::jit::jit::JIT;
-use crate::utils::bump_allocator::BumpAllocators;
+use crate::utils::bump_allocator::BumpAllocator;
 
 use llvm_ir_parser::bitcode::constant::Constant as LLVMConstant;
 use llvm_ir_parser::bitcode::instructions::alloca::Alloca as LLVMAlloca;
@@ -37,12 +37,12 @@ impl Display for OperandID {
 
 /// Function-specific state of interpreter.
 #[derive(Debug)]
-pub struct InterpreterState<CBs: Callbacks + 'static> {
+pub struct InterpreterState<'a> {
     pc: LLVMPC,
-    operands: LinkedList<(Option<LLVMLocalVariableRef>, Operand), &'static BumpAllocators<CBs>>,
+    operands: LinkedList<(Option<LLVMLocalVariableRef>, Operand), BumpAllocator<'a>>,
 }
 
-impl<CBs: Callbacks + 'static> InterpreterState<CBs> {
+impl<'a> InterpreterState<'a> {
     /// Register [`Operand`] for given [`LLVMLocalVariableRef`].
     pub fn register_local_variable(
         &mut self,
@@ -102,9 +102,10 @@ pub fn interpret<CBs: Callbacks, Alloc: Allocator>(
         .find(|function| function.identifier == symbol.identifier())
         .unwrap();
 
+    let allocator = INTERPRETER_STACKS.as_ref().get().produce().unwrap();
     let mut state = InterpreterState {
         pc: function.instructions.first().unwrap().get_pc(),
-        operands: LinkedList::new_in(&INTERPRETER_STACKS),
+        operands: LinkedList::new_in(allocator),
     };
 
     // Step 1: Prepare parameters
@@ -167,10 +168,10 @@ pub fn interpret<CBs: Callbacks, Alloc: Allocator>(
     }
 }
 
-fn interpret_operand<JITCBs: Callbacks, StateCBs: Callbacks, Alloc: Allocator>(
+fn interpret_operand<'a, CBs: Callbacks, Alloc: Allocator>(
     operand: &LLVMOperand,
-    state: &mut InterpreterState<StateCBs>,
-    _: &JIT<JITCBs, Alloc>,
+    state: &mut InterpreterState<'a>,
+    _: &JIT<CBs, Alloc>,
 ) -> Operand {
     match operand {
         LLVMOperand::Constant(constant) => match &**constant {
@@ -197,10 +198,10 @@ fn interpret_operand<JITCBs: Callbacks, StateCBs: Callbacks, Alloc: Allocator>(
     }
 }
 
-fn interpret_alloca<JITCBs: Callbacks, StateCBs: Callbacks, Alloc: Allocator>(
+fn interpret_alloca<'a, CBs: Callbacks, Alloc: Allocator>(
     instruction: &LLVMAlloca,
-    state: &mut InterpreterState<StateCBs>,
-    _: &JIT<JITCBs, Alloc>,
+    state: &mut InterpreterState<'a>,
+    _: &JIT<CBs, Alloc>,
 ) {
     let anonymus_operand = Operand::zeroed(instruction.ty.clone());
     let anonymus_operand_id = state.create_anonymous(anonymus_operand);
@@ -218,10 +219,10 @@ fn interpret_alloca<JITCBs: Callbacks, StateCBs: Callbacks, Alloc: Allocator>(
     state.register_local_variable(local_var, operand);
 }
 
-fn interpret_store<JITCBs: Callbacks, StateCBs: Callbacks, Alloc: Allocator>(
+fn interpret_store<'a, CBs: Callbacks, Alloc: Allocator>(
     instruction: &LLVMStore,
-    state: &mut InterpreterState<StateCBs>,
-    jit: &JIT<JITCBs, Alloc>,
+    state: &mut InterpreterState<'a>,
+    jit: &JIT<CBs, Alloc>,
 ) {
     let src_operand = interpret_operand(&instruction.src_operand, state, jit);
 
@@ -238,10 +239,10 @@ fn interpret_store<JITCBs: Callbacks, StateCBs: Callbacks, Alloc: Allocator>(
     }
 }
 
-fn interpret_ret<JITCBs: Callbacks, StateCBs: Callbacks, Alloc: Allocator>(
+fn interpret_ret<'a, CBs: Callbacks, Alloc: Allocator>(
     instruction: &LLVMRet,
-    _: &mut InterpreterState<StateCBs>,
-    _: &JIT<JITCBs, Alloc>,
+    _: &mut InterpreterState<'a>,
+    _: &JIT<CBs, Alloc>,
 ) -> usize {
     match &instruction.operand {
         None => 0,

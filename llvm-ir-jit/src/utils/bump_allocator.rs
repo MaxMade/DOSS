@@ -3,120 +3,143 @@
 use core::alloc::Allocator;
 use core::alloc::Layout;
 use core::ffi::c_void;
+use core::marker::PhantomData;
 use core::ptr;
 use core::ptr::NonNull;
+use core::sync::atomic::AtomicU8;
+use core::sync::atomic::AtomicUsize;
+use core::sync::atomic::Ordering as AtomicOrdering;
 
 use alloc::alloc::AllocError;
 
 use crate::jit::callbacks::Callbacks;
-use crate::jit::callbacks::TID;
-use crate::utils::thread_local::ThreadLocalStorage;
 
 /// Simple bump allocator.
 #[derive(Debug)]
-pub struct BumpAllocator {
-    start: *mut u8,
-    curr: *mut u8,
+pub struct BumpAllocator<'a> {
+    start: *mut c_void,
+    remaining: &'a AtomicUsize,
+    state: &'a AtomicU8,
+    saved: usize,
 }
 
-impl BumpAllocator {
-    /// Create emtpy [`BumpAllocator`].
-    pub const fn new() -> Self {
-        Self {
-            start: ptr::null_mut(),
-            curr: ptr::null_mut(),
-        }
-    }
-
-    /// Initialize [`BumpAllocator`].
-    ///
-    /// # Panic
-    /// The [`BumpAllocator`] must only be initialized once; otherwise this function will
-    /// [`panic`].
-    pub fn initialize(&mut self, mem: *mut c_void, size: usize) {
-        if !self.start.is_null() || !self.curr.is_null() {
-            panic!("Unable to reinitialize BumpAllocator");
-        }
-
-        self.start = mem as _;
-        self.curr = unsafe { mem.byte_add(size) } as _;
-    }
-
-    fn allocate(&mut self, layout: Layout) -> Result<NonNull<[u8]>, AllocError> {
+unsafe impl<'a> Allocator for BumpAllocator<'a> {
+    fn allocate(&self, layout: Layout) -> Result<NonNull<[u8]>, AllocError> {
         let size = layout.size();
         let align = layout.align();
 
-        // Check if sufficient memory is available
-        let remaining = unsafe { usize::try_from(self.curr.offset_from(self.start)).unwrap() };
-        if remaining < size {
-            return Err(AllocError);
-        }
+        let mut remaining = self.remaining.load(AtomicOrdering::Relaxed);
+        let ptr = loop {
+            if remaining < size {
+                return Err(AllocError);
+            }
 
-        // Allocate memory
-        self.curr = unsafe { self.curr.byte_sub(size) };
-
-        // Turn allocated memory into region
-        let region = NonNull::slice_from_raw_parts(NonNull::new(self.curr.cast()).unwrap(), size);
+            let new = remaining - size;
+            match self.remaining.compare_exchange(
+                remaining,
+                new,
+                AtomicOrdering::Relaxed,
+                AtomicOrdering::Relaxed,
+            ) {
+                Ok(_) => break unsafe { self.start.byte_add(new) },
+                Err(updated) => remaining = updated,
+            };
+        };
 
         // Check required alignment
-        if self.curr.align_offset(align) != 0 {
+        if ptr.align_offset(align) != 0 {
             panic!(
                 "Unable to satisfy alignment requirements of allocation: {:#x}",
                 align
             );
         }
 
-        Ok(region)
+        Ok(NonNull::slice_from_raw_parts(
+            NonNull::new(ptr.cast()).unwrap(),
+            size,
+        ))
     }
 
-    unsafe fn deallocate(&mut self, ptr: NonNull<u8>, layout: Layout) {
-        if self.curr != ptr.as_ptr().cast() {
-            panic!(
-                "Unable to free non-adjecent memory! Expected: {:p}, Got: {:p}",
-                self.curr, ptr
-            );
+    unsafe fn deallocate(&self, _: NonNull<u8>, _: Layout) {
+        // TODO: Optimize me!
+    }
+}
+
+unsafe impl<'a> Sync for BumpAllocator<'a> {}
+
+impl<'a> Clone for BumpAllocator<'a> {
+    fn clone(&self) -> Self {
+        panic!("Unable to clone allocator!")
+    }
+}
+
+impl<'a> Drop for BumpAllocator<'a> {
+    fn drop(&mut self) {
+        self.remaining.store(self.saved, AtomicOrdering::Relaxed);
+        self.state.fetch_sub(1, AtomicOrdering::Relaxed);
+    }
+}
+
+/// Factory to produce [`BumpAllocator`]s.
+#[derive(Debug)]
+pub struct BumpAllocatorFactory<CBs: Callbacks> {
+    start: *mut c_void,
+    remaining: AtomicUsize,
+    state: AtomicU8,
+    phantom: PhantomData<CBs>,
+}
+
+impl<CBs: Callbacks> BumpAllocatorFactory<CBs> {
+    /// Create an new [`BumpAllocatorFactory`] instance.
+    pub const fn new() -> Self {
+        Self {
+            start: ptr::null_mut(),
+            remaining: AtomicUsize::new(0),
+            state: AtomicU8::new(0),
+            phantom: PhantomData,
+        }
+    }
+
+    /// Initialize underlying allocator.
+    pub fn initialize(&mut self, mem: *mut c_void, size: usize) {
+        if !self.start.is_null() {
+            panic!("Unable to re-initialize allocator!");
         }
 
-        self.curr = self.curr.byte_add(layout.size());
+        self.start = mem;
+        *self.remaining.get_mut() = size;
+    }
+
+    /// Try to produce new [`BumpAllocator`].
+    pub fn produce(&self) -> Option<BumpAllocator> {
+        let prev_state = self.state.fetch_add(1, AtomicOrdering::Relaxed);
+        if prev_state != 0 {
+            // Check if preemptiv context
+            let blocked = CBs::mask_preemption(true);
+            CBs::mask_preemption(blocked);
+
+            // If non-preemtive context and not unused: no allocator for you!
+            if !blocked {
+                return None;
+            }
+
+            // If preemtive context and already in used, no allocator for you!
+            if prev_state > 1 {
+                return None;
+            }
+        }
+
+        let saved = self.remaining.load(AtomicOrdering::Relaxed);
+
+        let allocator = BumpAllocator {
+            start: self.start,
+            remaining: &self.remaining,
+            state: &self.state,
+            saved,
+        };
+
+        Some(allocator)
     }
 }
 
-/// Thread-local [`BumpAllocator`] implementation.
-#[derive(Debug)]
-pub struct BumpAllocators<CBs: Callbacks>(ThreadLocalStorage<BumpAllocator, CBs>);
-
-impl<CBs: Callbacks> BumpAllocators<CBs> {
-    /// Create an new [`BumpAllocators`] instance.
-    pub const fn new() -> Self {
-        Self(ThreadLocalStorage::new())
-    }
-
-    /// Add [`BumpAllocator`] for [`TID`] to [`BumpAllocators`].
-    pub fn add(&mut self, tid: TID, allocator: BumpAllocator) {
-        self.0.add(tid, allocator);
-    }
-}
-
-unsafe impl<CBs: Callbacks> Allocator for BumpAllocators<CBs> {
-    fn allocate(&self, layout: Layout) -> Result<NonNull<[u8]>, AllocError> {
-        let allocator = self.0.get_mut();
-        allocator.allocate(layout)
-    }
-
-    unsafe fn deallocate(&self, ptr: NonNull<u8>, layout: Layout) {
-        let allocator = self.0.get_mut();
-        allocator.deallocate(ptr, layout)
-    }
-}
-
-impl Clone for BumpAllocator {
-    fn clone(&self) -> Self {
-        panic!("Unable to clone BumpAllocator")
-    }
-}
-
-impl<CBs: Callbacks> Clone for BumpAllocators<CBs> {
-    fn clone(&self) -> Self {
-        panic!("Unable to clone BumpAllocators")
-    }
-}
+unsafe impl<CBs: Callbacks> Sync for BumpAllocatorFactory<CBs> {}
