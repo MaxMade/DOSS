@@ -23,8 +23,11 @@ pub struct BumpAllocator<'a> {
 
 unsafe impl<'a> Allocator for BumpAllocator<'a> {
     fn allocate(&self, layout: Layout) -> Result<NonNull<[u8]>, AllocError> {
-        let size = layout.size();
+        let mut size = layout.size();
         let align = layout.align();
+
+        // Round up to next multiple of 16
+        size = size.next_multiple_of(16);
 
         let mut remaining = self.remaining.load(AtomicOrdering::Relaxed);
         let ptr = loop {
