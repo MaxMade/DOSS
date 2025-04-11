@@ -16,6 +16,7 @@ use crate::utils::bump_allocator::BumpAllocator;
 
 use llvm_ir_parser::bitcode::constant::Constant as LLVMConstant;
 use llvm_ir_parser::bitcode::instructions::alloca::Alloca as LLVMAlloca;
+use llvm_ir_parser::bitcode::instructions::br::Br as LLVMBr;
 use llvm_ir_parser::bitcode::instructions::call::Call as LLVMCall;
 use llvm_ir_parser::bitcode::instructions::instruction::Instruction as LLVMInstruction;
 use llvm_ir_parser::bitcode::instructions::ret::Ret as LLVMRet;
@@ -245,7 +246,10 @@ pub fn interpret<CBs: Callbacks, Alloc: Allocator>(
                 interpret_call(instruction, &mut state, jit);
             }
             LLVMInstruction::ICmp(_instruction) => todo!(),
-            LLVMInstruction::Br(_instruction) => todo!(),
+            LLVMInstruction::Br(instruction) => {
+                state.pc = interpret_br(instruction, &mut state, jit);
+                continue;
+            }
             LLVMInstruction::BinOp(_instruction) => todo!(),
             LLVMInstruction::CastOp(_instruction) => todo!(),
             LLVMInstruction::Gep(_instruction) => todo!(),
@@ -358,6 +362,32 @@ fn interpret_ret<'a, 'b, CBs: Callbacks, Alloc: Allocator>(
     match &instruction.operand {
         None => 0,
         Some(operand) => interpret_operand(operand, state, jit),
+    }
+}
+
+fn interpret_br<'a, 'b, CBs: Callbacks, Alloc: Allocator>(
+    instruction: &LLVMBr,
+    state: &mut InterpreterState<'a, 'b>,
+    jit: &JIT<CBs, Alloc>,
+) -> LLVMPC {
+    match &instruction.condition {
+        Some(condition) => {
+            let value = interpret_operand(condition, state, jit);
+            match value != 0 {
+                true => state
+                    .pc
+                    .checked_add_signed(instruction.if_true_dst.unwrap())
+                    .unwrap(),
+                false => state
+                    .pc
+                    .checked_add_signed(instruction.if_false_dst.unwrap())
+                    .unwrap(),
+            }
+        }
+        None => state
+            .pc
+            .checked_add_signed(instruction.dst.unwrap())
+            .unwrap(),
     }
 }
 
