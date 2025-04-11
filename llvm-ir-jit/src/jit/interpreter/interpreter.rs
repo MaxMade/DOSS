@@ -478,6 +478,11 @@ fn interpret_call<'a, 'b, CBs: Callbacks, Alloc: Allocator>(
                 return;
             }
 
+            // Early out: ignore lifetime intrinsics
+            if function.identifier.starts_with("llvm.lifetime") {
+                return;
+            }
+
             let address = jit.address(&function.identifier).unwrap();
             address.as_ptr()
         }
