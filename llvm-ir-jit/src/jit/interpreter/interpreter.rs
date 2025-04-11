@@ -6,6 +6,7 @@ use core::fmt::Display;
 use alloc::collections::btree_map::BTreeMap;
 use alloc::collections::linked_list::LinkedList;
 use alloc::vec::Vec;
+use llvm_ir_parser::bitcode::r#type::Typed;
 
 use crate::compiler::symbol::Symbol;
 use crate::jit::allocator::Allocator;
@@ -20,6 +21,7 @@ use llvm_ir_parser::bitcode::instructions::alloca::Alloca as LLVMAlloca;
 use llvm_ir_parser::bitcode::instructions::bin_op::BinOp as LLVMBinOp;
 use llvm_ir_parser::bitcode::instructions::br::Br as LLVMBr;
 use llvm_ir_parser::bitcode::instructions::call::Call as LLVMCall;
+use llvm_ir_parser::bitcode::instructions::gep::Gep as LLVMGep;
 use llvm_ir_parser::bitcode::instructions::icmp::ICmp as LLVMICmp;
 use llvm_ir_parser::bitcode::instructions::instruction::Instruction as LLVMInstruction;
 use llvm_ir_parser::bitcode::instructions::load::Load as LLVMLoad;
@@ -279,7 +281,9 @@ pub fn interpret<CBs: Callbacks, Alloc: Allocator>(
                 interpret_binop(instruction, &mut state, jit);
             }
             LLVMInstruction::CastOp(_instruction) => todo!(),
-            LLVMInstruction::Gep(_instruction) => todo!(),
+            LLVMInstruction::Gep(instruction) => {
+                interpret_getelemntptr(instruction, &mut state, jit);
+            }
             LLVMInstruction::Phi(_instruction) => todo!(),
             LLVMInstruction::Switch(_instruction) => todo!(),
             LLVMInstruction::Unreachable(_instruction) => todo!(),
@@ -721,6 +725,67 @@ fn interpret_binop<'a, 'b, CBs: Callbacks, Alloc: Allocator>(
         LLVMOperand::LocalVariable(local_var) => {
             state.access_local_variable(local_var, |operand| {
                 operand.write_raw(&local_var.ty, value as _);
+            });
+        }
+        LLVMOperand::GlobalVariable(_) => todo!(),
+        LLVMOperand::Constant(_) => todo!(),
+        LLVMOperand::Function(_) => todo!(),
+        LLVMOperand::Metadata(_) => todo!(),
+    }
+}
+
+fn interpret_getelemntptr<'a, 'b, CBs: Callbacks, Alloc: Allocator>(
+    instruction: &LLVMGep,
+    state: &mut InterpreterState<'a, 'b>,
+    jit: &JIT<CBs, Alloc>,
+) {
+    let mut ptr = interpret_operand(&instruction.src_operand, state, jit) as *const c_void;
+
+    let mut offsets = &instruction.offsets[..];
+
+    // Calculate initial type
+    let mut ty = match &*instruction.src_operand.typed() {
+        LLVMType::Pointer { .. } | LLVMType::OpaquePointer { .. } => {
+            let offset = interpret_operand(&offsets[0], state, jit);
+
+            if offset == 0 {
+                // Simply deference pointer
+                offsets = &offsets[1..];
+                &instruction.base_ty
+            } else {
+                // TODO: handle non-zero index
+                todo!();
+            }
+        }
+        _ => &instruction.base_ty,
+    };
+
+    for offset in offsets.iter() {
+        ty = match &**ty {
+            LLVMType::Void => todo!(),
+            LLVMType::Float => todo!(),
+            LLVMType::Double => todo!(),
+            LLVMType::Label => todo!(),
+            LLVMType::Opaque { .. } => todo!(),
+            LLVMType::Integer { .. } => todo!(),
+            LLVMType::Pointer { .. } | LLVMType::OpaquePointer { .. } => todo!(),
+            LLVMType::Array { len, ty } => {
+                let offset = interpret_operand(offset, state, jit);
+                assert!(offset < *len as _);
+
+                ptr = unsafe { ptr.byte_add(offset as usize * ty.size()) };
+                ty
+            }
+            LLVMType::Metadata => todo!(),
+            LLVMType::Struct { .. } => todo!(),
+            LLVMType::Function { .. } => todo!(),
+        };
+    }
+
+    match &instruction.dst_operand {
+        LLVMOperand::LocalVariable(local_var) => {
+            state.access_local_variable(local_var, |operand| {
+                operand.write_raw(&local_var.ty, ptr as _);
             });
         }
         LLVMOperand::GlobalVariable(_) => todo!(),
