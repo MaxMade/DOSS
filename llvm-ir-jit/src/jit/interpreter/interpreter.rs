@@ -23,6 +23,7 @@ use llvm_ir_parser::bitcode::instructions::icmp::ICmp as LLVMICmp;
 use llvm_ir_parser::bitcode::instructions::instruction::Instruction as LLVMInstruction;
 use llvm_ir_parser::bitcode::instructions::load::Load as LLVMLoad;
 use llvm_ir_parser::bitcode::instructions::ret::Ret as LLVMRet;
+use llvm_ir_parser::bitcode::instructions::select::Select as LLVMSelect;
 use llvm_ir_parser::bitcode::instructions::store::Store as LLVMStore;
 use llvm_ir_parser::bitcode::local_variable::LocalVariableRef as LLVMLocalVariableRef;
 use llvm_ir_parser::bitcode::operand::Operand as LLVMOperand;
@@ -266,7 +267,9 @@ pub fn interpret<CBs: Callbacks, Alloc: Allocator>(
             LLVMInstruction::Phi(_instruction) => todo!(),
             LLVMInstruction::Switch(_instruction) => todo!(),
             LLVMInstruction::Unreachable(_instruction) => todo!(),
-            LLVMInstruction::Select(_instruction) => todo!(),
+            LLVMInstruction::Select(instruction) => {
+                interpret_select(instruction, &mut state, jit);
+            }
             LLVMInstruction::ExtractValue(_instruction) => todo!(),
             LLVMInstruction::CompareExchange(_instruction) => todo!(),
             LLVMInstruction::AtomicFence(_instruction) => todo!(),
@@ -470,7 +473,9 @@ fn interpret_icmp<'a, 'b, CBs: Callbacks, Alloc: Allocator>(
         llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::FCmpUle => todo!(),
         llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::FCmpUne => todo!(),
         llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::FCmpTrue => todo!(),
-        llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::ICmpEq => todo!(),
+        llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::ICmpEq => {
+            (left_src_operand as SignedValue) == (right_src_operand as SignedValue)
+        }
         llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::ICmpNe => todo!(),
         llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::ICmpUgt => todo!(),
         llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::ICmpUge => todo!(),
@@ -482,6 +487,31 @@ fn interpret_icmp<'a, 'b, CBs: Callbacks, Alloc: Allocator>(
             (left_src_operand as SignedValue) < (right_src_operand as SignedValue)
         }
         llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::ICmpSle => todo!(),
+    };
+
+    match &instruction.dst_operand {
+        LLVMOperand::LocalVariable(local_var) => {
+            state.access_local_variable(local_var, |operand| {
+                operand.write_raw(&local_var.ty, value as _);
+            });
+        }
+        LLVMOperand::GlobalVariable(_) => todo!(),
+        LLVMOperand::Constant(_) => todo!(),
+        LLVMOperand::Function(_) => todo!(),
+        LLVMOperand::Metadata(_) => todo!(),
+    }
+}
+
+fn interpret_select<'a, 'b, CBs: Callbacks, Alloc: Allocator>(
+    instruction: &LLVMSelect,
+    state: &mut InterpreterState<'a, 'b>,
+    jit: &JIT<CBs, Alloc>,
+) {
+    let condition = interpret_operand(&instruction.condition, state, jit);
+    let value = if condition != 0 {
+        interpret_operand(&instruction.true_operand, state, jit)
+    } else {
+        interpret_operand(&instruction.false_operand, state, jit)
     };
 
     match &instruction.dst_operand {
