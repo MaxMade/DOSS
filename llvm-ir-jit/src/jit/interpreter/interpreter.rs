@@ -72,11 +72,20 @@ impl<'a, 'b> Operand<'a, 'b> {
                 self.0[0..].copy_from_slice(value.to_ne_bytes().as_slice());
             }
             LLVMType::Integer { width } if *width == 64 => {
-                let value = value as UnsignedValue;
+                let value = value as u64;
                 self.0.resize(core::mem::size_of_val(&value), 0);
                 self.0[0..].copy_from_slice(value.to_ne_bytes().as_slice());
             }
-            LLVMType::Array { .. } => todo!(),
+            LLVMType::Array { len, ty } => {
+                let size = len * ty.size();
+                self.0.resize(size, 0);
+                if value != 0 {
+                    panic!(
+                        "Unable to initialze operand of type {}[{}] with {}",
+                        ty, len, value
+                    );
+                }
+            }
             LLVMType::Struct { .. } => todo!(),
             LLVMType::Function { .. } => todo!(),
             LLVMType::Pointer { .. } | LLVMType::OpaquePointer { .. } => {
