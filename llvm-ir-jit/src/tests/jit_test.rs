@@ -139,10 +139,8 @@ jit!(main_call_dbg, main_call, Some("dbg"), &[], 3);
 
 jit!(main_call_opt, main_call, Some("opt"), &[], 3);
 
-#[cfg(not(feature = "interpreter-only"))]
 jit!(main_return_argc_0, main_return_argc, None, &[], 1);
 
-#[cfg(not(feature = "interpreter-only"))]
 jit!(
     main_return_argc_dbg_0,
     main_return_argc,
@@ -151,7 +149,6 @@ jit!(
     1
 );
 
-#[cfg(not(feature = "interpreter-only"))]
 jit!(
     main_return_argc_opt_0,
     main_return_argc,
@@ -160,7 +157,6 @@ jit!(
     1
 );
 
-#[cfg(not(feature = "interpreter-only"))]
 jit!(
     main_return_argc_1,
     main_return_argc,
@@ -169,7 +165,6 @@ jit!(
     3
 );
 
-#[cfg(not(feature = "interpreter-only"))]
 jit!(
     main_return_argc_dbg_1,
     main_return_argc,
@@ -178,7 +173,6 @@ jit!(
     3
 );
 
-#[cfg(not(feature = "interpreter-only"))]
 jit!(
     main_return_argc_opt_1,
     main_return_argc,
