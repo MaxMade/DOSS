@@ -461,6 +461,106 @@ fn interpret_call<'a, 'b, CBs: Callbacks, Alloc: Allocator>(
             let function: fn(UnsignedValue) -> UnsignedValue = unsafe { core::mem::transmute(ptr) };
             function(arg0)
         }
+        2 => {
+            let arg0 = interpret_operand(&instruction.parameters[0], state, jit);
+            let arg1 = interpret_operand(&instruction.parameters[1], state, jit);
+            let function: fn(UnsignedValue, UnsignedValue) -> UnsignedValue =
+                unsafe { core::mem::transmute(ptr) };
+            function(arg0, arg1)
+        }
+        3 => {
+            let arg0 = interpret_operand(&instruction.parameters[0], state, jit);
+            let arg1 = interpret_operand(&instruction.parameters[1], state, jit);
+            let arg2 = interpret_operand(&instruction.parameters[2], state, jit);
+            let function: fn(UnsignedValue, UnsignedValue, UnsignedValue) -> UnsignedValue =
+                unsafe { core::mem::transmute(ptr) };
+            function(arg0, arg1, arg2)
+        }
+        4 => {
+            let arg0 = interpret_operand(&instruction.parameters[0], state, jit);
+            let arg1 = interpret_operand(&instruction.parameters[1], state, jit);
+            let arg2 = interpret_operand(&instruction.parameters[2], state, jit);
+            let arg3 = interpret_operand(&instruction.parameters[3], state, jit);
+            let function: fn(
+                UnsignedValue,
+                UnsignedValue,
+                UnsignedValue,
+                UnsignedValue,
+            ) -> UnsignedValue = unsafe { core::mem::transmute(ptr) };
+            function(arg0, arg1, arg2, arg3)
+        }
+        5 => {
+            let arg0 = interpret_operand(&instruction.parameters[0], state, jit);
+            let arg1 = interpret_operand(&instruction.parameters[1], state, jit);
+            let arg2 = interpret_operand(&instruction.parameters[2], state, jit);
+            let arg3 = interpret_operand(&instruction.parameters[3], state, jit);
+            let arg4 = interpret_operand(&instruction.parameters[4], state, jit);
+            let function: fn(
+                UnsignedValue,
+                UnsignedValue,
+                UnsignedValue,
+                UnsignedValue,
+                UnsignedValue,
+            ) -> UnsignedValue = unsafe { core::mem::transmute(ptr) };
+            function(arg0, arg1, arg2, arg3, arg4)
+        }
+        6 => {
+            let arg0 = interpret_operand(&instruction.parameters[0], state, jit);
+            let arg1 = interpret_operand(&instruction.parameters[1], state, jit);
+            let arg2 = interpret_operand(&instruction.parameters[2], state, jit);
+            let arg3 = interpret_operand(&instruction.parameters[3], state, jit);
+            let arg4 = interpret_operand(&instruction.parameters[4], state, jit);
+            let arg5 = interpret_operand(&instruction.parameters[5], state, jit);
+            let function: fn(
+                UnsignedValue,
+                UnsignedValue,
+                UnsignedValue,
+                UnsignedValue,
+                UnsignedValue,
+                UnsignedValue,
+            ) -> UnsignedValue = unsafe { core::mem::transmute(ptr) };
+            function(arg0, arg1, arg2, arg3, arg4, arg5)
+        }
+        7 => {
+            let arg0 = interpret_operand(&instruction.parameters[0], state, jit);
+            let arg1 = interpret_operand(&instruction.parameters[1], state, jit);
+            let arg2 = interpret_operand(&instruction.parameters[2], state, jit);
+            let arg3 = interpret_operand(&instruction.parameters[3], state, jit);
+            let arg4 = interpret_operand(&instruction.parameters[4], state, jit);
+            let arg5 = interpret_operand(&instruction.parameters[5], state, jit);
+            let arg6 = interpret_operand(&instruction.parameters[6], state, jit);
+            let function: fn(
+                UnsignedValue,
+                UnsignedValue,
+                UnsignedValue,
+                UnsignedValue,
+                UnsignedValue,
+                UnsignedValue,
+                UnsignedValue,
+            ) -> UnsignedValue = unsafe { core::mem::transmute(ptr) };
+            function(arg0, arg1, arg2, arg3, arg4, arg5, arg6)
+        }
+        8 => {
+            let arg0 = interpret_operand(&instruction.parameters[0], state, jit);
+            let arg1 = interpret_operand(&instruction.parameters[1], state, jit);
+            let arg2 = interpret_operand(&instruction.parameters[2], state, jit);
+            let arg3 = interpret_operand(&instruction.parameters[3], state, jit);
+            let arg4 = interpret_operand(&instruction.parameters[4], state, jit);
+            let arg5 = interpret_operand(&instruction.parameters[5], state, jit);
+            let arg6 = interpret_operand(&instruction.parameters[6], state, jit);
+            let arg7 = interpret_operand(&instruction.parameters[7], state, jit);
+            let function: fn(
+                UnsignedValue,
+                UnsignedValue,
+                UnsignedValue,
+                UnsignedValue,
+                UnsignedValue,
+                UnsignedValue,
+                UnsignedValue,
+                UnsignedValue,
+            ) -> UnsignedValue = unsafe { core::mem::transmute(ptr) };
+            function(arg0, arg1, arg2, arg3, arg4, arg5, arg6, arg7)
+        }
         num => panic!("Unsupported number of arguments: {}", num),
     };
 
