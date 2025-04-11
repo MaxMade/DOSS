@@ -85,28 +85,20 @@ jit!(main_for_loop_dbg, main_for_loop, Some("dbg"), &[], 8);
 
 jit!(main_for_loop_opt, main_for_loop, Some("opt"), &[], 8);
 
-#[cfg(not(feature = "interpreter-only"))]
 jit!(main_if_else_0, main_if_else, None, &[], 1);
 
-#[cfg(not(feature = "interpreter-only"))]
 jit!(main_if_else_dbg_0, main_if_else, Some("dbg"), &[], 1);
 
-#[cfg(not(feature = "interpreter-only"))]
 jit!(main_if_else_opt_0, main_if_else, Some("opt"), &[], 1);
 
-#[cfg(not(feature = "interpreter-only"))]
 jit!(main_if_else_1, main_if_else, None, &["foo"], 2);
 
-#[cfg(not(feature = "interpreter-only"))]
 jit!(main_if_else_dbg_1, main_if_else, Some("dbg"), &["foo"], 2);
 
-#[cfg(not(feature = "interpreter-only"))]
 jit!(main_if_else_opt_1, main_if_else, Some("opt"), &["foo"], 2);
 
-#[cfg(not(feature = "interpreter-only"))]
 jit!(main_if_else_2, main_if_else, None, &["foo", "bar"], 2);
 
-#[cfg(not(feature = "interpreter-only"))]
 jit!(
     main_if_else_dbg_2,
     main_if_else,
@@ -115,7 +107,6 @@ jit!(
     2
 );
 
-#[cfg(not(feature = "interpreter-only"))]
 jit!(
     main_if_else_opt_2,
     main_if_else,
