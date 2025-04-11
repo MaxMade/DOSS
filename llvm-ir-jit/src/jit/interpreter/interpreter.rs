@@ -15,6 +15,7 @@ use crate::utils::bump_allocator::BumpAllocator;
 
 use llvm_ir_parser::bitcode::constant::Constant as LLVMConstant;
 use llvm_ir_parser::bitcode::instructions::alloca::Alloca as LLVMAlloca;
+use llvm_ir_parser::bitcode::instructions::call::Call as LLVMCall;
 use llvm_ir_parser::bitcode::instructions::instruction::Instruction as LLVMInstruction;
 use llvm_ir_parser::bitcode::instructions::ret::Ret as LLVMRet;
 use llvm_ir_parser::bitcode::instructions::store::Store as LLVMStore;
@@ -254,7 +255,9 @@ pub fn interpret<CBs: Callbacks, Alloc: Allocator>(
                 *reg_state.rax_mut() = interpret_ret(instruction, &mut state, &allocator, jit);
                 break;
             }
-            LLVMInstruction::Call(_instruction) => todo!(),
+            LLVMInstruction::Call(instruction) => {
+                interpret_call(instruction, &mut state, &allocator, jit);
+            }
             LLVMInstruction::ICmp(_instruction) => todo!(),
             LLVMInstruction::Br(_instruction) => todo!(),
             LLVMInstruction::BinOp(_instruction) => todo!(),
@@ -372,5 +375,29 @@ fn interpret_ret<'a, 'b, CBs: Callbacks, Alloc: Allocator>(
     match &instruction.operand {
         None => 0,
         Some(operand) => interpret_operand(operand, state, allocator, jit),
+    }
+}
+
+fn interpret_call<'a, 'b, CBs: Callbacks, Alloc: Allocator>(
+    instruction: &LLVMCall,
+    _: &mut InterpreterState<'a, 'b>,
+    _: &'a BumpAllocator<'b>,
+    _: &JIT<CBs, Alloc>,
+) {
+    match &instruction.func {
+        LLVMOperand::Constant(_) => todo!(),
+        LLVMOperand::Function(function) => {
+            let function = function.upgrade().unwrap();
+
+            // Early out: ignore debugging intrinsics
+            if function.identifier.starts_with("llvm.dbg") {
+                return;
+            }
+
+            todo!();
+        }
+        LLVMOperand::GlobalVariable(_) => todo!(),
+        LLVMOperand::LocalVariable(_) => todo!(),
+        LLVMOperand::Metadata(_) => todo!(),
     }
 }
