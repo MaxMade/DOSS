@@ -16,6 +16,7 @@ use crate::utils::bump_allocator::BumpAllocator;
 
 use llvm_ir_parser::bitcode::constant::Constant as LLVMConstant;
 use llvm_ir_parser::bitcode::instructions::alloca::Alloca as LLVMAlloca;
+use llvm_ir_parser::bitcode::instructions::bin_op::BinOp as LLVMBinOp;
 use llvm_ir_parser::bitcode::instructions::br::Br as LLVMBr;
 use llvm_ir_parser::bitcode::instructions::call::Call as LLVMCall;
 use llvm_ir_parser::bitcode::instructions::icmp::ICmp as LLVMICmp;
@@ -257,7 +258,9 @@ pub fn interpret<CBs: Callbacks, Alloc: Allocator>(
                 state.pc = interpret_br(instruction, &mut state, jit);
                 continue;
             }
-            LLVMInstruction::BinOp(_instruction) => todo!(),
+            LLVMInstruction::BinOp(instruction) => {
+                interpret_binop(instruction, &mut state, jit);
+            }
             LLVMInstruction::CastOp(_instruction) => todo!(),
             LLVMInstruction::Gep(_instruction) => todo!(),
             LLVMInstruction::Phi(_instruction) => todo!(),
@@ -479,6 +482,45 @@ fn interpret_icmp<'a, 'b, CBs: Callbacks, Alloc: Allocator>(
             (left_src_operand as SignedValue) < (right_src_operand as SignedValue)
         }
         llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::ICmpSle => todo!(),
+    };
+
+    match &instruction.dst_operand {
+        LLVMOperand::LocalVariable(local_var) => {
+            state.access_local_variable(local_var, |operand| {
+                operand.write_raw(&local_var.ty, value as _);
+            });
+        }
+        LLVMOperand::GlobalVariable(_) => todo!(),
+        LLVMOperand::Constant(_) => todo!(),
+        LLVMOperand::Function(_) => todo!(),
+        LLVMOperand::Metadata(_) => todo!(),
+    }
+}
+
+fn interpret_binop<'a, 'b, CBs: Callbacks, Alloc: Allocator>(
+    instruction: &LLVMBinOp,
+    state: &mut InterpreterState<'a, 'b>,
+    jit: &JIT<CBs, Alloc>,
+) {
+    let left_src_operand = interpret_operand(&instruction.left_src_operand, state, jit);
+    let right_src_operand = interpret_operand(&instruction.right_src_operand, state, jit);
+
+    let value = match instruction.opcode {
+        llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Add => {
+            left_src_operand + right_src_operand
+        }
+        llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Sub => todo!(),
+        llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Mul => todo!(),
+        llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Udiv => todo!(),
+        llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Sdiv => todo!(),
+        llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Urem => todo!(),
+        llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Srem => todo!(),
+        llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Shl => todo!(),
+        llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Lshr => todo!(),
+        llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Ashr => todo!(),
+        llvm_ir_parser::parser::codes::opcode::BinaryOpcode::And => todo!(),
+        llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Or => todo!(),
+        llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Xor => todo!(),
     };
 
     match &instruction.dst_operand {
