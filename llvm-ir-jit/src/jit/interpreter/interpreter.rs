@@ -576,7 +576,9 @@ fn interpret_binop<'a, 'b, CBs: Callbacks, Alloc: Allocator>(
         llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Sdiv => todo!(),
         llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Urem => todo!(),
         llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Srem => todo!(),
-        llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Shl => todo!(),
+        llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Shl => {
+            left_src_operand << right_src_operand
+        }
         llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Lshr => todo!(),
         llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Ashr => todo!(),
         llvm_ir_parser::parser::codes::opcode::BinaryOpcode::And => todo!(),
