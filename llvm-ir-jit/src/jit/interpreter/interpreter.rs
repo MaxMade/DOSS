@@ -427,10 +427,10 @@ fn interpret_br<'a, 'b, CBs: Callbacks, Alloc: Allocator>(
 
 fn interpret_call<'a, 'b, CBs: Callbacks, Alloc: Allocator>(
     instruction: &LLVMCall,
-    _: &mut InterpreterState<'a, 'b>,
-    _: &JIT<CBs, Alloc>,
+    state: &mut InterpreterState<'a, 'b>,
+    jit: &JIT<CBs, Alloc>,
 ) {
-    match &instruction.func {
+    let ptr = match &instruction.func {
         LLVMOperand::Constant(_) => todo!(),
         LLVMOperand::Function(function) => {
             let function = function.upgrade().unwrap();
@@ -440,11 +440,35 @@ fn interpret_call<'a, 'b, CBs: Callbacks, Alloc: Allocator>(
                 return;
             }
 
-            todo!();
+            let address = jit.address(&function.identifier).unwrap();
+            address.as_ptr()
         }
         LLVMOperand::GlobalVariable(_) => todo!(),
         LLVMOperand::LocalVariable(_) => todo!(),
         LLVMOperand::Metadata(_) => todo!(),
+    };
+
+    let ret_value = match instruction.parameters.len() {
+        1 => {
+            let arg0 = interpret_operand(&instruction.parameters[0], state, jit);
+            let function: fn(UnsignedValue) -> UnsignedValue = unsafe { core::mem::transmute(ptr) };
+            function(arg0)
+        }
+        num => panic!("Unsupported number of arguments: {}", num),
+    };
+
+    if let Some(operand) = &instruction.dst_operand {
+        match operand {
+            LLVMOperand::Constant(_) => todo!(),
+            LLVMOperand::Function(_) => todo!(),
+            LLVMOperand::GlobalVariable(_) => todo!(),
+            LLVMOperand::LocalVariable(local_var) => {
+                state.access_local_variable(local_var, |operand| {
+                    operand.write_raw(&local_var.ty, ret_value);
+                });
+            }
+            LLVMOperand::Metadata(_) => todo!(),
+        };
     }
 }
 
