@@ -133,13 +133,10 @@ jit!(main_switch_dbg_1, main_switch, Some("dbg"), &["foo"], 64);
 #[cfg(not(feature = "interpreter-only"))]
 jit!(main_switch_opt_1, main_switch, Some("opt"), &["foo"], 64);
 
-#[cfg(not(feature = "interpreter-only"))]
 jit!(main_call, main_call, None, &[], 3);
 
-#[cfg(not(feature = "interpreter-only"))]
 jit!(main_call_dbg, main_call, Some("dbg"), &[], 3);
 
-#[cfg(not(feature = "interpreter-only"))]
 jit!(main_call_opt, main_call, Some("opt"), &[], 3);
 
 #[cfg(not(feature = "interpreter-only"))]

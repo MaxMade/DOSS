@@ -13,6 +13,7 @@ use crate::jit::callbacks::Callbacks;
 use crate::jit::jit::JITRegisterState;
 use crate::jit::jit::JIT;
 use crate::utils::bump_allocator::BumpAllocator;
+use crate::utils::bump_allocator::BumpAllocatorToken;
 
 use llvm_ir_parser::bitcode::constant::Constant as LLVMConstant;
 use llvm_ir_parser::bitcode::instructions::alloca::Alloca as LLVMAlloca;
@@ -190,6 +191,12 @@ pub fn interpret<CBs: Callbacks, Alloc: Allocator>(
 ) {
     let _ = param_save_space;
 
+    // # Safety
+    //
+    // Per invocation of `interpret`, only a single token must exists. `BumpAllocatorToken::create`
+    // is nowhere else used.
+    let token = unsafe { BumpAllocatorToken::create() };
+
     let function = jit
         .compiler()
         .bitcode
@@ -200,7 +207,7 @@ pub fn interpret<CBs: Callbacks, Alloc: Allocator>(
 
     let stack = jit.stack();
     let remaining = stack.remaining();
-    let allocator = stack.produce().unwrap();
+    let allocator = stack.produce(token).unwrap();
     let mut state = InterpreterState {
         pc: function.instructions.first().unwrap().get_pc(),
         allocator: &allocator,

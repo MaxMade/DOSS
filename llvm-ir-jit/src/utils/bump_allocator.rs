@@ -6,7 +6,6 @@ use core::ffi::c_void;
 use core::marker::PhantomData;
 use core::ptr;
 use core::ptr::NonNull;
-use core::sync::atomic::AtomicU8;
 use core::sync::atomic::AtomicUsize;
 use core::sync::atomic::Ordering as AtomicOrdering;
 
@@ -14,19 +13,12 @@ use alloc::alloc::AllocError;
 
 use crate::jit::callbacks::Callbacks;
 
-const STATE_UNUSED: u8 = 0;
-const STATE_PREEMPTABLE_PENDING: u8 = 1 << 0;
-const STATE_NON_PREEMPTABLE_PENDING: u8 = 1 << 1;
-
 /// Simple bump allocator.
 #[derive(Debug)]
 pub struct BumpAllocator<'a> {
     start: *mut c_void,
     remaining: &'a AtomicUsize,
     saved: usize,
-
-    preemptable: bool,
-    state: &'a AtomicU8,
 }
 
 unsafe impl<'a> Allocator for BumpAllocator<'a> {
@@ -76,14 +68,6 @@ unsafe impl<'a> Sync for BumpAllocator<'a> {}
 impl<'a> Drop for BumpAllocator<'a> {
     fn drop(&mut self) {
         self.remaining.store(self.saved, AtomicOrdering::Relaxed);
-
-        if self.preemptable {
-            self.state
-                .fetch_add(!STATE_PREEMPTABLE_PENDING, AtomicOrdering::Relaxed);
-        } else {
-            self.state
-                .fetch_add(!STATE_NON_PREEMPTABLE_PENDING, AtomicOrdering::Relaxed);
-        }
     }
 }
 
@@ -92,7 +76,6 @@ impl<'a> Drop for BumpAllocator<'a> {
 pub struct BumpAllocatorFactory<CBs: Callbacks> {
     start: *mut c_void,
     remaining: AtomicUsize,
-    state: AtomicU8,
     phantom: PhantomData<CBs>,
 }
 
@@ -102,7 +85,6 @@ impl<CBs: Callbacks> BumpAllocatorFactory<CBs> {
         Self {
             start: ptr::null_mut(),
             remaining: AtomicUsize::new(0),
-            state: AtomicU8::new(STATE_UNUSED),
             phantom: PhantomData,
         }
     }
@@ -123,36 +105,17 @@ impl<CBs: Callbacks> BumpAllocatorFactory<CBs> {
     }
 
     /// Try to produce new [`BumpAllocator`].
-    pub fn produce(&self) -> Option<BumpAllocator> {
-        // Check if produce was used more than once if the current context
-        let preemptable = CBs::preemptable();
-        let success = match preemptable {
-            true => {
-                self.state
-                    .fetch_or(STATE_PREEMPTABLE_PENDING, AtomicOrdering::Relaxed)
-                    & STATE_PREEMPTABLE_PENDING
-                    == 0
-            }
-            false => {
-                self.state
-                    .fetch_or(STATE_NON_PREEMPTABLE_PENDING, AtomicOrdering::Relaxed)
-                    & STATE_NON_PREEMPTABLE_PENDING
-                    == 0
-            }
-        };
-        if !success {
-            panic!("Unexpected use of bump allocator");
-        }
+    pub fn produce(&self, token: BumpAllocatorToken) -> Option<BumpAllocator> {
+        // Invalidate token
+        let _ = token;
 
-        // Get remaining memory
+        // Check if produce was used more than once if the current context
         let saved = self.remaining.load(AtomicOrdering::Relaxed);
 
         // Create new bump allocator
         let allocator = BumpAllocator {
             start: self.start,
             remaining: &self.remaining,
-            state: &self.state,
-            preemptable,
             saved,
         };
 
@@ -161,3 +124,20 @@ impl<CBs: Callbacks> BumpAllocatorFactory<CBs> {
 }
 
 unsafe impl<CBs: Callbacks> Sync for BumpAllocatorFactory<CBs> {}
+
+/// Token required by [`BumpAllocatorFactory::produce`].
+#[derive(Debug)]
+pub struct BumpAllocatorToken(PhantomData<()>);
+
+impl BumpAllocatorToken {
+    /// Create a new token required by [`BumpAllocatorFactory::produce`].
+    ///
+    /// # Safety
+    /// Within a specific resource-constrained execution environment (e.g. non-preemtable context),
+    /// only a single [`BumpAllocator`] must exists. Thus, the caller must ensure that only
+    /// such a [`BumpAllocatorToken`] exists, otherwise [`BumpAllocatorFactory::produce`] may be
+    /// used multiple times.
+    pub const unsafe fn create() -> Self {
+        BumpAllocatorToken(PhantomData)
+    }
+}
