@@ -18,6 +18,7 @@ use llvm_ir_parser::bitcode::constant::Constant as LLVMConstant;
 use llvm_ir_parser::bitcode::instructions::alloca::Alloca as LLVMAlloca;
 use llvm_ir_parser::bitcode::instructions::br::Br as LLVMBr;
 use llvm_ir_parser::bitcode::instructions::call::Call as LLVMCall;
+use llvm_ir_parser::bitcode::instructions::icmp::ICmp as LLVMICmp;
 use llvm_ir_parser::bitcode::instructions::instruction::Instruction as LLVMInstruction;
 use llvm_ir_parser::bitcode::instructions::load::Load as LLVMLoad;
 use llvm_ir_parser::bitcode::instructions::ret::Ret as LLVMRet;
@@ -28,7 +29,8 @@ use llvm_ir_parser::bitcode::program_counter::ProgramCounter;
 use llvm_ir_parser::bitcode::program_counter::PC as LLVMPC;
 use llvm_ir_parser::bitcode::r#type::Type as LLVMType;
 
-type Value = u64;
+type UnsignedValue = u64;
+type SignedValue = i64;
 
 /// Operand representation used by interpreter.
 #[derive(Debug)]
@@ -41,7 +43,7 @@ impl<'a, 'b> Operand<'a, 'b> {
     }
 
     /// Assign a raw `value` to an [`Operand`].
-    fn write_raw(&mut self, ty: &LLVMType, value: Value) {
+    fn write_raw(&mut self, ty: &LLVMType, value: UnsignedValue) {
         if self.0.len() != 0 && self.0.len() != ty.size() {
             panic!("Unable to modify size of operand!");
         }
@@ -52,7 +54,7 @@ impl<'a, 'b> Operand<'a, 'b> {
             LLVMType::Double => todo!(),
             LLVMType::Label => todo!(),
             LLVMType::Opaque { .. } => todo!(),
-            LLVMType::Integer { width } if *width == 8 => {
+            LLVMType::Integer { width } if *width == 1 || *width == 8 => {
                 self.0.resize(1, 0);
                 self.0[0] = value as _;
             }
@@ -67,7 +69,7 @@ impl<'a, 'b> Operand<'a, 'b> {
                 self.0[0..].copy_from_slice(value.to_ne_bytes().as_slice());
             }
             LLVMType::Integer { width } if *width == 64 => {
-                let value = value as Value;
+                let value = value as UnsignedValue;
                 self.0.resize(core::mem::size_of_val(&value), 0);
                 self.0[0..].copy_from_slice(value.to_ne_bytes().as_slice());
             }
@@ -75,7 +77,7 @@ impl<'a, 'b> Operand<'a, 'b> {
             LLVMType::Struct { .. } => todo!(),
             LLVMType::Function { .. } => todo!(),
             LLVMType::Pointer { .. } | LLVMType::OpaquePointer { .. } => {
-                let value = value as Value;
+                let value = value as UnsignedValue;
                 self.0.resize(core::mem::size_of_val(&value), 0);
                 self.0[0..].copy_from_slice(value.to_ne_bytes().as_slice());
             }
@@ -84,14 +86,14 @@ impl<'a, 'b> Operand<'a, 'b> {
     }
 
     /// Read raw value from [`Operand`].
-    fn read_raw(&self, ty: &LLVMType) -> Value {
+    fn read_raw(&self, ty: &LLVMType) -> UnsignedValue {
         match ty {
             LLVMType::Void => todo!(),
             LLVMType::Float => todo!(),
             LLVMType::Double => todo!(),
             LLVMType::Label => todo!(),
             LLVMType::Opaque { .. } => todo!(),
-            LLVMType::Integer { width } if *width == 8 => {
+            LLVMType::Integer { width } if *width == 1 || *width == 8 => {
                 let mut bytes = [0; 1];
                 bytes.copy_from_slice(&self.0[..]);
                 u8::from_ne_bytes(bytes) as _
@@ -217,7 +219,7 @@ pub fn interpret<CBs: Callbacks, Alloc: Allocator>(
         };
 
         state.access_local_variable(parameter, |operand| {
-            operand.write_raw(&parameter.ty, Value::try_from(*value).unwrap());
+            operand.write_raw(&parameter.ty, UnsignedValue::try_from(*value).unwrap());
         });
     }
 
@@ -248,7 +250,9 @@ pub fn interpret<CBs: Callbacks, Alloc: Allocator>(
             LLVMInstruction::Call(instruction) => {
                 interpret_call(instruction, &mut state, jit);
             }
-            LLVMInstruction::ICmp(_instruction) => todo!(),
+            LLVMInstruction::ICmp(instruction) => {
+                interpret_icmp(instruction, &mut state, jit);
+            }
             LLVMInstruction::Br(instruction) => {
                 state.pc = interpret_br(instruction, &mut state, jit);
                 continue;
@@ -280,7 +284,7 @@ fn interpret_operand<'a, 'b, CBs: Callbacks, Alloc: Allocator>(
     operand: &LLVMOperand,
     state: &mut InterpreterState<'a, 'b>,
     _: &JIT<CBs, Alloc>,
-) -> Value {
+) -> UnsignedValue {
     let ret = match operand {
         LLVMOperand::Constant(constant) => match &**constant {
             LLVMConstant::Null { .. } => 0,
@@ -382,7 +386,7 @@ fn interpret_ret<'a, 'b, CBs: Callbacks, Alloc: Allocator>(
     instruction: &LLVMRet,
     state: &mut InterpreterState<'a, 'b>,
     jit: &JIT<CBs, Alloc>,
-) -> Value {
+) -> UnsignedValue {
     match &instruction.operand {
         None => 0,
         Some(operand) => interpret_operand(operand, state, jit),
@@ -434,6 +438,58 @@ fn interpret_call<'a, 'b, CBs: Callbacks, Alloc: Allocator>(
         }
         LLVMOperand::GlobalVariable(_) => todo!(),
         LLVMOperand::LocalVariable(_) => todo!(),
+        LLVMOperand::Metadata(_) => todo!(),
+    }
+}
+
+fn interpret_icmp<'a, 'b, CBs: Callbacks, Alloc: Allocator>(
+    instruction: &LLVMICmp,
+    state: &mut InterpreterState<'a, 'b>,
+    jit: &JIT<CBs, Alloc>,
+) {
+    let left_src_operand = interpret_operand(&instruction.left_src_operand, state, jit);
+    let right_src_operand = interpret_operand(&instruction.right_src_operand, state, jit);
+
+    let value = match instruction.kind {
+        llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::FCmpFalse => todo!(),
+        llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::FCmpOeq => todo!(),
+        llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::FCmpOgt => todo!(),
+        llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::FCmpOge => todo!(),
+        llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::FCmpOlt => todo!(),
+        llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::FCmpOle => todo!(),
+        llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::FCmpOne => todo!(),
+        llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::FCmpOrd => todo!(),
+        llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::FCmpUno => todo!(),
+        llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::FCmpUeq => todo!(),
+        llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::FCmpUgt => todo!(),
+        llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::FCmpUge => todo!(),
+        llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::FCmpUlt => todo!(),
+        llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::FCmpUle => todo!(),
+        llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::FCmpUne => todo!(),
+        llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::FCmpTrue => todo!(),
+        llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::ICmpEq => todo!(),
+        llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::ICmpNe => todo!(),
+        llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::ICmpUgt => todo!(),
+        llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::ICmpUge => todo!(),
+        llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::ICmpUlt => todo!(),
+        llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::ICmpUle => todo!(),
+        llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::ICmpSgt => todo!(),
+        llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::ICmpSge => todo!(),
+        llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::ICmpSlt => {
+            (left_src_operand as SignedValue) < (right_src_operand as SignedValue)
+        }
+        llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::ICmpSle => todo!(),
+    };
+
+    match &instruction.dst_operand {
+        LLVMOperand::LocalVariable(local_var) => {
+            state.access_local_variable(local_var, |operand| {
+                operand.write_raw(&local_var.ty, value as _);
+            });
+        }
+        LLVMOperand::GlobalVariable(_) => todo!(),
+        LLVMOperand::Constant(_) => todo!(),
+        LLVMOperand::Function(_) => todo!(),
         LLVMOperand::Metadata(_) => todo!(),
     }
 }
