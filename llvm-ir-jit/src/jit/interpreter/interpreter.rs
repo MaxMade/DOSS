@@ -3,6 +3,7 @@
 use core::ffi::c_void;
 use core::fmt::Display;
 
+use alloc::collections::btree_map::BTreeMap;
 use alloc::collections::linked_list::LinkedList;
 use alloc::vec::Vec;
 
@@ -146,48 +147,31 @@ impl<'a, 'b> Display for Operand<'a, 'b> {
 #[derive(Debug)]
 pub struct InterpreterState<'a, 'b> {
     pc: LLVMPC,
-    operands: LinkedList<(Option<LLVMLocalVariableRef>, Operand<'a, 'b>), &'a BumpAllocator<'b>>,
+    allocator: &'a BumpAllocator<'b>,
+    operands: BTreeMap<LLVMLocalVariableRef, Operand<'a, 'b>, &'a BumpAllocator<'b>>,
+    anonymous_operands: LinkedList<Operand<'a, 'b>, &'a BumpAllocator<'b>>,
 }
 
 impl<'a, 'b> InterpreterState<'a, 'b> {
-    /// Register [`Operand`] for given [`LLVMLocalVariableRef`].
-    fn register_local_variable(
+    /// Access [`Operand`] for given [`LLVMLocalVariableRef`].
+    fn access_local_variable<R, F: Fn(&mut Operand) -> R>(
         &mut self,
         local_var: &LLVMLocalVariableRef,
-        operand: Operand<'a, 'b>,
-    ) {
-        self.operands.push_back((Some(local_var.clone()), operand));
+        f: F,
+    ) -> R {
+        if let Some(operand) = self.operands.get_mut(local_var) {
+            return f(operand);
+        }
+
+        let mut operand = Operand::new(self.allocator);
+        let result = f(&mut operand);
+        self.operands.insert(local_var.clone(), operand);
+        result
     }
 
     /// Register anonymous [`Operand`].
     fn register_anonymous(&mut self, operand: Operand<'a, 'b>) {
-        self.operands.push_back((None, operand));
-    }
-
-    /// Get Operand for [`LLVMLocalVariableRef`].
-    fn get_operand_for_local_var(
-        &self,
-        local_var: &LLVMLocalVariableRef,
-    ) -> Option<&Operand<'a, 'b>> {
-        for element in self.operands.iter() {
-            if matches!(&element.0, Some(element) if element == local_var) {
-                return Some(&element.1);
-            }
-        }
-        None
-    }
-
-    /// Get Operand for [`LLVMLocalVariableRef`].
-    fn get_operand_for_local_var_mut(
-        &mut self,
-        local_var: &LLVMLocalVariableRef,
-    ) -> Option<&mut Operand<'a, 'b>> {
-        for element in self.operands.iter_mut() {
-            if matches!(&element.0, Some(element) if element == local_var) {
-                return Some(&mut element.1);
-            }
-        }
-        None
+        self.anonymous_operands.push_back(operand);
     }
 }
 
@@ -213,7 +197,9 @@ pub fn interpret<CBs: Callbacks, Alloc: Allocator>(
     let allocator = stack.produce().unwrap();
     let mut state = InterpreterState {
         pc: function.instructions.first().unwrap().get_pc(),
-        operands: LinkedList::new_in(&allocator),
+        allocator: &allocator,
+        operands: BTreeMap::new_in(&allocator),
+        anonymous_operands: LinkedList::new_in(&allocator),
     };
 
     // Step 1: Prepare parameters
@@ -228,9 +214,9 @@ pub fn interpret<CBs: Callbacks, Alloc: Allocator>(
             _ => todo!(),
         };
 
-        let mut operand = Operand::new(&allocator);
-        operand.write_raw(&parameter.ty, Value::try_from(*value).unwrap());
-        state.register_local_variable(parameter, operand);
+        state.access_local_variable(parameter, |operand| {
+            operand.write_raw(&parameter.ty, Value::try_from(*value).unwrap());
+        });
     }
 
     // Step 2: Interpret next instruction
@@ -245,18 +231,18 @@ pub fn interpret<CBs: Callbacks, Alloc: Allocator>(
 
         match &**instruction {
             LLVMInstruction::Alloca(instruction) => {
-                interpret_alloca(instruction, &mut state, &allocator, jit);
+                interpret_alloca(instruction, &mut state, jit);
             }
             LLVMInstruction::Store(instruction) => {
-                interpret_store(instruction, &mut state, &allocator, jit);
+                interpret_store(instruction, &mut state, jit);
             }
             LLVMInstruction::Load(_instruction) => todo!(),
             LLVMInstruction::Ret(instruction) => {
-                *reg_state.rax_mut() = interpret_ret(instruction, &mut state, &allocator, jit);
+                *reg_state.rax_mut() = interpret_ret(instruction, &mut state, jit);
                 break;
             }
             LLVMInstruction::Call(instruction) => {
-                interpret_call(instruction, &mut state, &allocator, jit);
+                interpret_call(instruction, &mut state, jit);
             }
             LLVMInstruction::ICmp(_instruction) => todo!(),
             LLVMInstruction::Br(_instruction) => todo!(),
@@ -286,7 +272,6 @@ pub fn interpret<CBs: Callbacks, Alloc: Allocator>(
 fn interpret_operand<'a, 'b, CBs: Callbacks, Alloc: Allocator>(
     operand: &LLVMOperand,
     state: &mut InterpreterState<'a, 'b>,
-    _: &'a BumpAllocator<'b>,
     _: &JIT<CBs, Alloc>,
 ) -> Value {
     let ret = match operand {
@@ -307,10 +292,10 @@ fn interpret_operand<'a, 'b, CBs: Callbacks, Alloc: Allocator>(
         },
         LLVMOperand::Function(_) => todo!(),
         LLVMOperand::GlobalVariable(_) => todo!(),
-        LLVMOperand::LocalVariable(local_variable) => {
-            let operand = state.get_operand_for_local_var(local_variable).unwrap();
-            operand.read_raw(&local_variable.ty)
-        }
+        LLVMOperand::LocalVariable(local_variable) => state
+            .access_local_variable(local_variable, |operand| {
+                operand.read_raw(&local_variable.ty)
+            }),
         LLVMOperand::Metadata(_) => todo!(),
     };
 
@@ -324,10 +309,9 @@ fn interpret_operand<'a, 'b, CBs: Callbacks, Alloc: Allocator>(
 fn interpret_alloca<'a, 'b, CBs: Callbacks, Alloc: Allocator>(
     instruction: &LLVMAlloca,
     state: &mut InterpreterState<'a, 'b>,
-    allocator: &'a BumpAllocator<'b>,
     _: &JIT<CBs, Alloc>,
 ) {
-    let mut anonymus_operand = Operand::new(allocator);
+    let mut anonymus_operand = Operand::new(state.allocator);
     anonymus_operand.zeroed(&instruction.ty);
     let ptr = anonymus_operand.as_ptr();
     state.register_anonymous(anonymus_operand);
@@ -340,24 +324,24 @@ fn interpret_alloca<'a, 'b, CBs: Callbacks, Alloc: Allocator>(
         ),
     };
 
-    let mut dst_operand = Operand::new(allocator);
-    dst_operand.write_raw(&local_var.ty, ptr as _);
-    state.register_local_variable(local_var, dst_operand);
+    state.access_local_variable(local_var, |operand| {
+        operand.write_raw(&local_var.ty, ptr as _);
+    });
 }
 
 fn interpret_store<'a, 'b, CBs: Callbacks, Alloc: Allocator>(
     instruction: &LLVMStore,
     state: &mut InterpreterState<'a, 'b>,
-    allocator: &'a BumpAllocator<'b>,
     jit: &JIT<CBs, Alloc>,
 ) {
-    let value = interpret_operand(&instruction.src_operand, state, allocator, jit);
+    let value = interpret_operand(&instruction.src_operand, state, jit);
 
     match &instruction.dst_operand {
         LLVMOperand::GlobalVariable(_) => todo!(),
-        LLVMOperand::LocalVariable(local_variable) => {
-            let dst_operand = state.get_operand_for_local_var_mut(local_variable).unwrap();
-            dst_operand.write_raw(&local_variable.ty, value);
+        LLVMOperand::LocalVariable(local_var) => {
+            state.access_local_variable(local_var, |operand| {
+                operand.write_raw(&local_var.ty, value);
+            });
         }
         dst_operand => panic!(
             "Unexpected destination operand for store instruction: {}",
@@ -369,19 +353,17 @@ fn interpret_store<'a, 'b, CBs: Callbacks, Alloc: Allocator>(
 fn interpret_ret<'a, 'b, CBs: Callbacks, Alloc: Allocator>(
     instruction: &LLVMRet,
     state: &mut InterpreterState<'a, 'b>,
-    allocator: &'a BumpAllocator<'b>,
     jit: &JIT<CBs, Alloc>,
 ) -> Value {
     match &instruction.operand {
         None => 0,
-        Some(operand) => interpret_operand(operand, state, allocator, jit),
+        Some(operand) => interpret_operand(operand, state, jit),
     }
 }
 
 fn interpret_call<'a, 'b, CBs: Callbacks, Alloc: Allocator>(
     instruction: &LLVMCall,
     _: &mut InterpreterState<'a, 'b>,
-    _: &'a BumpAllocator<'b>,
     _: &JIT<CBs, Alloc>,
 ) {
     match &instruction.func {

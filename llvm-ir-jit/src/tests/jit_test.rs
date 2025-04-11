@@ -79,13 +79,10 @@ jit!(main_return_42_dbg, main_return_42, Some("dbg"), &[], 42);
 
 jit!(main_return_42_opt, main_return_42, Some("opt"), &[], 42);
 
-#[cfg(not(feature = "interpreter-only"))]
 jit!(main_for_loop, main_for_loop, None, &[], 8);
 
-#[cfg(not(feature = "interpreter-only"))]
 jit!(main_for_loop_dbg, main_for_loop, Some("dbg"), &[], 8);
 
-#[cfg(not(feature = "interpreter-only"))]
 jit!(main_for_loop_opt, main_for_loop, Some("opt"), &[], 8);
 
 #[cfg(not(feature = "interpreter-only"))]
