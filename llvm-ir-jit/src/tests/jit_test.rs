@@ -187,40 +187,28 @@ jit!(main_add_dbg, main_add, Some("dbg"), &["foo", "bar"], 6);
 
 jit!(main_add_opt, main_add, Some("opt"), &["foo", "bar"], 6);
 
-#[cfg(not(feature = "interpreter-only"))]
 jit!(main_sub, main_sub, None, &["foo", "bar"], 78);
 
-#[cfg(not(feature = "interpreter-only"))]
 jit!(main_sub_dbg, main_sub, Some("dbg"), &["foo", "bar"], 78);
 
-#[cfg(not(feature = "interpreter-only"))]
 jit!(main_sub_opt, main_sub, Some("opt"), &["foo", "bar"], 78);
 
-#[cfg(not(feature = "interpreter-only"))]
 jit!(main_mul, main_mul, None, &["foo", "bar"], 189);
 
-#[cfg(not(feature = "interpreter-only"))]
 jit!(main_mul_dbg, main_mul, Some("dbg"), &["foo", "bar"], 189);
 
-#[cfg(not(feature = "interpreter-only"))]
 jit!(main_mul_opt, main_mul, Some("opt"), &["foo", "bar"], 189);
 
-#[cfg(not(feature = "interpreter-only"))]
 jit!(main_or, main_or, None, &["foo"], 11);
 
-#[cfg(not(feature = "interpreter-only"))]
 jit!(main_or_dbg, main_or, Some("dbg"), &["foo"], 11);
 
-#[cfg(not(feature = "interpreter-only"))]
 jit!(main_or_opt, main_or, Some("opt"), &["foo"], 11);
 
-#[cfg(not(feature = "interpreter-only"))]
 jit!(main_xor, main_xor, None, &["foo"], 11);
 
-#[cfg(not(feature = "interpreter-only"))]
 jit!(main_xor_dbg, main_xor, Some("dbg"), &["foo"], 11);
 
-#[cfg(not(feature = "interpreter-only"))]
 jit!(main_xor_opt, main_xor, Some("opt"), &["foo"], 11);
 
 #[cfg(not(feature = "interpreter-only"))]
@@ -532,13 +520,10 @@ jit!(atoi_2_dbg, atoi, Some("dbg"), &["-2"], 254);
 #[cfg(not(feature = "interpreter-only"))]
 jit!(atoi_2_opt, atoi, Some("opt"), &["-2"], 254);
 
-#[cfg(not(feature = "interpreter-only"))]
 jit!(main_div, main_div, None, &["1", "2", "3",], 8);
 
-#[cfg(not(feature = "interpreter-only"))]
 jit!(main_div_dbg, main_div, Some("dbg"), &["1", "2", "3",], 8);
 
-#[cfg(not(feature = "interpreter-only"))]
 jit!(main_div_opt, main_div, Some("opt"), &["1", "2", "3",], 8);
 
 #[cfg(not(feature = "interpreter-only"))]
