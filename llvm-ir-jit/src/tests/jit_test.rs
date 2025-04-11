@@ -75,10 +75,8 @@ macro_rules! jit {
 
 jit!(main_return_42, main_return_42, None, &[], 42);
 
-#[cfg(not(feature = "interpreter-only"))]
 jit!(main_return_42_dbg, main_return_42, Some("dbg"), &[], 42);
 
-#[cfg(not(feature = "interpreter-only"))]
 jit!(main_return_42_opt, main_return_42, Some("opt"), &[], 42);
 
 #[cfg(not(feature = "interpreter-only"))]
