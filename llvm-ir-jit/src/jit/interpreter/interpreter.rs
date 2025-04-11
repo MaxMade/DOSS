@@ -19,6 +19,7 @@ use llvm_ir_parser::bitcode::instructions::alloca::Alloca as LLVMAlloca;
 use llvm_ir_parser::bitcode::instructions::br::Br as LLVMBr;
 use llvm_ir_parser::bitcode::instructions::call::Call as LLVMCall;
 use llvm_ir_parser::bitcode::instructions::instruction::Instruction as LLVMInstruction;
+use llvm_ir_parser::bitcode::instructions::load::Load as LLVMLoad;
 use llvm_ir_parser::bitcode::instructions::ret::Ret as LLVMRet;
 use llvm_ir_parser::bitcode::instructions::store::Store as LLVMStore;
 use llvm_ir_parser::bitcode::local_variable::LocalVariableRef as LLVMLocalVariableRef;
@@ -237,7 +238,9 @@ pub fn interpret<CBs: Callbacks, Alloc: Allocator>(
             LLVMInstruction::Store(instruction) => {
                 interpret_store(instruction, &mut state, jit);
             }
-            LLVMInstruction::Load(_instruction) => todo!(),
+            LLVMInstruction::Load(instruction) => {
+                interpret_load(instruction, &mut state, jit);
+            }
             LLVMInstruction::Ret(instruction) => {
                 *reg_state.rax_mut() = interpret_ret(instruction, &mut state, jit);
                 break;
@@ -331,6 +334,27 @@ fn interpret_alloca<'a, 'b, CBs: Callbacks, Alloc: Allocator>(
     state.access_local_variable(local_var, |operand| {
         operand.write_raw(&local_var.ty, ptr as _);
     });
+}
+
+fn interpret_load<'a, 'b, CBs: Callbacks, Alloc: Allocator>(
+    instruction: &LLVMLoad,
+    state: &mut InterpreterState<'a, 'b>,
+    jit: &JIT<CBs, Alloc>,
+) {
+    let value = interpret_operand(&instruction.src_operand, state, jit);
+
+    match &instruction.dst_operand {
+        LLVMOperand::GlobalVariable(_) => todo!(),
+        LLVMOperand::LocalVariable(local_var) => {
+            state.access_local_variable(local_var, |operand| {
+                operand.write_raw(&local_var.ty, value);
+            });
+        }
+        dst_operand => panic!(
+            "Unexpected destination operand for store instruction: {}",
+            dst_operand
+        ),
+    }
 }
 
 fn interpret_store<'a, 'b, CBs: Callbacks, Alloc: Allocator>(
