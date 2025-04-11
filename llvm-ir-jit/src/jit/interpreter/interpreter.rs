@@ -21,6 +21,7 @@ use llvm_ir_parser::bitcode::instructions::alloca::Alloca as LLVMAlloca;
 use llvm_ir_parser::bitcode::instructions::bin_op::BinOp as LLVMBinOp;
 use llvm_ir_parser::bitcode::instructions::br::Br as LLVMBr;
 use llvm_ir_parser::bitcode::instructions::call::Call as LLVMCall;
+use llvm_ir_parser::bitcode::instructions::cast_op::CastOp as LLVMCastOp;
 use llvm_ir_parser::bitcode::instructions::gep::Gep as LLVMGep;
 use llvm_ir_parser::bitcode::instructions::icmp::ICmp as LLVMICmp;
 use llvm_ir_parser::bitcode::instructions::instruction::Instruction as LLVMInstruction;
@@ -280,7 +281,9 @@ pub fn interpret<CBs: Callbacks, Alloc: Allocator>(
             LLVMInstruction::BinOp(instruction) => {
                 interpret_binop(instruction, &mut state, jit);
             }
-            LLVMInstruction::CastOp(_instruction) => todo!(),
+            LLVMInstruction::CastOp(instruction) => {
+                interpret_castop(instruction, &mut state, jit);
+            }
             LLVMInstruction::Gep(instruction) => {
                 interpret_getelemntptr(instruction, &mut state, jit);
             }
@@ -719,6 +722,50 @@ fn interpret_binop<'a, 'b, CBs: Callbacks, Alloc: Allocator>(
         llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Xor => {
             left_src_operand ^ right_src_operand
         }
+    };
+
+    match &instruction.dst_operand {
+        LLVMOperand::LocalVariable(local_var) => {
+            state.access_local_variable(local_var, |operand| {
+                operand.write_raw(&local_var.ty, value as _);
+            });
+        }
+        LLVMOperand::GlobalVariable(_) => todo!(),
+        LLVMOperand::Constant(_) => todo!(),
+        LLVMOperand::Function(_) => todo!(),
+        LLVMOperand::Metadata(_) => todo!(),
+    }
+}
+
+fn interpret_castop<'a, 'b, CBs: Callbacks, Alloc: Allocator>(
+    instruction: &LLVMCastOp,
+    state: &mut InterpreterState<'a, 'b>,
+    jit: &JIT<CBs, Alloc>,
+) {
+    let src_operand = interpret_operand(&instruction.src_operand, state, jit);
+
+    let value = match instruction.opcode {
+        llvm_ir_parser::parser::codes::opcode::CastOpcode::Trunc => todo!(),
+        llvm_ir_parser::parser::codes::opcode::CastOpcode::ZExt => todo!(),
+        llvm_ir_parser::parser::codes::opcode::CastOpcode::SExt => {
+            let width = instruction.src_operand.size() as UnsignedValue;
+
+            let signed = (src_operand & 1 << (width - 1)) != 0;
+            match signed {
+                true => src_operand | !((1 << width) - 1),
+                false => src_operand & ((1 << width) - 1),
+            }
+        }
+        llvm_ir_parser::parser::codes::opcode::CastOpcode::FpToUi => todo!(),
+        llvm_ir_parser::parser::codes::opcode::CastOpcode::FpToSi => todo!(),
+        llvm_ir_parser::parser::codes::opcode::CastOpcode::UiToFp => todo!(),
+        llvm_ir_parser::parser::codes::opcode::CastOpcode::SiToFp => todo!(),
+        llvm_ir_parser::parser::codes::opcode::CastOpcode::FpTrunc => todo!(),
+        llvm_ir_parser::parser::codes::opcode::CastOpcode::FpExt => todo!(),
+        llvm_ir_parser::parser::codes::opcode::CastOpcode::PtrToInt => todo!(),
+        llvm_ir_parser::parser::codes::opcode::CastOpcode::IntToPtr => todo!(),
+        llvm_ir_parser::parser::codes::opcode::CastOpcode::BitCast => todo!(),
+        llvm_ir_parser::parser::codes::opcode::CastOpcode::AddrspaceCast => todo!(),
     };
 
     match &instruction.dst_operand {
