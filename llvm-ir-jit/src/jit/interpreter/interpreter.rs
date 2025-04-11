@@ -374,7 +374,15 @@ fn interpret_load<'a, 'b, CBs: Callbacks, Alloc: Allocator>(
     state: &mut InterpreterState<'a, 'b>,
     jit: &JIT<CBs, Alloc>,
 ) {
-    let value = interpret_operand(&instruction.src_operand, state, jit);
+    let ptr = interpret_operand(&instruction.src_operand, state, jit) as *const c_void;
+
+    let value = match instruction.dst_operand.size() {
+        1 => unsafe { ptr.cast::<u8>().read() as UnsignedValue },
+        2 => unsafe { ptr.cast::<u16>().read() as UnsignedValue },
+        4 => unsafe { ptr.cast::<u32>().read() as UnsignedValue },
+        8 => unsafe { ptr.cast::<u64>().read() as UnsignedValue },
+        size => panic!("Unexpected operand size for load: {}", size),
+    };
 
     match &instruction.dst_operand {
         LLVMOperand::GlobalVariable(_) => todo!(),
@@ -397,18 +405,25 @@ fn interpret_store<'a, 'b, CBs: Callbacks, Alloc: Allocator>(
 ) {
     let value = interpret_operand(&instruction.src_operand, state, jit);
 
-    match &instruction.dst_operand {
+    let ptr = match &instruction.dst_operand {
         LLVMOperand::GlobalVariable(_) => todo!(),
-        LLVMOperand::LocalVariable(local_var) => {
-            state.access_local_variable(local_var, |operand| {
-                operand.write_raw(&local_var.ty, value);
-            });
-        }
+        LLVMOperand::LocalVariable(local_var) => state
+            .access_local_variable(local_var, |operand| {
+                operand.read_raw(&local_var.ty) as *mut c_void
+            }),
         dst_operand => panic!(
             "Unexpected destination operand for store instruction: {}",
             dst_operand
         ),
-    }
+    };
+
+    match instruction.src_operand.size() {
+        1 => unsafe { ptr.cast::<u8>().write(value as u8) },
+        2 => unsafe { ptr.cast::<u16>().write(value as u16) },
+        4 => unsafe { ptr.cast::<u32>().write(value as u32) },
+        8 => unsafe { ptr.cast::<u64>().write(value as u64) },
+        size => panic!("Unexpected operand size for store: {}", size),
+    };
 }
 
 fn interpret_ret<'a, 'b, CBs: Callbacks, Alloc: Allocator>(
