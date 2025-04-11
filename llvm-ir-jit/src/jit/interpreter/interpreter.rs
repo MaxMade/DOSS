@@ -123,7 +123,7 @@ impl<'a, 'b> Operand<'a, 'b> {
                 bytes.copy_from_slice(&self.0[..]);
                 u32::from_ne_bytes(bytes) as _
             }
-            LLVMType::Integer { width } if *width == 32 => {
+            LLVMType::Integer { width } if *width == 64 => {
                 let mut bytes = [0; 8];
                 bytes.copy_from_slice(&self.0[..]);
                 u64::from_ne_bytes(bytes) as _
