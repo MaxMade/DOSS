@@ -211,13 +211,10 @@ jit!(main_xor_dbg, main_xor, Some("dbg"), &["foo"], 11);
 
 jit!(main_xor_opt, main_xor, Some("opt"), &["foo"], 11);
 
-#[cfg(not(feature = "interpreter-only"))]
 jit!(main_array, main_array, None, &["foo"], 3);
 
-#[cfg(not(feature = "interpreter-only"))]
 jit!(main_array_dbg, main_array, Some("dbg"), &["foo"], 3);
 
-#[cfg(not(feature = "interpreter-only"))]
 jit!(main_array_opt, main_array, Some("opt"), &["foo"], 3);
 
 #[cfg(not(feature = "interpreter-only"))]
