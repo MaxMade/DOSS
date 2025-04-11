@@ -5,6 +5,7 @@
 #![feature(allocator_api)]
 #![feature(vec_into_raw_parts)]
 #![feature(btreemap_alloc)]
+#![feature(step_trait)]
 
 extern crate alloc;
 

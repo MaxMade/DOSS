@@ -4,6 +4,8 @@ use core::ffi::c_void;
 use core::fmt::Display;
 use core::fmt::LowerHex;
 use core::fmt::UpperHex;
+use core::iter::Step;
+use core::ops::RangeInclusive;
 
 use crate::utils::addr::Address;
 
@@ -41,10 +43,30 @@ impl UpperHex for TID {
     }
 }
 
+impl Step for TID {
+    fn steps_between(start: &Self, end: &Self) -> (usize, Option<usize>) {
+        match end.0.checked_sub(start.0) {
+            Some(between) => (between as _, Some(between as _)),
+            None => (0, None),
+        }
+    }
+
+    fn forward_checked(start: Self, count: usize) -> Option<Self> {
+        Some(TID(start.0.checked_add(count as _)?))
+    }
+
+    fn backward_checked(start: Self, count: usize) -> Option<Self> {
+        Some(TID(start.0.checked_sub(count as _)?))
+    }
+}
+
 /// Callbacks for Just-in-Time compiler
 pub trait Callbacks {
     /// Gets thread ID.
     fn get_tid() -> TID;
+
+    /// Get valid [`TID`] range.
+    fn tid_range() -> RangeInclusive<TID>;
 
     /// Outputs the character `c`, cast to an [`u8`].
     fn putchar(c: char);

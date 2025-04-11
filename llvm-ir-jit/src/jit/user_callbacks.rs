@@ -1,5 +1,7 @@
 //! [`Callbacks`] in Userspace
 
+use core::ops::RangeInclusive;
+
 use crate::jit::callbacks::Callbacks;
 use crate::jit::callbacks::TID;
 use crate::utils::addr::Address;
@@ -15,6 +17,12 @@ pub struct UserspaceCallbacks();
 impl Callbacks for UserspaceCallbacks {
     fn get_tid() -> TID {
         unsafe { TID::new(libc::gettid() as _) }
+    }
+
+    fn tid_range() -> RangeInclusive<TID> {
+        let tid = Self::get_tid();
+
+        tid..=tid
     }
 
     fn putchar(_: char) {

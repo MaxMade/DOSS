@@ -10,7 +10,6 @@ use crate::compiler::symbol::Symbol;
 use crate::jit::allocator::Allocator;
 use crate::jit::callbacks::Callbacks;
 use crate::jit::jit::JITRegisterState;
-use crate::jit::jit::INTERPRETER_STACKS;
 use crate::jit::jit::JIT;
 use crate::utils::bump_allocator::BumpAllocator;
 
@@ -208,7 +207,7 @@ pub fn interpret<CBs: Callbacks, Alloc: Allocator>(
         .find(|function| function.identifier == symbol.identifier())
         .unwrap();
 
-    let stack = INTERPRETER_STACKS.as_ref().get();
+    let stack = jit.stack();
     let remaining = stack.remaining();
     let allocator = stack.produce().unwrap();
     let mut state = InterpreterState {

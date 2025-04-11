@@ -1,6 +1,7 @@
 //! [`Callbacks`] in freestanding enviroments.
 
-use core::ffi::{c_int, c_ulong, c_void};
+use core::ffi::{c_int, c_uint, c_ulong, c_void};
+use core::ops::RangeInclusive;
 use core::ptr;
 
 use crate::jit::callbacks::Callbacks;
@@ -12,7 +13,9 @@ use crate::utils::addr::Address;
 pub struct FreestandingCallbacks();
 
 extern "C" {
-    fn doss_get_tid() -> c_int;
+    fn doss_get_tid() -> c_uint;
+
+    fn doss_tid_range(min: *mut c_uint, max: *mut c_uint);
 
     fn doss_putchar(c: c_int) -> c_int;
 
@@ -40,6 +43,15 @@ extern "C" {
 impl Callbacks for FreestandingCallbacks {
     fn get_tid() -> TID {
         unsafe { TID::new(doss_get_tid() as _) }
+    }
+
+    fn tid_range() -> RangeInclusive<TID> {
+        let mut min = 0;
+        let mut max = 0;
+
+        unsafe { doss_tid_range(&mut min, &mut max) };
+
+        TID::new(min)..=TID::new(max)
     }
 
     fn putchar(c: char) {

@@ -25,6 +25,7 @@ use crate::jit::allocator::WritableBuffer;
 use crate::jit::assembler::Assembler;
 use crate::jit::assembler::AssemblerError;
 use crate::jit::callbacks::Callbacks;
+use crate::jit::callbacks::TID;
 use crate::jit::gfp::Entry as GFPEntry;
 use crate::jit::gfp::State as GFPState;
 use crate::jit::interpreter::interpreter::interpret;
@@ -32,6 +33,7 @@ use crate::jit::relocation::RelocationType;
 use crate::jit::relocation::RelocationWidth;
 use crate::jit::state::State;
 use crate::utils::addr::Address;
+use crate::utils::bump_allocator::BumpAllocatorFactory;
 use crate::utils::ticketlock::TicketLock;
 
 #[cfg(feature = "precompile")]
@@ -151,6 +153,8 @@ pub struct JIT<CBs: Callbacks, Alloc: Allocator> {
     compiler: Compiler,
 
     allocator: Alloc,
+
+    stacks: BTreeMap<TID, BumpAllocatorFactory<CBs>>,
 
     symbols: TicketLock<BTreeMap<SymbolID, Address<c_void>>>,
 
@@ -788,6 +792,11 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
         &self.compiler
     }
 
+    /// Get associated [`BumpAllocatorFactory`].
+    pub fn stack(&self) -> &BumpAllocatorFactory<CBs> {
+        self.stacks.get(&CBs::get_tid()).unwrap()
+    }
+
     /// Low-level wrapper for [`compile`] routine of [`JIT`].
     ///
     /// Returns `0` upon sucessfull compilation; in case of interpretation, returns `-1`.
@@ -965,18 +974,11 @@ pub mod userspace {
     use crate::jit::user_callbacks::UserspaceCallbacks;
     use crate::utils::bump_allocator::BumpAllocatorFactory;
     use crate::utils::initcell::InitCell;
-    use crate::utils::thread_local::ThreadLocalStorage;
 
     type UserspaceJIT = JIT<UserspaceCallbacks, DefaultUserspaceAllocator>;
 
     /// Global [`JIT`] instance.
     pub static JIT: InitCell<UserspaceJIT> = InitCell::new();
-
-    type UserspaceBumpAllocatorFactory =
-        ThreadLocalStorage<BumpAllocatorFactory<UserspaceCallbacks>, UserspaceCallbacks>;
-
-    /// Global interpreter stacks
-    pub static INTERPRETER_STACKS: InitCell<UserspaceBumpAllocatorFactory> = InitCell::new();
 
     fn run<'c, S: AsRef<str>>(
         jit: &UserspaceJIT,
@@ -1042,6 +1044,7 @@ pub mod userspace {
                 let jit = jit.write(JIT {
                     compiler,
                     allocator,
+                    stacks: BTreeMap::new(),
                     symbols: TicketLock::new(BTreeMap::new()),
                     #[cfg(feature = "precompile")]
                     mem_symbols: TicketLock::new(BTreeMap::new()),
@@ -1066,29 +1069,21 @@ pub mod userspace {
                 if let Err(error) = jit.initialize_symbols() {
                     panic!("Unable to initialize symbols: {}", error);
                 };
+
+                for tid in UserspaceCallbacks::tid_range() {
+                    let layout = Layout::from_size_align(4 * 4096, 4096).unwrap();
+                    let memory = alloc::alloc::alloc(layout);
+                    if memory.is_null() {
+                        panic!("Unable to allocate interpreter stacks");
+                    }
+
+                    let mut stack = BumpAllocatorFactory::new();
+                    stack.initialize(memory.cast(), layout.size());
+
+                    jit.stacks.insert(tid, stack);
+                }
             })
         };
-
-        // Step 4: Initialize interpreter stacks
-        unsafe {
-            INTERPRETER_STACKS.initialize_from_fn(|stacks| {
-                let stacks = stacks.write(ThreadLocalStorage::new());
-
-                let layout = Layout::from_size_align(4 * 4096, 4096).unwrap();
-
-                // XXX: Support more than a single thread
-                let tid = UserspaceCallbacks::get_tid();
-                let memory = alloc::alloc::alloc(layout);
-                if memory.is_null() {
-                    panic!("Unable to allocate interpreter stacks");
-                }
-
-                let mut stack = BumpAllocatorFactory::new();
-                stack.initialize(memory.cast(), layout.size());
-
-                stacks.add(tid, stack);
-            });
-        }
 
         //
         // Run main function
@@ -1112,6 +1107,7 @@ pub mod userspace {
         let mut jit = UserspaceJIT {
             compiler,
             allocator,
+            stacks: BTreeMap::new(),
             symbols: TicketLock::new(BTreeMap::new()),
             gfp: TicketLock::new(BTreeMap::new()),
             global_symbols: TicketLock::new(BTreeMap::new()),
@@ -1131,6 +1127,19 @@ pub mod userspace {
             panic!("Unable to initialize symbols: {}", error);
         };
 
+        for tid in UserspaceCallbacks::tid_range() {
+            let layout = Layout::from_size_align(4 * 4096, 4096).unwrap();
+            let memory = unsafe { alloc::alloc::alloc(layout) };
+            if memory.is_null() {
+                panic!("Unable to allocate interpreter stacks");
+            }
+
+            let mut stack = BumpAllocatorFactory::new();
+            stack.initialize(memory.cast(), layout.size());
+
+            jit.stacks.insert(tid, stack);
+        }
+
         //
         // Run main function
         //
@@ -1138,14 +1147,6 @@ pub mod userspace {
         run(&jit, args)
     }
 }
-
-#[cfg(feature = "std")]
-/// Global [`JIT`] instance.
-pub use userspace::JIT;
-
-#[cfg(feature = "std")]
-/// Global interpreter stacks
-pub use userspace::INTERPRETER_STACKS;
 
 /// Freestanding implementation of [`struct@JIT`].
 #[cfg(feature = "freestanding")]
@@ -1160,24 +1161,15 @@ pub mod freestanding {
     use crate::env::bitcode::bitcode;
     use crate::freestanding::global_allocator::HEAP;
     use crate::freestanding::logger::FREESTANDING_LOGGER;
-    use crate::jit::callbacks::TID;
     use crate::jit::freestanding_allocator::FreestandingAllocator;
     use crate::jit::freestanding_callbacks::FreestandingCallbacks;
 
-    use crate::utils::bump_allocator::BumpAllocatorFactory;
     use crate::utils::initcell::InitCell;
-    use crate::utils::thread_local::ThreadLocalStorage;
 
     type FreestandingJIT = JIT<FreestandingCallbacks, FreestandingAllocator<FreestandingCallbacks>>;
 
     /// Global interpreter stacks
     pub static JIT: InitCell<FreestandingJIT> = InitCell::new();
-
-    type FreestandingBumpAllocatorFactory =
-        ThreadLocalStorage<BumpAllocatorFactory<FreestandingCallbacks>, FreestandingCallbacks>;
-
-    /// Global interpreter stacks
-    pub static INTERPRETER_STACKS: InitCell<FreestandingBumpAllocatorFactory> = InitCell::new();
 
     /// Initialize [`struct@JIT`] compiler and try to run function specified by `identifier`.
     ///
@@ -1230,6 +1222,7 @@ pub mod freestanding {
                 let jit = jit.write(JIT {
                     compiler,
                     allocator,
+                    stacks: BTreeMap::new(),
                     symbols: TicketLock::new(BTreeMap::new()),
                     #[cfg(feature = "precompile")]
                     mem_symbols: TicketLock::new(BTreeMap::new()),
@@ -1254,6 +1247,19 @@ pub mod freestanding {
                 if let Err(error) = jit.initialize_symbols() {
                     panic!("Unable to initialize symbols: {}", error);
                 };
+
+                for tid in FreestandingCallbacks::tid_range() {
+                    let layout = Layout::from_size_align(4 * 4096, 4096).unwrap();
+                    let memory = alloc::alloc::alloc(layout);
+                    if memory.is_null() {
+                        panic!("Unable to allocate interpreter stacks");
+                    }
+
+                    let mut stack = BumpAllocatorFactory::new();
+                    stack.initialize(memory.cast(), layout.size());
+
+                    jit.stacks.insert(tid, stack);
+                }
 
                 #[cfg(feature = "precompile")]
                 {
@@ -1342,30 +1348,7 @@ pub mod freestanding {
             })
         };
 
-        // Step 4: Initialize interpreter stacks
-        unsafe {
-            INTERPRETER_STACKS.initialize_from_fn(|stacks| {
-                let stacks = stacks.write(ThreadLocalStorage::new());
-
-                let layout = Layout::from_size_align(4 * 4096, 4096).unwrap();
-
-                // XXX: Handle TID more transparently
-                for i in 0..8 {
-                    let tid = TID::new(i);
-                    let memory = alloc::alloc::alloc(layout);
-                    if memory.is_null() {
-                        panic!("Unable to allocate interpreter stacks");
-                    }
-
-                    let mut stack = BumpAllocatorFactory::new();
-                    stack.initialize(memory.cast(), layout.size());
-
-                    stacks.add(tid, stack);
-                }
-            });
-        }
-
-        // Step 5: Execute function
+        // Step 4: Execute function
         let identifier = unsafe { CStr::from_ptr(identifier).to_str().unwrap() };
         let symbol = JIT
             .compiler
@@ -1377,11 +1360,3 @@ pub mod freestanding {
         function();
     }
 }
-
-#[cfg(feature = "freestanding")]
-/// Global [`struct@JIT`] instance.
-pub use freestanding::JIT;
-
-#[cfg(feature = "freestanding")]
-/// Global interpreter stacks
-pub use freestanding::INTERPRETER_STACKS;
