@@ -570,20 +570,42 @@ fn interpret_binop<'a, 'b, CBs: Callbacks, Alloc: Allocator>(
         llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Add => {
             left_src_operand + right_src_operand
         }
-        llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Sub => todo!(),
-        llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Mul => todo!(),
-        llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Udiv => todo!(),
-        llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Sdiv => todo!(),
-        llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Urem => todo!(),
-        llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Srem => todo!(),
+        llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Sub => {
+            left_src_operand - right_src_operand
+        }
+        llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Mul => {
+            left_src_operand * right_src_operand
+        }
+        llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Udiv => {
+            left_src_operand / right_src_operand
+        }
+        llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Sdiv => {
+            let result = (left_src_operand as SignedValue) / (right_src_operand as SignedValue);
+            result as _
+        }
+        llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Urem => {
+            left_src_operand % right_src_operand
+        }
+        llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Srem => {
+            let result = (left_src_operand as SignedValue) % (right_src_operand as SignedValue);
+            result as _
+        }
         llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Shl => {
             left_src_operand << right_src_operand
         }
-        llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Lshr => todo!(),
+        llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Lshr => {
+            left_src_operand >> right_src_operand
+        }
         llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Ashr => todo!(),
-        llvm_ir_parser::parser::codes::opcode::BinaryOpcode::And => todo!(),
-        llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Or => todo!(),
-        llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Xor => todo!(),
+        llvm_ir_parser::parser::codes::opcode::BinaryOpcode::And => {
+            left_src_operand & right_src_operand
+        }
+        llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Or => {
+            left_src_operand | right_src_operand
+        }
+        llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Xor => {
+            left_src_operand ^ right_src_operand
+        }
     };
 
     match &instruction.dst_operand {
