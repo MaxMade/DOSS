@@ -733,7 +733,18 @@ fn interpret_binop<'a, 'b, CBs: Callbacks, Alloc: Allocator>(
         llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Lshr => {
             left_src_operand >> right_src_operand
         }
-        llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Ashr => todo!(),
+        llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Ashr => {
+            let mut width = instruction.left_src_operand.size() as UnsignedValue;
+            width *= u8::BITS as UnsignedValue;
+
+            let signed = (left_src_operand & 1 << (width - 1)) != 0;
+            let result = left_src_operand >> right_src_operand;
+
+            match signed {
+                true => result | !((1 << width) - 1),
+                false => result & ((1 << width) - 1),
+            }
+        }
         llvm_ir_parser::parser::codes::opcode::BinaryOpcode::And => {
             left_src_operand & right_src_operand
         }
