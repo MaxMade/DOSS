@@ -79,17 +79,18 @@ impl<'a, 'b> Operand<'a, 'b> {
                 self.0.resize(core::mem::size_of_val(&value), 0);
                 self.0[0..].copy_from_slice(value.to_ne_bytes().as_slice());
             }
-            LLVMType::Array { len, ty } => {
-                let size = len * ty.size();
-                self.0.resize(size, 0);
+            LLVMType::Array { .. } => {
+                self.0.resize(ty.size(), 0);
                 if value != 0 {
-                    panic!(
-                        "Unable to initialze operand of type {}[{}] with {}",
-                        ty, len, value
-                    );
+                    panic!("Unable to initialze operand of type {} with {}", ty, value);
                 }
             }
-            LLVMType::Struct { .. } => todo!(),
+            LLVMType::Struct { .. } => {
+                self.0.resize(ty.size(), 0);
+                if value != 0 {
+                    panic!("Unable to initialze operand of type {} with {}", ty, value);
+                }
+            }
             LLVMType::Function { .. } => todo!(),
             LLVMType::Pointer { .. } | LLVMType::OpaquePointer { .. } => {
                 let value = value as UnsignedValue;
@@ -768,7 +769,8 @@ fn interpret_castop<'a, 'b, CBs: Callbacks, Alloc: Allocator>(
         llvm_ir_parser::parser::codes::opcode::CastOpcode::Trunc => todo!(),
         llvm_ir_parser::parser::codes::opcode::CastOpcode::ZExt => todo!(),
         llvm_ir_parser::parser::codes::opcode::CastOpcode::SExt => {
-            let width = instruction.src_operand.size() as UnsignedValue;
+            let mut width = instruction.src_operand.size() as UnsignedValue;
+            width *= u8::BITS as UnsignedValue;
 
             let signed = (src_operand & 1 << (width - 1)) != 0;
             match signed {
@@ -828,6 +830,8 @@ fn interpret_getelemntptr<'a, 'b, CBs: Callbacks, Alloc: Allocator>(
     };
 
     for offset in offsets.iter() {
+        let offset = interpret_operand(offset, state, jit);
+
         ty = match &**ty {
             LLVMType::Void => todo!(),
             LLVMType::Float => todo!(),
@@ -837,14 +841,56 @@ fn interpret_getelemntptr<'a, 'b, CBs: Callbacks, Alloc: Allocator>(
             LLVMType::Integer { .. } => todo!(),
             LLVMType::Pointer { .. } | LLVMType::OpaquePointer { .. } => todo!(),
             LLVMType::Array { len, ty } => {
-                let offset = interpret_operand(offset, state, jit);
                 assert!(offset < *len as _);
 
                 ptr = unsafe { ptr.byte_add(offset as usize * ty.size()) };
                 ty
             }
             LLVMType::Metadata => todo!(),
-            LLVMType::Struct { .. } => todo!(),
+            LLVMType::Struct { packed, tys, .. } => {
+                let mut next_ty = ty;
+
+                let struct_size = ty.size();
+                let struct_alignment = ty.alignment();
+
+                // Skip preceeding struct members
+                let mut displacement = 0;
+                for i in 0..=offset {
+                    // Update ty
+                    next_ty = &tys[i as usize];
+
+                    // Only update ty, not displacement
+                    if i == offset {
+                        break;
+                    }
+
+                    let size = next_ty.size();
+                    let alignment = next_ty.alignment();
+
+                    if !packed {
+                        // Meet required alignment
+                        assert!(alignment <= struct_alignment);
+                        displacement = (displacement + alignment - 1) & !(alignment - 1);
+                    }
+
+                    // Skip member
+                    displacement += size;
+                }
+
+                // Consider alignment of current member
+                let size = tys[offset as usize].size();
+                let alignment = tys[offset as usize].alignment();
+                if !packed {
+                    // Meet required alignment
+                    assert!(alignment <= struct_alignment);
+                    displacement = (displacement + alignment - 1) & !(alignment - 1);
+                }
+                assert!(displacement + size <= struct_size);
+
+                ptr = unsafe { ptr.byte_add(displacement) };
+
+                next_ty
+            }
             LLVMType::Function { .. } => todo!(),
         };
     }
