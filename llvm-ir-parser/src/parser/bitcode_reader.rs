@@ -602,43 +602,83 @@ impl<'a> BitcodeReader<'a> {
             }
 
             /* Update basic block IDs */
+            let mut instruction_iter = function.instructions.iter_mut();
             for basic_block in function.basic_blocks.iter_mut() {
                 let new_id = basic_block_id_map.get(&basic_block.get_id()).unwrap();
                 basic_block.id = *new_id;
 
-                for instruction in basic_block.instructions.iter_mut() {
-                    match instruction {
-                        instruction::Instruction::Br(br) => {
-                            if let Some(dst_label) = br.dst_label {
-                                br.dst_label = Some(*basic_block_id_map.get(&dst_label).unwrap());
+                for instruction_0 in basic_block.instructions.iter_mut() {
+                    let instruction_1 = instruction_iter.next().unwrap();
+                    match (instruction_0, instruction_1) {
+                        (
+                            instruction::Instruction::Br(br_0),
+                            instruction::Instruction::Br(br_1),
+                        ) => {
+                            if let Some(dst_label) = br_0.dst_label {
+                                br_0.dst_label = Some(*basic_block_id_map.get(&dst_label).unwrap());
                             }
 
-                            if let Some(if_true_dst_label) = br.if_true_dst_label {
-                                br.if_true_dst_label =
+                            if let Some(if_true_dst_label) = br_0.if_true_dst_label {
+                                br_0.if_true_dst_label =
                                     Some(*basic_block_id_map.get(&if_true_dst_label).unwrap());
                             }
 
-                            if let Some(if_false_dst_label) = br.if_false_dst_label {
-                                br.if_false_dst_label =
+                            if let Some(if_false_dst_label) = br_0.if_false_dst_label {
+                                br_0.if_false_dst_label =
+                                    Some(*basic_block_id_map.get(&if_false_dst_label).unwrap());
+                            }
+
+                            if let Some(dst_label) = br_1.dst_label {
+                                br_1.dst_label = Some(*basic_block_id_map.get(&dst_label).unwrap());
+                            }
+
+                            if let Some(if_true_dst_label) = br_1.if_true_dst_label {
+                                br_1.if_true_dst_label =
+                                    Some(*basic_block_id_map.get(&if_true_dst_label).unwrap());
+                            }
+
+                            if let Some(if_false_dst_label) = br_1.if_false_dst_label {
+                                br_1.if_false_dst_label =
                                     Some(*basic_block_id_map.get(&if_false_dst_label).unwrap());
                             }
                         }
-                        instruction::Instruction::Switch(switch) => {
-                            switch.default_label =
-                                *basic_block_id_map.get(&switch.default_label).unwrap();
-                            for label in switch.labels.iter_mut() {
+                        (
+                            instruction::Instruction::Switch(switch_0),
+                            instruction::Instruction::Switch(switch_1),
+                        ) => {
+                            switch_0.default_label =
+                                *basic_block_id_map.get(&switch_0.default_label).unwrap();
+                            for label in switch_0.labels.iter_mut() {
+                                *label = *basic_block_id_map.get(label).unwrap();
+                            }
+
+                            switch_1.default_label =
+                                *basic_block_id_map.get(&switch_1.default_label).unwrap();
+                            for label in switch_1.labels.iter_mut() {
                                 *label = *basic_block_id_map.get(label).unwrap();
                             }
                         }
-                        instruction::Instruction::Phi(phi) => {
-                            for (old_id, _) in phi.src_operands.iter_mut() {
+                        (
+                            instruction::Instruction::Phi(phi_0),
+                            instruction::Instruction::Phi(phi_1),
+                        ) => {
+                            for (old_id, _) in phi_0.src_operands.iter_mut() {
+                                *old_id = *basic_block_id_map.get(old_id).unwrap();
+                            }
+
+                            for (old_id, _) in phi_1.src_operands.iter_mut() {
                                 *old_id = *basic_block_id_map.get(old_id).unwrap();
                             }
                         }
-                        instruction::Instruction::Ret(_) => { /* Nothing to do here! */ }
-                        instruction::Instruction::Unreachable(_) => { /* Nothing to do here! */ }
-                        _ => {
-                            assert!(!instruction.is_terminator())
+                        (instruction::Instruction::Ret(_), instruction::Instruction::Ret(_)) => { /* Nothing to do here! */
+                        }
+                        (
+                            instruction::Instruction::Unreachable(_),
+                            instruction::Instruction::Unreachable(_),
+                        ) => { /* Nothing to do here! */ }
+                        (instruction_0, instruction_1) => {
+                            assert!(!instruction_0.is_terminator());
+                            assert!(!instruction_1.is_terminator());
                         }
                     }
                 }
