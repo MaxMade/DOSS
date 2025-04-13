@@ -223,13 +223,10 @@ jit!(main_struct_dbg, main_struct, Some("dbg"), &["foo"], 74);
 
 jit!(main_struct_opt, main_struct, Some("opt"), &["foo"], 74);
 
-#[cfg(not(feature = "interpreter-only"))]
 jit!(main_trunc, main_trunc, None, &["foo"], 0xc2);
 
-#[cfg(not(feature = "interpreter-only"))]
 jit!(main_trunc_dbg, main_trunc, Some("dbg"), &["foo"], 0xc2);
 
-#[cfg(not(feature = "interpreter-only"))]
 jit!(main_trunc_opt, main_trunc, Some("opt"), &["foo"], 0xc2);
 
 #[cfg(not(feature = "interpreter-only"))]
