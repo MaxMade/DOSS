@@ -647,7 +647,9 @@ fn interpret_icmp<'a, 'b, CBs: Callbacks, Alloc: Allocator>(
         llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::ICmpNe => todo!(),
         llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::ICmpUgt => todo!(),
         llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::ICmpUge => todo!(),
-        llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::ICmpUlt => todo!(),
+        llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::ICmpUlt => {
+            (left_src_operand as UnsignedValue) < (right_src_operand as UnsignedValue)
+        }
         llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::ICmpUle => todo!(),
         llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::ICmpSgt => todo!(),
         llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::ICmpSge => todo!(),
