@@ -229,10 +229,8 @@ jit!(main_trunc_dbg, main_trunc, Some("dbg"), &["foo"], 0xc2);
 
 jit!(main_trunc_opt, main_trunc, Some("opt"), &["foo"], 0xc2);
 
-#[cfg(not(feature = "interpreter-only"))]
 jit!(main_fibonacci, main_fibonacci, None, &["foo"], 55);
 
-#[cfg(not(feature = "interpreter-only"))]
 jit!(
     main_fibonacci_dbg,
     main_fibonacci,
@@ -241,7 +239,6 @@ jit!(
     55
 );
 
-#[cfg(not(feature = "interpreter-only"))]
 jit!(
     main_fibonacci_opt,
     main_fibonacci,
