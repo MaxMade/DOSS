@@ -16,6 +16,7 @@ use crate::jit::jit::JIT;
 use crate::utils::bump_allocator::BumpAllocator;
 use crate::utils::bump_allocator::BumpAllocatorToken;
 
+use llvm_ir_parser::bitcode::basic_block::BasicBlockID as LLVMBasicBlockID;
 use llvm_ir_parser::bitcode::constant::Constant as LLVMConstant;
 use llvm_ir_parser::bitcode::instructions::alloca::Alloca as LLVMAlloca;
 use llvm_ir_parser::bitcode::instructions::bin_op::BinOp as LLVMBinOp;
@@ -26,6 +27,7 @@ use llvm_ir_parser::bitcode::instructions::gep::Gep as LLVMGep;
 use llvm_ir_parser::bitcode::instructions::icmp::ICmp as LLVMICmp;
 use llvm_ir_parser::bitcode::instructions::instruction::Instruction as LLVMInstruction;
 use llvm_ir_parser::bitcode::instructions::load::Load as LLVMLoad;
+use llvm_ir_parser::bitcode::instructions::phi::Phi as LLVMPhi;
 use llvm_ir_parser::bitcode::instructions::ret::Ret as LLVMRet;
 use llvm_ir_parser::bitcode::instructions::select::Select as LLVMSelect;
 use llvm_ir_parser::bitcode::instructions::store::Store as LLVMStore;
@@ -167,6 +169,9 @@ impl<'a, 'b> Display for Operand<'a, 'b> {
 #[derive(Debug)]
 pub struct InterpreterState<'a, 'b> {
     pc: LLVMPC,
+    prev_bb: Option<LLVMBasicBlockID>,
+    curr_bb: Option<LLVMBasicBlockID>,
+    next_bb: Option<LLVMBasicBlockID>,
     allocator: &'a BumpAllocator<'b>,
     operands: BTreeMap<LLVMLocalVariableRef, Operand<'a, 'b>, &'a BumpAllocator<'b>>,
     anonymous_operands: LinkedList<Operand<'a, 'b>, &'a BumpAllocator<'b>>,
@@ -223,6 +228,9 @@ pub fn interpret<CBs: Callbacks, Alloc: Allocator>(
     let allocator = stack.produce(token).unwrap();
     let mut state = InterpreterState {
         pc: function.instructions.first().unwrap().get_pc(),
+        prev_bb: None,
+        curr_bb: Some(function.basic_blocks.first().unwrap().get_id()),
+        next_bb: None,
         allocator: &allocator,
         operands: BTreeMap::new_in(&allocator),
         anonymous_operands: LinkedList::new_in(&allocator),
@@ -249,12 +257,20 @@ pub fn interpret<CBs: Callbacks, Alloc: Allocator>(
     let min_pc = function.instructions.first().unwrap().get_pc();
     let max_pc = function.instructions.last().unwrap().get_pc();
     loop {
+        // Update basic block ID
+        if let Some(next_bb) = state.next_bb.take() {
+            state.prev_bb = state.curr_bb;
+            state.curr_bb = Some(next_bb);
+        }
+
+        // Fetch next instruction
         assert!(min_pc <= state.pc && state.pc <= max_pc);
         let idx = state.pc - min_pc;
 
         let instruction = &function.instructions[idx];
         log::debug!("Interpreting {}", instruction);
 
+        // Interpret next instruction
         match &**instruction {
             LLVMInstruction::Alloca(instruction) => {
                 interpret_alloca(instruction, &mut state, jit);
@@ -276,7 +292,7 @@ pub fn interpret<CBs: Callbacks, Alloc: Allocator>(
                 interpret_icmp(instruction, &mut state, jit);
             }
             LLVMInstruction::Br(instruction) => {
-                state.pc = interpret_br(instruction, &mut state, jit);
+                interpret_br(instruction, &mut state, jit);
                 continue;
             }
             LLVMInstruction::BinOp(instruction) => {
@@ -288,7 +304,10 @@ pub fn interpret<CBs: Callbacks, Alloc: Allocator>(
             LLVMInstruction::Gep(instruction) => {
                 interpret_getelemntptr(instruction, &mut state, jit);
             }
-            LLVMInstruction::Phi(_instruction) => todo!(),
+            LLVMInstruction::Phi(instruction) => {
+                log::warn!("Ignoring parallel semantic of PHI functions");
+                interpret_phi(instruction, &mut state, jit);
+            }
             LLVMInstruction::Switch(_instruction) => todo!(),
             LLVMInstruction::Unreachable(_instruction) => todo!(),
             LLVMInstruction::Select(instruction) => {
@@ -442,26 +461,38 @@ fn interpret_br<'a, 'b, CBs: Callbacks, Alloc: Allocator>(
     instruction: &LLVMBr,
     state: &mut InterpreterState<'a, 'b>,
     jit: &JIT<CBs, Alloc>,
-) -> LLVMPC {
+) {
     match &instruction.condition {
         Some(condition) => {
             let value = interpret_operand(condition, state, jit);
             match value != 0 {
-                true => state
-                    .pc
-                    .checked_add_signed(instruction.if_true_dst.unwrap())
-                    .unwrap(),
-                false => state
-                    .pc
-                    .checked_add_signed(instruction.if_false_dst.unwrap())
-                    .unwrap(),
+                true => {
+                    state.pc = state
+                        .pc
+                        .checked_add_signed(instruction.if_true_dst.unwrap())
+                        .unwrap();
+
+                    state.next_bb = Some(instruction.if_true_dst_label.unwrap());
+                }
+                false => {
+                    state.pc = state
+                        .pc
+                        .checked_add_signed(instruction.if_false_dst.unwrap())
+                        .unwrap();
+
+                    state.next_bb = Some(instruction.if_false_dst_label.unwrap());
+                }
             }
         }
-        None => state
-            .pc
-            .checked_add_signed(instruction.dst.unwrap())
-            .unwrap(),
-    }
+        None => {
+            state.pc = state
+                .pc
+                .checked_add_signed(instruction.dst.unwrap())
+                .unwrap();
+
+            state.next_bb = Some(instruction.dst_label.unwrap());
+        }
+    };
 }
 
 fn interpret_call<'a, 'b, CBs: Callbacks, Alloc: Allocator>(
@@ -923,4 +954,33 @@ fn interpret_getelemntptr<'a, 'b, CBs: Callbacks, Alloc: Allocator>(
         LLVMOperand::Function(_) => todo!(),
         LLVMOperand::Metadata(_) => todo!(),
     }
+}
+
+fn interpret_phi<'a, 'b, CBs: Callbacks, Alloc: Allocator>(
+    instruction: &LLVMPhi,
+    state: &mut InterpreterState<'a, 'b>,
+    jit: &JIT<CBs, Alloc>,
+) {
+    let prev_bb = state.prev_bb.unwrap();
+
+    let mut value = None;
+    for (bb, src_operand) in instruction.src_operands.iter() {
+        if *bb == prev_bb {
+            value = Some(interpret_operand(src_operand, state, jit));
+            break;
+        }
+    }
+    let value = value.unwrap();
+
+    let local_var = match &instruction.dst_operand {
+        LLVMOperand::LocalVariable(local_var) => local_var,
+        llvm_operand => panic!(
+            "Unexpected destination operand for alloca instruction: {}",
+            llvm_operand
+        ),
+    };
+
+    state.access_local_variable(local_var, |operand| {
+        operand.write_raw(&local_var.ty, value);
+    });
 }
