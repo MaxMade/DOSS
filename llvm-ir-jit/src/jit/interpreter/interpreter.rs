@@ -766,7 +766,11 @@ fn interpret_castop<'a, 'b, CBs: Callbacks, Alloc: Allocator>(
     let src_operand = interpret_operand(&instruction.src_operand, state, jit);
 
     let value = match instruction.opcode {
-        llvm_ir_parser::parser::codes::opcode::CastOpcode::Trunc => todo!(),
+        llvm_ir_parser::parser::codes::opcode::CastOpcode::Trunc => {
+            // Nothing to do here: every value will be implicited truncated upon writing (if
+            // necessary)!
+            src_operand
+        }
         llvm_ir_parser::parser::codes::opcode::CastOpcode::ZExt => todo!(),
         llvm_ir_parser::parser::codes::opcode::CastOpcode::SExt => {
             let mut width = instruction.src_operand.size() as UnsignedValue;
