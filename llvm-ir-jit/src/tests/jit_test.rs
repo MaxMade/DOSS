@@ -337,10 +337,8 @@ jit!(
     55
 );
 
-#[cfg(not(feature = "interpreter-only"))]
 jit!(bubble_sort_generic, bubble_sort_generic, None, &["foo"], 3);
 
-#[cfg(not(feature = "interpreter-only"))]
 jit!(
     bubble_sort_generic_dbg,
     bubble_sort_generic,
@@ -358,13 +356,10 @@ jit!(
     3
 );
 
-#[cfg(not(feature = "interpreter-only"))]
 jit!(main_strlen, main_strlen, None, &["foo"], 3);
 
-#[cfg(not(feature = "interpreter-only"))]
 jit!(main_strlen_dbg, main_strlen, Some("dbg"), &["foo"], 3);
 
-#[cfg(not(feature = "interpreter-only"))]
 jit!(main_strlen_opt, main_strlen, Some("opt"), &["foo"], 3);
 
 #[cfg(not(feature = "interpreter-only"))]
@@ -376,7 +371,6 @@ jit!(
     9
 );
 
-#[cfg(not(feature = "interpreter-only"))]
 jit!(
     main_strlen_extended_dbg,
     main_strlen_extended,
@@ -385,7 +379,6 @@ jit!(
     9
 );
 
-#[cfg(not(feature = "interpreter-only"))]
 jit!(
     main_strlen_extended_opt,
     main_strlen_extended,
@@ -394,19 +387,14 @@ jit!(
     9
 );
 
-#[cfg(not(feature = "interpreter-only"))]
 jit!(main_strcmp_0, main_strcmp, None, &[], 254);
 
-#[cfg(not(feature = "interpreter-only"))]
 jit!(main_strcmp_0_dbg, main_strcmp, Some("dbg"), &[], 254);
 
-#[cfg(not(feature = "interpreter-only"))]
 jit!(main_strcmp_0_opt, main_strcmp, Some("opt"), &[], 254);
 
-#[cfg(not(feature = "interpreter-only"))]
 jit!(main_strcmp_1, main_strcmp, None, &["123", "321"], 255);
 
-#[cfg(not(feature = "interpreter-only"))]
 jit!(
     main_strcmp_1_dbg,
     main_strcmp,
@@ -415,7 +403,6 @@ jit!(
     255
 );
 
-#[cfg(not(feature = "interpreter-only"))]
 jit!(
     main_strcmp_1_opt,
     main_strcmp,
@@ -424,10 +411,8 @@ jit!(
     255
 );
 
-#[cfg(not(feature = "interpreter-only"))]
 jit!(main_strcmp_2, main_strcmp, None, &["321", "123"], 1);
 
-#[cfg(not(feature = "interpreter-only"))]
 jit!(
     main_strcmp_2_dbg,
     main_strcmp,
@@ -436,7 +421,6 @@ jit!(
     1
 );
 
-#[cfg(not(feature = "interpreter-only"))]
 jit!(
     main_strcmp_2_opt,
     main_strcmp,
@@ -445,10 +429,8 @@ jit!(
     1
 );
 
-#[cfg(not(feature = "interpreter-only"))]
 jit!(main_strcmp_3, main_strcmp, None, &["123", "123"], 0);
 
-#[cfg(not(feature = "interpreter-only"))]
 jit!(
     main_strcmp_3_dbg,
     main_strcmp,
@@ -457,7 +439,6 @@ jit!(
     0
 );
 
-#[cfg(not(feature = "interpreter-only"))]
 jit!(
     main_strcmp_3_opt,
     main_strcmp,
