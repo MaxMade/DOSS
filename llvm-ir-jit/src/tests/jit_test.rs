@@ -247,10 +247,8 @@ jit!(
     55
 );
 
-#[cfg(not(feature = "interpreter-only"))]
 jit!(main_global_var, main_global_var, None, &["foo"], 42);
 
-#[cfg(not(feature = "interpreter-only"))]
 jit!(
     main_global_var_dbg,
     main_global_var,
@@ -259,7 +257,6 @@ jit!(
     42
 );
 
-#[cfg(not(feature = "interpreter-only"))]
 jit!(
     main_global_var_opt,
     main_global_var,
