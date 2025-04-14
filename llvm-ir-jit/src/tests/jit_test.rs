@@ -601,10 +601,8 @@ jit!(
 // #[cfg(not(feature="interpreter-only"))]
 // jit!(main_128_byte_reg_opt, main_128_byte_reg, Some("opt"), &[], 66);
 
-#[cfg(not(feature = "interpreter-only"))]
 jit!(intrinsic_memset, intrinsic_memset, None, &["foo"], 10);
 
-#[cfg(not(feature = "interpreter-only"))]
 jit!(
     intrinsic_memset_dbg,
     intrinsic_memset,
@@ -613,7 +611,6 @@ jit!(
     10
 );
 
-#[cfg(not(feature = "interpreter-only"))]
 jit!(
     intrinsic_memset_opt,
     intrinsic_memset,
