@@ -466,6 +466,25 @@ impl<'a, 'b> InterpreterState<'a, 'b> {
                 .access_local_variable(local_var, |operand| {
                     operand.read_raw_unsigned(&local_var.ty) as *mut c_void
                 }),
+            LLVMOperand::Constant(constant) => match &**constant {
+                LLVMConstant::CeCast { .. } => todo!(),
+                LLVMConstant::CeGep {
+                    base_ty,
+                    src_operand,
+                    offsets,
+                    ..
+                }
+                | LLVMConstant::CeInboundsGep {
+                    base_ty,
+                    src_operand,
+                    offsets,
+                    ..
+                } => self.getelementptr_helper(src_operand, offsets, base_ty, jit) as _,
+                dst_operand => panic!(
+                    "Unexpected destination operand for store instruction: {}",
+                    dst_operand
+                ),
+            },
             dst_operand => panic!(
                 "Unexpected destination operand for store instruction: {}",
                 dst_operand
