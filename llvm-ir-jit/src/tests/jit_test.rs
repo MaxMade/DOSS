@@ -289,7 +289,6 @@ jit!(
     3
 );
 
-#[cfg(not(feature = "interpreter-only"))]
 jit!(
     main_global_var_struct,
     main_global_var_struct,
@@ -298,7 +297,6 @@ jit!(
     6
 );
 
-#[cfg(not(feature = "interpreter-only"))]
 jit!(
     main_global_var_struct_dbg,
     main_global_var_struct,
@@ -307,7 +305,6 @@ jit!(
     6
 );
 
-#[cfg(not(feature = "interpreter-only"))]
 jit!(
     main_global_var_struct_opt,
     main_global_var_struct,
@@ -316,13 +313,10 @@ jit!(
     6
 );
 
-#[cfg(not(feature = "interpreter-only"))]
 jit!(main_fn_ptr, main_fn_ptr, None, &["foo"], 42);
 
-#[cfg(not(feature = "interpreter-only"))]
 jit!(main_fn_ptr_dbg, main_fn_ptr, Some("dbg"), &["foo"], 42);
 
-#[cfg(not(feature = "interpreter-only"))]
 jit!(main_fn_ptr_opt, main_fn_ptr, Some("opt"), &["foo"], 42);
 
 #[cfg(not(feature = "interpreter-only"))]
