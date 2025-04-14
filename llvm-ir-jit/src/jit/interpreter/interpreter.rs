@@ -229,6 +229,19 @@ pub fn interpret<CBs: Callbacks, Alloc: Allocator>(
         }
 
         return;
+
+    // XXX: Handle llvm.memcpy.* seperately
+    } else if symbol.identifier().starts_with("llvm.memset") {
+        let dst = *reg_state.rdi() as *mut u8;
+        let value = *reg_state.rsi() as u8;
+        let len = *reg_state.rdx() as u32;
+
+        unsafe {
+            let dst = core::slice::from_raw_parts_mut(dst, len as _);
+            dst.fill(value);
+        }
+
+        return;
     }
 
     let function = jit
