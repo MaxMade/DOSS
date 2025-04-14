@@ -430,15 +430,9 @@ fn interpret_getelementptr_helper<'a, 'b, CBs: Callbacks, Alloc: Allocator>(
     let mut ty = match &*operand.typed() {
         LLVMType::Pointer { .. } | LLVMType::OpaquePointer { .. } => {
             let offset = interpret_operand_read(&offsets[0], state, jit);
-
-            if offset == 0 {
-                // Simply deference pointer
-                offsets = &offsets[1..];
-                base_ty
-            } else {
-                // TODO: handle non-zero index
-                todo!();
-            }
+            offsets = &offsets[1..];
+            ptr = unsafe { ptr.byte_add(offset as usize * base_ty.size()) };
+            base_ty
         }
         _ => base_ty,
     };
