@@ -52,7 +52,7 @@ impl<'a, 'b> Operand<'a, 'b> {
     }
 
     /// Assign a raw `value` to an [`Operand`].
-    fn write_raw(&mut self, ty: &LLVMType, value: UnsignedValue) {
+    fn write_raw_unsigned(&mut self, ty: &LLVMType, value: UnsignedValue) {
         if self.0.len() != 0 && self.0.len() != ty.size() {
             panic!("Unable to modify size of operand!");
         }
@@ -104,8 +104,8 @@ impl<'a, 'b> Operand<'a, 'b> {
         }
     }
 
-    /// Read raw value from [`Operand`].
-    fn read_raw(&self, ty: &LLVMType) -> UnsignedValue {
+    /// Read unsigned raw value from [`Operand`].
+    fn read_raw_unsigned(&self, ty: &LLVMType) -> UnsignedValue {
         match ty {
             LLVMType::Void => todo!(),
             LLVMType::Float => todo!(),
@@ -147,7 +147,7 @@ impl<'a, 'b> Operand<'a, 'b> {
 
     /// Zero an [`Operand`].
     fn zeroed(&mut self, ty: &LLVMType) {
-        self.write_raw(ty, 0);
+        self.write_raw_unsigned(ty, 0);
     }
 
     /// Get underlying pointer of [`Operand`].
@@ -278,7 +278,7 @@ pub fn interpret<CBs: Callbacks, Alloc: Allocator>(
         };
 
         state.access_local_variable(parameter, |operand| {
-            operand.write_raw(&parameter.ty, UnsignedValue::try_from(*value).unwrap());
+            operand.write_raw_unsigned(&parameter.ty, UnsignedValue::try_from(*value).unwrap());
         });
     }
 
@@ -407,13 +407,13 @@ fn interpret_operand_read<'a, 'b, CBs: Callbacks, Alloc: Allocator>(
                 src_operand,
                 offsets,
                 ..
-            } => interpret_getelementptr_helper(src_operand, &offsets, base_ty, state, jit),
+            } => getelementptr_helper(src_operand, &offsets, base_ty, state, jit),
             LLVMConstant::CeInboundsGep {
                 base_ty,
                 src_operand,
                 offsets,
                 ..
-            } => interpret_getelementptr_helper(src_operand, &offsets, base_ty, state, jit),
+            } => getelementptr_helper(src_operand, &offsets, base_ty, state, jit),
             LLVMConstant::Data { .. } => todo!(),
             LLVMConstant::Inlineasm { .. } => todo!(),
         },
@@ -426,7 +426,7 @@ fn interpret_operand_read<'a, 'b, CBs: Callbacks, Alloc: Allocator>(
         }
         LLVMOperand::LocalVariable(local_variable) => state
             .access_local_variable(local_variable, |operand| {
-                operand.read_raw(&local_variable.ty)
+                operand.read_raw_unsigned(&local_variable.ty)
             }),
         LLVMOperand::Metadata(_) => todo!(),
     };
@@ -447,7 +447,7 @@ fn interpret_operand_write<'a, 'b, CBs: Callbacks, Alloc: Allocator>(
     match operand {
         LLVMOperand::LocalVariable(local_var) => {
             state.access_local_variable(local_var, |operand| {
-                operand.write_raw(&local_var.ty, value as _);
+                operand.write_raw_unsigned(&local_var.ty, value as _);
             });
         }
         LLVMOperand::GlobalVariable(_) => todo!(),
@@ -457,7 +457,19 @@ fn interpret_operand_write<'a, 'b, CBs: Callbacks, Alloc: Allocator>(
     }
 }
 
-fn interpret_getelementptr_helper<'a, 'b, CBs: Callbacks, Alloc: Allocator>(
+fn signed(value: UnsignedValue, ty: &LLVMType) -> SignedValue {
+    let mut width = ty.size() as UnsignedValue;
+    width *= u8::BITS as UnsignedValue;
+
+    let signed = (value & 1 << (width - 1)) != 0;
+
+    match signed {
+        true => (value | !((1 << width) - 1)) as SignedValue,
+        false => (value & ((1 << width) - 1)) as SignedValue,
+    }
+}
+
+fn getelementptr_helper<'a, 'b, CBs: Callbacks, Alloc: Allocator>(
     operand: &LLVMOperand,
     offsets: &[LLVMOperand],
     base_ty: &LLVMType,
@@ -567,7 +579,7 @@ fn interpret_alloca<'a, 'b, CBs: Callbacks, Alloc: Allocator>(
     };
 
     state.access_local_variable(local_var, |operand| {
-        operand.write_raw(&local_var.ty, ptr as _);
+        operand.write_raw_unsigned(&local_var.ty, ptr as _);
     });
 }
 
@@ -590,7 +602,7 @@ fn interpret_load<'a, 'b, CBs: Callbacks, Alloc: Allocator>(
         LLVMOperand::GlobalVariable(_) => todo!(),
         LLVMOperand::LocalVariable(local_var) => {
             state.access_local_variable(local_var, |operand| {
-                operand.write_raw(&local_var.ty, value);
+                operand.write_raw_unsigned(&local_var.ty, value);
             });
         }
         dst_operand => panic!(
@@ -613,7 +625,7 @@ fn interpret_store<'a, 'b, CBs: Callbacks, Alloc: Allocator>(
         }
         LLVMOperand::LocalVariable(local_var) => state
             .access_local_variable(local_var, |operand| {
-                operand.read_raw(&local_var.ty) as *mut c_void
+                operand.read_raw_unsigned(&local_var.ty) as *mut c_void
             }),
         dst_operand => panic!(
             "Unexpected destination operand for store instruction: {}",
@@ -854,7 +866,7 @@ fn interpret_call<'a, 'b, CBs: Callbacks, Alloc: Allocator>(
             LLVMOperand::GlobalVariable(_) => todo!(),
             LLVMOperand::LocalVariable(local_var) => {
                 state.access_local_variable(local_var, |operand| {
-                    operand.write_raw(&local_var.ty, ret_value);
+                    operand.write_raw_unsigned(&local_var.ty, ret_value);
                 });
             }
             LLVMOperand::Metadata(_) => todo!(),
@@ -867,7 +879,10 @@ fn interpret_icmp<'a, 'b, CBs: Callbacks, Alloc: Allocator>(
     state: &mut InterpreterState<'a, 'b>,
     jit: &JIT<CBs, Alloc>,
 ) {
+    let left_src_ty = instruction.left_src_operand.typed();
     let left_src_operand = interpret_operand_read(&instruction.left_src_operand, state, jit);
+
+    let right_src_ty = instruction.right_src_operand.typed();
     let right_src_operand = interpret_operand_read(&instruction.right_src_operand, state, jit);
 
     let value = match instruction.kind {
@@ -888,48 +903,55 @@ fn interpret_icmp<'a, 'b, CBs: Callbacks, Alloc: Allocator>(
         llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::FCmpUne => todo!(),
         llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::FCmpTrue => todo!(),
         llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::ICmpEq => {
-            (left_src_operand as SignedValue) == (right_src_operand as SignedValue)
+            left_src_operand == right_src_operand
         }
         llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::ICmpNe => {
-            (left_src_operand as UnsignedValue) != (right_src_operand as UnsignedValue)
+            left_src_operand != right_src_operand
         }
         llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::ICmpUgt => {
-            (left_src_operand as UnsignedValue) > (right_src_operand as UnsignedValue)
+            left_src_operand > right_src_operand
         }
         llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::ICmpUge => {
-            (left_src_operand as UnsignedValue) >= (right_src_operand as UnsignedValue)
+            left_src_operand >= right_src_operand
         }
         llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::ICmpUlt => {
-            (left_src_operand as UnsignedValue) < (right_src_operand as UnsignedValue)
+            left_src_operand < right_src_operand
         }
         llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::ICmpUle => {
-            (left_src_operand as UnsignedValue) <= (right_src_operand as UnsignedValue)
+            left_src_operand <= right_src_operand
         }
         llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::ICmpSgt => {
-            (left_src_operand as SignedValue) > (right_src_operand as SignedValue)
+            signed(left_src_operand, &left_src_ty) > signed(right_src_operand, &right_src_ty)
         }
         llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::ICmpSge => {
-            (left_src_operand as SignedValue) >= (right_src_operand as SignedValue)
+            signed(left_src_operand, &left_src_ty) >= signed(right_src_operand, &right_src_ty)
         }
         llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::ICmpSlt => {
-            (left_src_operand as SignedValue) < (right_src_operand as SignedValue)
+            signed(left_src_operand, &left_src_ty) < signed(right_src_operand, &right_src_ty)
         }
         llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::ICmpSle => {
-            (left_src_operand as SignedValue) <= (right_src_operand as SignedValue)
+            signed(left_src_operand, &left_src_ty) <= signed(right_src_operand, &right_src_ty)
         }
     };
 
-    match &instruction.dst_operand {
-        LLVMOperand::LocalVariable(local_var) => {
-            state.access_local_variable(local_var, |operand| {
-                operand.write_raw(&local_var.ty, value as _);
-            });
-        }
-        LLVMOperand::GlobalVariable(_) => todo!(),
-        LLVMOperand::Constant(_) => todo!(),
-        LLVMOperand::Function(_) => todo!(),
-        LLVMOperand::Metadata(_) => todo!(),
-    }
+    log::error!(
+        "{} = {} {} {} = {}",
+        instruction.dst_operand,
+        left_src_operand,
+        instruction.kind,
+        right_src_operand,
+        value
+    );
+    log::error!(
+        "{} = {} {} {} = {}",
+        instruction.dst_operand,
+        signed(left_src_operand, &left_src_ty),
+        instruction.kind,
+        signed(right_src_operand, &right_src_ty),
+        value
+    );
+
+    interpret_operand_write(&instruction.dst_operand, value as _, state, jit);
 }
 
 fn interpret_select<'a, 'b, CBs: Callbacks, Alloc: Allocator>(
@@ -952,7 +974,10 @@ fn interpret_binop<'a, 'b, CBs: Callbacks, Alloc: Allocator>(
     state: &mut InterpreterState<'a, 'b>,
     jit: &JIT<CBs, Alloc>,
 ) {
+    let left_src_ty = instruction.left_src_operand.typed();
     let left_src_operand = interpret_operand_read(&instruction.left_src_operand, state, jit);
+
+    let right_src_ty = instruction.right_src_operand.typed();
     let right_src_operand = interpret_operand_read(&instruction.right_src_operand, state, jit);
 
     let value = match instruction.opcode {
@@ -969,14 +994,16 @@ fn interpret_binop<'a, 'b, CBs: Callbacks, Alloc: Allocator>(
             left_src_operand / right_src_operand
         }
         llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Sdiv => {
-            let result = (left_src_operand as SignedValue) / (right_src_operand as SignedValue);
+            let result =
+                signed(left_src_operand, &left_src_ty) / signed(right_src_operand, &right_src_ty);
             result as _
         }
         llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Urem => {
             left_src_operand % right_src_operand
         }
         llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Srem => {
-            let result = (left_src_operand as SignedValue) % (right_src_operand as SignedValue);
+            let result =
+                signed(left_src_operand, &left_src_ty) % signed(right_src_operand, &right_src_ty);
             result as _
         }
         llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Shl => {
@@ -1007,6 +1034,15 @@ fn interpret_binop<'a, 'b, CBs: Callbacks, Alloc: Allocator>(
             left_src_operand ^ right_src_operand
         }
     };
+
+    log::error!(
+        "{} = {} {} {} = {}",
+        instruction.dst_operand,
+        left_src_operand,
+        instruction.opcode,
+        right_src_operand,
+        value
+    );
 
     interpret_operand_write(&instruction.dst_operand, value, state, jit);
 }
@@ -1067,7 +1103,7 @@ fn interpret_getelemntptr<'a, 'b, CBs: Callbacks, Alloc: Allocator>(
     state: &mut InterpreterState<'a, 'b>,
     jit: &JIT<CBs, Alloc>,
 ) {
-    let value = interpret_getelementptr_helper(
+    let value = getelementptr_helper(
         &instruction.src_operand,
         &instruction.offsets,
         &instruction.base_ty,
