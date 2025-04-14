@@ -345,8 +345,18 @@ fn interpret_operand_read<'a, 'b, CBs: Callbacks, Alloc: Allocator>(
             LLVMConstant::String { .. } => todo!(),
             LLVMConstant::CeBinop { .. } => todo!(),
             LLVMConstant::CeCast { .. } => todo!(),
-            LLVMConstant::CeGep { .. } => todo!(),
-            LLVMConstant::CeInboundsGep { .. } => todo!(),
+            LLVMConstant::CeGep {
+                base_ty,
+                src_operand,
+                offsets,
+                ..
+            } => interpret_getelementptr_helper(src_operand, &offsets, base_ty, state, jit),
+            LLVMConstant::CeInboundsGep {
+                base_ty,
+                src_operand,
+                offsets,
+                ..
+            } => interpret_getelementptr_helper(src_operand, &offsets, base_ty, state, jit),
             LLVMConstant::Data { .. } => todo!(),
             LLVMConstant::Inlineasm { .. } => todo!(),
         },
@@ -385,6 +395,103 @@ fn interpret_operand_write<'a, 'b, CBs: Callbacks, Alloc: Allocator>(
         LLVMOperand::Function(_) => todo!(),
         LLVMOperand::Metadata(_) => todo!(),
     }
+}
+
+fn interpret_getelementptr_helper<'a, 'b, CBs: Callbacks, Alloc: Allocator>(
+    operand: &LLVMOperand,
+    offsets: &[LLVMOperand],
+    base_ty: &LLVMType,
+    state: &mut InterpreterState<'a, 'b>,
+    jit: &JIT<CBs, Alloc>,
+) -> UnsignedValue {
+    let mut ptr = interpret_operand_read(operand, state, jit) as *const c_void;
+
+    let mut offsets = &offsets[..];
+
+    // Calculate initial type
+    let mut ty = match &*operand.typed() {
+        LLVMType::Pointer { .. } | LLVMType::OpaquePointer { .. } => {
+            let offset = interpret_operand_read(&offsets[0], state, jit);
+
+            if offset == 0 {
+                // Simply deference pointer
+                offsets = &offsets[1..];
+                base_ty
+            } else {
+                // TODO: handle non-zero index
+                todo!();
+            }
+        }
+        _ => base_ty,
+    };
+
+    for offset in offsets.iter() {
+        let offset = interpret_operand_read(offset, state, jit);
+
+        ty = match &*ty {
+            LLVMType::Void => todo!(),
+            LLVMType::Float => todo!(),
+            LLVMType::Double => todo!(),
+            LLVMType::Label => todo!(),
+            LLVMType::Opaque { .. } => todo!(),
+            LLVMType::Integer { .. } => todo!(),
+            LLVMType::Pointer { .. } | LLVMType::OpaquePointer { .. } => todo!(),
+            LLVMType::Array { len, ty } => {
+                assert!(offset < *len as _);
+
+                ptr = unsafe { ptr.byte_add(offset as usize * ty.size()) };
+                ty
+            }
+            LLVMType::Metadata => todo!(),
+            LLVMType::Struct { packed, tys, .. } => {
+                let mut next_ty = ty;
+
+                let struct_size = ty.size();
+                let struct_alignment = ty.alignment();
+
+                // Skip preceeding struct members
+                let mut displacement = 0;
+                for i in 0..=offset {
+                    // Update ty
+                    next_ty = &tys[i as usize];
+
+                    // Only update ty, not displacement
+                    if i == offset {
+                        break;
+                    }
+
+                    let size = next_ty.size();
+                    let alignment = next_ty.alignment();
+
+                    if !packed {
+                        // Meet required alignment
+                        assert!(alignment <= struct_alignment);
+                        displacement = (displacement + alignment - 1) & !(alignment - 1);
+                    }
+
+                    // Skip member
+                    displacement += size;
+                }
+
+                // Consider alignment of current member
+                let size = tys[offset as usize].size();
+                let alignment = tys[offset as usize].alignment();
+                if !packed {
+                    // Meet required alignment
+                    assert!(alignment <= struct_alignment);
+                    displacement = (displacement + alignment - 1) & !(alignment - 1);
+                }
+                assert!(displacement + size <= struct_size);
+
+                ptr = unsafe { ptr.byte_add(displacement) };
+
+                next_ty
+            }
+            LLVMType::Function { .. } => todo!(),
+        };
+    }
+
+    ptr as UnsignedValue
 }
 
 fn interpret_alloca<'a, 'b, CBs: Callbacks, Alloc: Allocator>(
@@ -866,94 +973,14 @@ fn interpret_getelemntptr<'a, 'b, CBs: Callbacks, Alloc: Allocator>(
     state: &mut InterpreterState<'a, 'b>,
     jit: &JIT<CBs, Alloc>,
 ) {
-    let mut ptr = interpret_operand_read(&instruction.src_operand, state, jit) as *const c_void;
-
-    let mut offsets = &instruction.offsets[..];
-
-    // Calculate initial type
-    let mut ty = match &*instruction.src_operand.typed() {
-        LLVMType::Pointer { .. } | LLVMType::OpaquePointer { .. } => {
-            let offset = interpret_operand_read(&offsets[0], state, jit);
-
-            if offset == 0 {
-                // Simply deference pointer
-                offsets = &offsets[1..];
-                &instruction.base_ty
-            } else {
-                // TODO: handle non-zero index
-                todo!();
-            }
-        }
-        _ => &instruction.base_ty,
-    };
-
-    for offset in offsets.iter() {
-        let offset = interpret_operand_read(offset, state, jit);
-
-        ty = match &**ty {
-            LLVMType::Void => todo!(),
-            LLVMType::Float => todo!(),
-            LLVMType::Double => todo!(),
-            LLVMType::Label => todo!(),
-            LLVMType::Opaque { .. } => todo!(),
-            LLVMType::Integer { .. } => todo!(),
-            LLVMType::Pointer { .. } | LLVMType::OpaquePointer { .. } => todo!(),
-            LLVMType::Array { len, ty } => {
-                assert!(offset < *len as _);
-
-                ptr = unsafe { ptr.byte_add(offset as usize * ty.size()) };
-                ty
-            }
-            LLVMType::Metadata => todo!(),
-            LLVMType::Struct { packed, tys, .. } => {
-                let mut next_ty = ty;
-
-                let struct_size = ty.size();
-                let struct_alignment = ty.alignment();
-
-                // Skip preceeding struct members
-                let mut displacement = 0;
-                for i in 0..=offset {
-                    // Update ty
-                    next_ty = &tys[i as usize];
-
-                    // Only update ty, not displacement
-                    if i == offset {
-                        break;
-                    }
-
-                    let size = next_ty.size();
-                    let alignment = next_ty.alignment();
-
-                    if !packed {
-                        // Meet required alignment
-                        assert!(alignment <= struct_alignment);
-                        displacement = (displacement + alignment - 1) & !(alignment - 1);
-                    }
-
-                    // Skip member
-                    displacement += size;
-                }
-
-                // Consider alignment of current member
-                let size = tys[offset as usize].size();
-                let alignment = tys[offset as usize].alignment();
-                if !packed {
-                    // Meet required alignment
-                    assert!(alignment <= struct_alignment);
-                    displacement = (displacement + alignment - 1) & !(alignment - 1);
-                }
-                assert!(displacement + size <= struct_size);
-
-                ptr = unsafe { ptr.byte_add(displacement) };
-
-                next_ty
-            }
-            LLVMType::Function { .. } => todo!(),
-        };
-    }
-
-    interpret_operand_write(&instruction.dst_operand, ptr as _, state, jit);
+    let value = interpret_getelementptr_helper(
+        &instruction.src_operand,
+        &instruction.offsets,
+        &instruction.base_ty,
+        state,
+        jit,
+    );
+    interpret_operand_write(&instruction.dst_operand, value, state, jit);
 }
 
 fn interpret_phi<'a, 'b, CBs: Callbacks, Alloc: Allocator>(
