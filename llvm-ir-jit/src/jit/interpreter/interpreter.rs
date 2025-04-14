@@ -696,19 +696,33 @@ fn interpret_icmp<'a, 'b, CBs: Callbacks, Alloc: Allocator>(
         llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::ICmpEq => {
             (left_src_operand as SignedValue) == (right_src_operand as SignedValue)
         }
-        llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::ICmpNe => todo!(),
-        llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::ICmpUgt => todo!(),
-        llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::ICmpUge => todo!(),
+        llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::ICmpNe => {
+            (left_src_operand as UnsignedValue) != (right_src_operand as UnsignedValue)
+        }
+        llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::ICmpUgt => {
+            (left_src_operand as UnsignedValue) > (right_src_operand as UnsignedValue)
+        }
+        llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::ICmpUge => {
+            (left_src_operand as UnsignedValue) >= (right_src_operand as UnsignedValue)
+        }
         llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::ICmpUlt => {
             (left_src_operand as UnsignedValue) < (right_src_operand as UnsignedValue)
         }
-        llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::ICmpUle => todo!(),
-        llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::ICmpSgt => todo!(),
-        llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::ICmpSge => todo!(),
+        llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::ICmpUle => {
+            (left_src_operand as UnsignedValue) <= (right_src_operand as UnsignedValue)
+        }
+        llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::ICmpSgt => {
+            (left_src_operand as SignedValue) > (right_src_operand as SignedValue)
+        }
+        llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::ICmpSge => {
+            (left_src_operand as SignedValue) >= (right_src_operand as SignedValue)
+        }
         llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::ICmpSlt => {
             (left_src_operand as SignedValue) < (right_src_operand as SignedValue)
         }
-        llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::ICmpSle => todo!(),
+        llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::ICmpSle => {
+            (left_src_operand as SignedValue) <= (right_src_operand as SignedValue)
+        }
     };
 
     match &instruction.dst_operand {
