@@ -30,7 +30,7 @@ default = [ "freestanding" ]
 std = [ "dep:env_logger", "dep:libc", "dep:clap" ]
 bin = [ "std" ]
 freestanding = []
-precompile = []
+precompile-all = []
 interpreter-only = []
 
 [profile.dev]

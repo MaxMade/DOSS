@@ -36,7 +36,7 @@ use crate::utils::addr::Address;
 use crate::utils::bump_allocator::BumpAllocatorFactory;
 use crate::utils::ticketlock::TicketLock;
 
-#[cfg(feature = "precompile")]
+#[cfg(feature = "precompile-all")]
 use alloc::collections::btree_set::BTreeSet;
 
 /// Errors related to JIT-in-Time compiling.
@@ -158,11 +158,11 @@ pub struct JIT<CBs: Callbacks, Alloc: Allocator> {
 
     symbols: TicketLock<BTreeMap<SymbolID, Address<c_void>>>,
 
-    #[cfg(feature = "precompile")]
+    #[cfg(feature = "precompile-all")]
     mem_symbols: TicketLock<BTreeMap<SymbolID, bool>>,
-    #[cfg(feature = "precompile")]
+    #[cfg(feature = "precompile-all")]
     preemption_symbols: TicketLock<BTreeMap<SymbolID, bool>>,
-    #[cfg(feature = "precompile")]
+    #[cfg(feature = "precompile-all")]
     indirect_function_symbols: TicketLock<BTreeSet<SymbolID>>,
 
     gfp: TicketLock<BTreeMap<SymbolID, GFPEntry>>,
@@ -468,7 +468,7 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
         Ok(())
     }
 
-    #[cfg(feature = "precompile")]
+    #[cfg(feature = "precompile-all")]
     fn initialize_mem_symbols(&mut self) {
         if let Some(symbol) = self.compiler.symbols.get_by_identifier("doss_malloc") {
             self.compiler.for_each_reachable_function_symbol_id(
@@ -537,7 +537,7 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
         };
     }
 
-    #[cfg(feature = "precompile")]
+    #[cfg(feature = "precompile-all")]
     fn initialize_premption_symbols(&mut self) {
         for function in self.compiler.bitcode.functions.iter() {
             let section = match &function.section {
@@ -589,7 +589,7 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
         }
     }
 
-    #[cfg(feature = "precompile")]
+    #[cfg(feature = "precompile-all")]
     fn initialize_indirect_fn_symbols(&mut self) {
         use alloc::vec::Vec;
         use llvm_ir_parser::bitcode::constant::Constant as LLVMConstant;
@@ -1048,11 +1048,11 @@ pub mod userspace {
                     allocator,
                     stacks: BTreeMap::new(),
                     symbols: TicketLock::new(BTreeMap::new()),
-                    #[cfg(feature = "precompile")]
+                    #[cfg(feature = "precompile-all")]
                     mem_symbols: TicketLock::new(BTreeMap::new()),
-                    #[cfg(feature = "precompile")]
+                    #[cfg(feature = "precompile-all")]
                     preemption_symbols: TicketLock::new(BTreeMap::new()),
-                    #[cfg(feature = "precompile")]
+                    #[cfg(feature = "precompile-all")]
                     indirect_function_symbols: TicketLock::new(BTreeSet::new()),
                     gfp: TicketLock::new(BTreeMap::new()),
                     global_symbols: TicketLock::new(BTreeMap::new()),
@@ -1226,11 +1226,11 @@ pub mod freestanding {
                     allocator,
                     stacks: BTreeMap::new(),
                     symbols: TicketLock::new(BTreeMap::new()),
-                    #[cfg(feature = "precompile")]
+                    #[cfg(feature = "precompile-all")]
                     mem_symbols: TicketLock::new(BTreeMap::new()),
-                    #[cfg(feature = "precompile")]
+                    #[cfg(feature = "precompile-all")]
                     preemption_symbols: TicketLock::new(BTreeMap::new()),
-                    #[cfg(feature = "precompile")]
+                    #[cfg(feature = "precompile-all")]
                     indirect_function_symbols: TicketLock::new(BTreeSet::new()),
                     gfp: TicketLock::new(BTreeMap::new()),
                     global_symbols: TicketLock::new(BTreeMap::new()),
@@ -1263,7 +1263,7 @@ pub mod freestanding {
                     jit.stacks.insert(tid, stack);
                 }
 
-                #[cfg(feature = "precompile")]
+                #[cfg(feature = "precompile-all")]
                 {
                     jit.initialize_indirect_fn_symbols();
                     jit.initialize_mem_symbols();
