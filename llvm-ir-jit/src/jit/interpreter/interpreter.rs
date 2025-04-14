@@ -219,7 +219,7 @@ pub fn interpret<CBs: Callbacks, Alloc: Allocator>(
     if symbol.identifier().starts_with("llvm.memcpy") {
         let dst = *reg_state.rdi() as *mut u8;
         let src = *reg_state.rsi() as *const u8;
-        let len = *reg_state.rcx() as u32;
+        let len = *reg_state.rdx() as u32;
 
         unsafe {
             let dst = core::slice::from_raw_parts_mut(dst, len as _);
