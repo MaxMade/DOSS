@@ -341,7 +341,6 @@ jit!(
     3
 );
 
-#[cfg(not(feature = "interpreter-only"))]
 jit!(
     bubble_sort_generic_opt,
     bubble_sort_generic,
