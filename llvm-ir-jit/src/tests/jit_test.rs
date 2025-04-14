@@ -265,7 +265,6 @@ jit!(
     42
 );
 
-#[cfg(not(feature = "interpreter-only"))]
 jit!(
     main_global_var_array,
     main_global_var_array,
@@ -274,7 +273,6 @@ jit!(
     3
 );
 
-#[cfg(not(feature = "interpreter-only"))]
 jit!(
     main_global_var_array_dbg,
     main_global_var_array,
@@ -283,7 +281,6 @@ jit!(
     3
 );
 
-#[cfg(not(feature = "interpreter-only"))]
 jit!(
     main_global_var_array_opt,
     main_global_var_array,
