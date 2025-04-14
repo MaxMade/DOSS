@@ -31,6 +31,7 @@ use llvm_ir_parser::bitcode::instructions::phi::Phi as LLVMPhi;
 use llvm_ir_parser::bitcode::instructions::ret::Ret as LLVMRet;
 use llvm_ir_parser::bitcode::instructions::select::Select as LLVMSelect;
 use llvm_ir_parser::bitcode::instructions::store::Store as LLVMStore;
+use llvm_ir_parser::bitcode::instructions::switch::Switch as LLVMSwitch;
 use llvm_ir_parser::bitcode::local_variable::LocalVariableRef as LLVMLocalVariableRef;
 use llvm_ir_parser::bitcode::operand::Operand as LLVMOperand;
 use llvm_ir_parser::bitcode::program_counter::ProgramCounter;
@@ -323,7 +324,10 @@ pub fn interpret<CBs: Callbacks, Alloc: Allocator>(
                 log::warn!("Ignoring parallel semantic of PHI functions");
                 interpret_phi(instruction, &mut state, jit);
             }
-            LLVMInstruction::Switch(_instruction) => todo!(),
+            LLVMInstruction::Switch(instruction) => {
+                interpret_switch(instruction, &mut state, jit);
+                continue;
+            }
             LLVMInstruction::Unreachable(_instruction) => todo!(),
             LLVMInstruction::Select(instruction) => {
                 interpret_select(instruction, &mut state, jit);
@@ -635,6 +639,32 @@ fn interpret_br<'a, 'b, CBs: Callbacks, Alloc: Allocator>(
             state.next_bb = Some(instruction.dst_label.unwrap());
         }
     };
+}
+
+fn interpret_switch<'a, 'b, CBs: Callbacks, Alloc: Allocator>(
+    instruction: &LLVMSwitch,
+    state: &mut InterpreterState<'a, 'b>,
+    jit: &JIT<CBs, Alloc>,
+) {
+    let value = interpret_operand_read(&instruction.condition, state, jit);
+
+    // Test all non-default labels
+    for ((operand, pc_offset), bb_id) in instruction
+        .values
+        .iter()
+        .zip(instruction.labels_dst.iter())
+        .zip(instruction.labels.iter())
+    {
+        if value == interpret_operand_read(operand, state, jit) {
+            state.pc = state.pc.checked_add_signed(*pc_offset).unwrap();
+            state.next_bb = Some(*bb_id);
+            return;
+        }
+    }
+
+    // Use default label
+    state.pc = instruction.default_label_dst;
+    state.next_bb = Some(instruction.default_label);
 }
 
 fn interpret_call<'a, 'b, CBs: Callbacks, Alloc: Allocator>(
