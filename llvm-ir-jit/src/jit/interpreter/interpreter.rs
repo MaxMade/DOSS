@@ -332,7 +332,7 @@ pub fn interpret<CBs: Callbacks, Alloc: Allocator>(
 fn interpret_operand_read<'a, 'b, CBs: Callbacks, Alloc: Allocator>(
     operand: &LLVMOperand,
     state: &mut InterpreterState<'a, 'b>,
-    _: &JIT<CBs, Alloc>,
+    jit: &JIT<CBs, Alloc>,
 ) -> UnsignedValue {
     let ret = match operand {
         LLVMOperand::Constant(constant) => match &**constant {
@@ -351,7 +351,9 @@ fn interpret_operand_read<'a, 'b, CBs: Callbacks, Alloc: Allocator>(
             LLVMConstant::Inlineasm { .. } => todo!(),
         },
         LLVMOperand::Function(_) => todo!(),
-        LLVMOperand::GlobalVariable(_) => todo!(),
+        LLVMOperand::GlobalVariable(global_variable) => {
+            return jit.address(&global_variable.identifier).unwrap().as_ptr() as _;
+        }
         LLVMOperand::LocalVariable(local_variable) => state
             .access_local_variable(local_variable, |operand| {
                 operand.read_raw(&local_variable.ty)
