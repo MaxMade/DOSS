@@ -862,15 +862,6 @@ impl<'a, 'b> InterpreterState<'a, 'b> {
             }
         };
 
-        log::error!(
-            "{} = {} {} {} = {}",
-            instruction.dst_operand,
-            left_src_operand,
-            instruction.opcode,
-            right_src_operand,
-            value
-        );
-
         self.interpret_operand_write(&instruction.dst_operand, value, jit);
     }
 
@@ -1092,7 +1083,7 @@ pub fn interpret<CBs: Callbacks, Alloc: Allocator>(
                 state.interpret_getelemntptr(instruction, jit);
             }
             LLVMInstruction::Phi(instruction) => {
-                log::warn!("Ignoring parallel semantic of PHI functions");
+                // XXX: Ignoring parallel semantic of PHI functions...
                 state.interpret_phi(instruction, jit);
             }
             LLVMInstruction::Switch(instruction) => {
