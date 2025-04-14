@@ -329,7 +329,7 @@ pub fn interpret<CBs: Callbacks, Alloc: Allocator>(
     assert!(stack.remaining() == remaining);
 }
 
-fn interpret_operand<'a, 'b, CBs: Callbacks, Alloc: Allocator>(
+fn interpret_operand_read<'a, 'b, CBs: Callbacks, Alloc: Allocator>(
     operand: &LLVMOperand,
     state: &mut InterpreterState<'a, 'b>,
     _: &JIT<CBs, Alloc>,
@@ -366,6 +366,25 @@ fn interpret_operand<'a, 'b, CBs: Callbacks, Alloc: Allocator>(
     ret
 }
 
+fn interpret_operand_write<'a, 'b, CBs: Callbacks, Alloc: Allocator>(
+    operand: &LLVMOperand,
+    value: UnsignedValue,
+    state: &mut InterpreterState<'a, 'b>,
+    _: &JIT<CBs, Alloc>,
+) {
+    match operand {
+        LLVMOperand::LocalVariable(local_var) => {
+            state.access_local_variable(local_var, |operand| {
+                operand.write_raw(&local_var.ty, value as _);
+            });
+        }
+        LLVMOperand::GlobalVariable(_) => todo!(),
+        LLVMOperand::Constant(_) => todo!(),
+        LLVMOperand::Function(_) => todo!(),
+        LLVMOperand::Metadata(_) => todo!(),
+    }
+}
+
 fn interpret_alloca<'a, 'b, CBs: Callbacks, Alloc: Allocator>(
     instruction: &LLVMAlloca,
     state: &mut InterpreterState<'a, 'b>,
@@ -394,7 +413,7 @@ fn interpret_load<'a, 'b, CBs: Callbacks, Alloc: Allocator>(
     state: &mut InterpreterState<'a, 'b>,
     jit: &JIT<CBs, Alloc>,
 ) {
-    let ptr = interpret_operand(&instruction.src_operand, state, jit) as *const c_void;
+    let ptr = interpret_operand_read(&instruction.src_operand, state, jit) as *const c_void;
 
     let value = match instruction.dst_operand.size() {
         1 => unsafe { ptr.cast::<u8>().read() as UnsignedValue },
@@ -423,7 +442,7 @@ fn interpret_store<'a, 'b, CBs: Callbacks, Alloc: Allocator>(
     state: &mut InterpreterState<'a, 'b>,
     jit: &JIT<CBs, Alloc>,
 ) {
-    let value = interpret_operand(&instruction.src_operand, state, jit);
+    let value = interpret_operand_read(&instruction.src_operand, state, jit);
 
     let ptr = match &instruction.dst_operand {
         LLVMOperand::GlobalVariable(_) => todo!(),
@@ -453,7 +472,7 @@ fn interpret_ret<'a, 'b, CBs: Callbacks, Alloc: Allocator>(
 ) -> UnsignedValue {
     match &instruction.operand {
         None => 0,
-        Some(operand) => interpret_operand(operand, state, jit),
+        Some(operand) => interpret_operand_read(operand, state, jit),
     }
 }
 
@@ -464,7 +483,7 @@ fn interpret_br<'a, 'b, CBs: Callbacks, Alloc: Allocator>(
 ) {
     match &instruction.condition {
         Some(condition) => {
-            let value = interpret_operand(condition, state, jit);
+            let value = interpret_operand_read(condition, state, jit);
             match value != 0 {
                 true => {
                     state.pc = state
@@ -525,30 +544,30 @@ fn interpret_call<'a, 'b, CBs: Callbacks, Alloc: Allocator>(
 
     let ret_value = match instruction.parameters.len() {
         1 => {
-            let arg0 = interpret_operand(&instruction.parameters[0], state, jit);
+            let arg0 = interpret_operand_read(&instruction.parameters[0], state, jit);
             let function: fn(UnsignedValue) -> UnsignedValue = unsafe { core::mem::transmute(ptr) };
             function(arg0)
         }
         2 => {
-            let arg0 = interpret_operand(&instruction.parameters[0], state, jit);
-            let arg1 = interpret_operand(&instruction.parameters[1], state, jit);
+            let arg0 = interpret_operand_read(&instruction.parameters[0], state, jit);
+            let arg1 = interpret_operand_read(&instruction.parameters[1], state, jit);
             let function: fn(UnsignedValue, UnsignedValue) -> UnsignedValue =
                 unsafe { core::mem::transmute(ptr) };
             function(arg0, arg1)
         }
         3 => {
-            let arg0 = interpret_operand(&instruction.parameters[0], state, jit);
-            let arg1 = interpret_operand(&instruction.parameters[1], state, jit);
-            let arg2 = interpret_operand(&instruction.parameters[2], state, jit);
+            let arg0 = interpret_operand_read(&instruction.parameters[0], state, jit);
+            let arg1 = interpret_operand_read(&instruction.parameters[1], state, jit);
+            let arg2 = interpret_operand_read(&instruction.parameters[2], state, jit);
             let function: fn(UnsignedValue, UnsignedValue, UnsignedValue) -> UnsignedValue =
                 unsafe { core::mem::transmute(ptr) };
             function(arg0, arg1, arg2)
         }
         4 => {
-            let arg0 = interpret_operand(&instruction.parameters[0], state, jit);
-            let arg1 = interpret_operand(&instruction.parameters[1], state, jit);
-            let arg2 = interpret_operand(&instruction.parameters[2], state, jit);
-            let arg3 = interpret_operand(&instruction.parameters[3], state, jit);
+            let arg0 = interpret_operand_read(&instruction.parameters[0], state, jit);
+            let arg1 = interpret_operand_read(&instruction.parameters[1], state, jit);
+            let arg2 = interpret_operand_read(&instruction.parameters[2], state, jit);
+            let arg3 = interpret_operand_read(&instruction.parameters[3], state, jit);
             let function: fn(
                 UnsignedValue,
                 UnsignedValue,
@@ -558,11 +577,11 @@ fn interpret_call<'a, 'b, CBs: Callbacks, Alloc: Allocator>(
             function(arg0, arg1, arg2, arg3)
         }
         5 => {
-            let arg0 = interpret_operand(&instruction.parameters[0], state, jit);
-            let arg1 = interpret_operand(&instruction.parameters[1], state, jit);
-            let arg2 = interpret_operand(&instruction.parameters[2], state, jit);
-            let arg3 = interpret_operand(&instruction.parameters[3], state, jit);
-            let arg4 = interpret_operand(&instruction.parameters[4], state, jit);
+            let arg0 = interpret_operand_read(&instruction.parameters[0], state, jit);
+            let arg1 = interpret_operand_read(&instruction.parameters[1], state, jit);
+            let arg2 = interpret_operand_read(&instruction.parameters[2], state, jit);
+            let arg3 = interpret_operand_read(&instruction.parameters[3], state, jit);
+            let arg4 = interpret_operand_read(&instruction.parameters[4], state, jit);
             let function: fn(
                 UnsignedValue,
                 UnsignedValue,
@@ -573,12 +592,12 @@ fn interpret_call<'a, 'b, CBs: Callbacks, Alloc: Allocator>(
             function(arg0, arg1, arg2, arg3, arg4)
         }
         6 => {
-            let arg0 = interpret_operand(&instruction.parameters[0], state, jit);
-            let arg1 = interpret_operand(&instruction.parameters[1], state, jit);
-            let arg2 = interpret_operand(&instruction.parameters[2], state, jit);
-            let arg3 = interpret_operand(&instruction.parameters[3], state, jit);
-            let arg4 = interpret_operand(&instruction.parameters[4], state, jit);
-            let arg5 = interpret_operand(&instruction.parameters[5], state, jit);
+            let arg0 = interpret_operand_read(&instruction.parameters[0], state, jit);
+            let arg1 = interpret_operand_read(&instruction.parameters[1], state, jit);
+            let arg2 = interpret_operand_read(&instruction.parameters[2], state, jit);
+            let arg3 = interpret_operand_read(&instruction.parameters[3], state, jit);
+            let arg4 = interpret_operand_read(&instruction.parameters[4], state, jit);
+            let arg5 = interpret_operand_read(&instruction.parameters[5], state, jit);
             let function: fn(
                 UnsignedValue,
                 UnsignedValue,
@@ -590,13 +609,13 @@ fn interpret_call<'a, 'b, CBs: Callbacks, Alloc: Allocator>(
             function(arg0, arg1, arg2, arg3, arg4, arg5)
         }
         7 => {
-            let arg0 = interpret_operand(&instruction.parameters[0], state, jit);
-            let arg1 = interpret_operand(&instruction.parameters[1], state, jit);
-            let arg2 = interpret_operand(&instruction.parameters[2], state, jit);
-            let arg3 = interpret_operand(&instruction.parameters[3], state, jit);
-            let arg4 = interpret_operand(&instruction.parameters[4], state, jit);
-            let arg5 = interpret_operand(&instruction.parameters[5], state, jit);
-            let arg6 = interpret_operand(&instruction.parameters[6], state, jit);
+            let arg0 = interpret_operand_read(&instruction.parameters[0], state, jit);
+            let arg1 = interpret_operand_read(&instruction.parameters[1], state, jit);
+            let arg2 = interpret_operand_read(&instruction.parameters[2], state, jit);
+            let arg3 = interpret_operand_read(&instruction.parameters[3], state, jit);
+            let arg4 = interpret_operand_read(&instruction.parameters[4], state, jit);
+            let arg5 = interpret_operand_read(&instruction.parameters[5], state, jit);
+            let arg6 = interpret_operand_read(&instruction.parameters[6], state, jit);
             let function: fn(
                 UnsignedValue,
                 UnsignedValue,
@@ -609,14 +628,14 @@ fn interpret_call<'a, 'b, CBs: Callbacks, Alloc: Allocator>(
             function(arg0, arg1, arg2, arg3, arg4, arg5, arg6)
         }
         8 => {
-            let arg0 = interpret_operand(&instruction.parameters[0], state, jit);
-            let arg1 = interpret_operand(&instruction.parameters[1], state, jit);
-            let arg2 = interpret_operand(&instruction.parameters[2], state, jit);
-            let arg3 = interpret_operand(&instruction.parameters[3], state, jit);
-            let arg4 = interpret_operand(&instruction.parameters[4], state, jit);
-            let arg5 = interpret_operand(&instruction.parameters[5], state, jit);
-            let arg6 = interpret_operand(&instruction.parameters[6], state, jit);
-            let arg7 = interpret_operand(&instruction.parameters[7], state, jit);
+            let arg0 = interpret_operand_read(&instruction.parameters[0], state, jit);
+            let arg1 = interpret_operand_read(&instruction.parameters[1], state, jit);
+            let arg2 = interpret_operand_read(&instruction.parameters[2], state, jit);
+            let arg3 = interpret_operand_read(&instruction.parameters[3], state, jit);
+            let arg4 = interpret_operand_read(&instruction.parameters[4], state, jit);
+            let arg5 = interpret_operand_read(&instruction.parameters[5], state, jit);
+            let arg6 = interpret_operand_read(&instruction.parameters[6], state, jit);
+            let arg7 = interpret_operand_read(&instruction.parameters[7], state, jit);
             let function: fn(
                 UnsignedValue,
                 UnsignedValue,
@@ -652,8 +671,8 @@ fn interpret_icmp<'a, 'b, CBs: Callbacks, Alloc: Allocator>(
     state: &mut InterpreterState<'a, 'b>,
     jit: &JIT<CBs, Alloc>,
 ) {
-    let left_src_operand = interpret_operand(&instruction.left_src_operand, state, jit);
-    let right_src_operand = interpret_operand(&instruction.right_src_operand, state, jit);
+    let left_src_operand = interpret_operand_read(&instruction.left_src_operand, state, jit);
+    let right_src_operand = interpret_operand_read(&instruction.right_src_operand, state, jit);
 
     let value = match instruction.kind {
         llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::FCmpFalse => todo!(),
@@ -708,24 +727,14 @@ fn interpret_select<'a, 'b, CBs: Callbacks, Alloc: Allocator>(
     state: &mut InterpreterState<'a, 'b>,
     jit: &JIT<CBs, Alloc>,
 ) {
-    let condition = interpret_operand(&instruction.condition, state, jit);
+    let condition = interpret_operand_read(&instruction.condition, state, jit);
     let value = if condition != 0 {
-        interpret_operand(&instruction.true_operand, state, jit)
+        interpret_operand_read(&instruction.true_operand, state, jit)
     } else {
-        interpret_operand(&instruction.false_operand, state, jit)
+        interpret_operand_read(&instruction.false_operand, state, jit)
     };
 
-    match &instruction.dst_operand {
-        LLVMOperand::LocalVariable(local_var) => {
-            state.access_local_variable(local_var, |operand| {
-                operand.write_raw(&local_var.ty, value as _);
-            });
-        }
-        LLVMOperand::GlobalVariable(_) => todo!(),
-        LLVMOperand::Constant(_) => todo!(),
-        LLVMOperand::Function(_) => todo!(),
-        LLVMOperand::Metadata(_) => todo!(),
-    }
+    interpret_operand_write(&instruction.dst_operand, value, state, jit);
 }
 
 fn interpret_binop<'a, 'b, CBs: Callbacks, Alloc: Allocator>(
@@ -733,8 +742,8 @@ fn interpret_binop<'a, 'b, CBs: Callbacks, Alloc: Allocator>(
     state: &mut InterpreterState<'a, 'b>,
     jit: &JIT<CBs, Alloc>,
 ) {
-    let left_src_operand = interpret_operand(&instruction.left_src_operand, state, jit);
-    let right_src_operand = interpret_operand(&instruction.right_src_operand, state, jit);
+    let left_src_operand = interpret_operand_read(&instruction.left_src_operand, state, jit);
+    let right_src_operand = interpret_operand_read(&instruction.right_src_operand, state, jit);
 
     let value = match instruction.opcode {
         llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Add => {
@@ -789,17 +798,7 @@ fn interpret_binop<'a, 'b, CBs: Callbacks, Alloc: Allocator>(
         }
     };
 
-    match &instruction.dst_operand {
-        LLVMOperand::LocalVariable(local_var) => {
-            state.access_local_variable(local_var, |operand| {
-                operand.write_raw(&local_var.ty, value as _);
-            });
-        }
-        LLVMOperand::GlobalVariable(_) => todo!(),
-        LLVMOperand::Constant(_) => todo!(),
-        LLVMOperand::Function(_) => todo!(),
-        LLVMOperand::Metadata(_) => todo!(),
-    }
+    interpret_operand_write(&instruction.dst_operand, value, state, jit);
 }
 
 fn interpret_castop<'a, 'b, CBs: Callbacks, Alloc: Allocator>(
@@ -807,7 +806,7 @@ fn interpret_castop<'a, 'b, CBs: Callbacks, Alloc: Allocator>(
     state: &mut InterpreterState<'a, 'b>,
     jit: &JIT<CBs, Alloc>,
 ) {
-    let src_operand = interpret_operand(&instruction.src_operand, state, jit);
+    let src_operand = interpret_operand_read(&instruction.src_operand, state, jit);
 
     let value = match instruction.opcode {
         llvm_ir_parser::parser::codes::opcode::CastOpcode::Trunc => {
@@ -838,17 +837,7 @@ fn interpret_castop<'a, 'b, CBs: Callbacks, Alloc: Allocator>(
         llvm_ir_parser::parser::codes::opcode::CastOpcode::AddrspaceCast => todo!(),
     };
 
-    match &instruction.dst_operand {
-        LLVMOperand::LocalVariable(local_var) => {
-            state.access_local_variable(local_var, |operand| {
-                operand.write_raw(&local_var.ty, value as _);
-            });
-        }
-        LLVMOperand::GlobalVariable(_) => todo!(),
-        LLVMOperand::Constant(_) => todo!(),
-        LLVMOperand::Function(_) => todo!(),
-        LLVMOperand::Metadata(_) => todo!(),
-    }
+    interpret_operand_write(&instruction.dst_operand, value, state, jit);
 }
 
 fn interpret_getelemntptr<'a, 'b, CBs: Callbacks, Alloc: Allocator>(
@@ -856,14 +845,14 @@ fn interpret_getelemntptr<'a, 'b, CBs: Callbacks, Alloc: Allocator>(
     state: &mut InterpreterState<'a, 'b>,
     jit: &JIT<CBs, Alloc>,
 ) {
-    let mut ptr = interpret_operand(&instruction.src_operand, state, jit) as *const c_void;
+    let mut ptr = interpret_operand_read(&instruction.src_operand, state, jit) as *const c_void;
 
     let mut offsets = &instruction.offsets[..];
 
     // Calculate initial type
     let mut ty = match &*instruction.src_operand.typed() {
         LLVMType::Pointer { .. } | LLVMType::OpaquePointer { .. } => {
-            let offset = interpret_operand(&offsets[0], state, jit);
+            let offset = interpret_operand_read(&offsets[0], state, jit);
 
             if offset == 0 {
                 // Simply deference pointer
@@ -878,7 +867,7 @@ fn interpret_getelemntptr<'a, 'b, CBs: Callbacks, Alloc: Allocator>(
     };
 
     for offset in offsets.iter() {
-        let offset = interpret_operand(offset, state, jit);
+        let offset = interpret_operand_read(offset, state, jit);
 
         ty = match &**ty {
             LLVMType::Void => todo!(),
@@ -943,17 +932,7 @@ fn interpret_getelemntptr<'a, 'b, CBs: Callbacks, Alloc: Allocator>(
         };
     }
 
-    match &instruction.dst_operand {
-        LLVMOperand::LocalVariable(local_var) => {
-            state.access_local_variable(local_var, |operand| {
-                operand.write_raw(&local_var.ty, ptr as _);
-            });
-        }
-        LLVMOperand::GlobalVariable(_) => todo!(),
-        LLVMOperand::Constant(_) => todo!(),
-        LLVMOperand::Function(_) => todo!(),
-        LLVMOperand::Metadata(_) => todo!(),
-    }
+    interpret_operand_write(&instruction.dst_operand, ptr as _, state, jit);
 }
 
 fn interpret_phi<'a, 'b, CBs: Callbacks, Alloc: Allocator>(
@@ -966,21 +945,11 @@ fn interpret_phi<'a, 'b, CBs: Callbacks, Alloc: Allocator>(
     let mut value = None;
     for (bb, src_operand) in instruction.src_operands.iter() {
         if *bb == prev_bb {
-            value = Some(interpret_operand(src_operand, state, jit));
+            value = Some(interpret_operand_read(src_operand, state, jit));
             break;
         }
     }
     let value = value.unwrap();
 
-    let local_var = match &instruction.dst_operand {
-        LLVMOperand::LocalVariable(local_var) => local_var,
-        llvm_operand => panic!(
-            "Unexpected destination operand for alloca instruction: {}",
-            llvm_operand
-        ),
-    };
-
-    state.access_local_variable(local_var, |operand| {
-        operand.write_raw(&local_var.ty, value);
-    });
+    interpret_operand_write(&instruction.dst_operand, value, state, jit);
 }
