@@ -841,7 +841,6 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
                         CBs::get_tid()
                     );
                     entry.request_compiling();
-                    interpret(&symbol, jit, &mut reg_state, param_save_space);
                     None
                 }
                 false => Some(entry.try_compiling::<CBs>()),
@@ -852,8 +851,11 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
         let request = match request {
             // Symbol should be compiled
             Some(request) => request,
-            // Symbol was already interpreted
-            None => return -1,
+            // Symbol should be interpreted
+            None => {
+                interpret(&symbol, jit, &mut reg_state, param_save_space);
+                return -1;
+            }
         };
 
         let cap_compile = match request {
