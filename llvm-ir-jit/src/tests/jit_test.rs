@@ -662,10 +662,8 @@ jit!(atomic_or, atomic_or, None, &[], 127);
 #[cfg(not(feature = "interpreter-only"))]
 jit!(atomic_or_dbg, atomic_or, Some("dbg"), &[], 127);
 
-#[cfg(not(feature = "interpreter-only"))]
 jit!(main_ptr_constants, main_ptr_constants, None, &[], 0);
 
-#[cfg(not(feature = "interpreter-only"))]
 jit!(
     main_ptr_constants_dbg,
     main_ptr_constants,
@@ -674,7 +672,6 @@ jit!(
     0
 );
 
-#[cfg(not(feature = "interpreter-only"))]
 jit!(
     main_ptr_constants_opt,
     main_ptr_constants,
@@ -687,7 +684,6 @@ jit!(main_nested_call, main_nested_call, None::<&str>, &[], 5);
 
 jit!(main_nested_call_dbg, main_nested_call, Some("dbg"), &[], 5);
 
-#[cfg(not(feature = "interpreter-only"))]
 jit!(main_nested_call_opt, main_nested_call, Some("opt"), &[], 5);
 
 #[cfg(not(feature = "interpreter-only"))]
