@@ -115,22 +115,16 @@ jit!(
     2
 );
 
-#[cfg(not(feature = "interpreter-only"))]
 jit!(main_switch_0, main_switch, None, &[], 42);
 
-#[cfg(not(feature = "interpreter-only"))]
 jit!(main_switch_dbg_0, main_switch, Some("dbg"), &[], 42);
 
-#[cfg(not(feature = "interpreter-only"))]
 jit!(main_switch_opt_0, main_switch, Some("opt"), &[], 42);
 
-#[cfg(not(feature = "interpreter-only"))]
 jit!(main_switch_1, main_switch, None, &["foo"], 64);
 
-#[cfg(not(feature = "interpreter-only"))]
 jit!(main_switch_dbg_1, main_switch, Some("dbg"), &["foo"], 64);
 
-#[cfg(not(feature = "interpreter-only"))]
 jit!(main_switch_opt_1, main_switch, Some("opt"), &["foo"], 64);
 
 jit!(main_call, main_call, None, &[], 3);
@@ -450,21 +444,18 @@ jit!(atoi_0, atoi, None, &["0"], 0);
 
 jit!(atoi_0_dbg, atoi, Some("dbg"), &["0"], 0);
 
-#[cfg(not(feature = "interpreter-only"))]
 jit!(atoi_0_opt, atoi, Some("opt"), &["0"], 0);
 
 jit!(atoi_1, atoi, None, &["42"], 42);
 
 jit!(atoi_1_dbg, atoi, Some("dbg"), &["42"], 42);
 
-#[cfg(not(feature = "interpreter-only"))]
 jit!(atoi_1_opt, atoi, Some("opt"), &["42"], 42);
 
 jit!(atoi_2, atoi, None, &["-2"], 254);
 
 jit!(atoi_2_dbg, atoi, Some("dbg"), &["-2"], 254);
 
-#[cfg(not(feature = "interpreter-only"))]
 jit!(atoi_2_opt, atoi, Some("opt"), &["-2"], 254);
 
 jit!(main_div, main_div, None, &["1", "2", "3",], 8);
