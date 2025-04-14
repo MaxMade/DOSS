@@ -215,6 +215,21 @@ pub fn interpret<CBs: Callbacks, Alloc: Allocator>(
     // is nowhere else used.
     let token = unsafe { BumpAllocatorToken::create() };
 
+    // XXX: Handle llvm.memcpy.* seperately
+    if symbol.identifier().starts_with("llvm.memcpy") {
+        let dst = *reg_state.rdi() as *mut u8;
+        let src = *reg_state.rsi() as *const u8;
+        let len = *reg_state.rcx() as u32;
+
+        unsafe {
+            let dst = core::slice::from_raw_parts_mut(dst, len as _);
+            let src = core::slice::from_raw_parts(src, len as _);
+            dst.copy_from_slice(src);
+        }
+
+        return;
+    }
+
     let function = jit
         .compiler()
         .bitcode
