@@ -1071,7 +1071,7 @@ pub mod userspace {
                 };
 
                 for tid in UserspaceCallbacks::tid_range() {
-                    let layout = Layout::from_size_align(4 * 4096, 4096).unwrap();
+                    let layout = Layout::from_size_align(4 * 4096, 16).unwrap();
                     let memory = alloc::alloc::alloc(layout);
                     if memory.is_null() {
                         panic!("Unable to allocate interpreter stacks");
@@ -1128,7 +1128,7 @@ pub mod userspace {
         };
 
         for tid in UserspaceCallbacks::tid_range() {
-            let layout = Layout::from_size_align(4 * 4096, 4096).unwrap();
+            let layout = Layout::from_size_align(4 * 4096, 16).unwrap();
             let memory = unsafe { alloc::alloc::alloc(layout) };
             if memory.is_null() {
                 panic!("Unable to allocate interpreter stacks");
@@ -1249,7 +1249,7 @@ pub mod freestanding {
                 };
 
                 for tid in FreestandingCallbacks::tid_range() {
-                    let layout = Layout::from_size_align(4 * 4096, 4096).unwrap();
+                    let layout = Layout::from_size_align(4 * 4096, 16).unwrap();
                     let memory = alloc::alloc::alloc(layout);
                     if memory.is_null() {
                         panic!("Unable to allocate interpreter stacks");
