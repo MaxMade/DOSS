@@ -319,10 +319,8 @@ jit!(main_fn_ptr_dbg, main_fn_ptr, Some("dbg"), &["foo"], 42);
 
 jit!(main_fn_ptr_opt, main_fn_ptr, Some("opt"), &["foo"], 42);
 
-#[cfg(not(feature = "interpreter-only"))]
 jit!(intrinsic_memcpy, intrinsic_memcpy, None, &["foo"], 55);
 
-#[cfg(not(feature = "interpreter-only"))]
 jit!(
     intrinsic_memcpy_dbg,
     intrinsic_memcpy,
@@ -331,7 +329,6 @@ jit!(
     55
 );
 
-#[cfg(not(feature = "interpreter-only"))]
 jit!(
     intrinsic_memcpy_opt,
     intrinsic_memcpy,
