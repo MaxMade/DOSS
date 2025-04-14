@@ -830,7 +830,12 @@ fn interpret_castop<'a, 'b, CBs: Callbacks, Alloc: Allocator>(
             // necessary)!
             src_operand
         }
-        llvm_ir_parser::parser::codes::opcode::CastOpcode::ZExt => todo!(),
+        llvm_ir_parser::parser::codes::opcode::CastOpcode::ZExt => {
+            let mut width = instruction.src_operand.size() as UnsignedValue;
+            width *= u8::BITS as UnsignedValue;
+
+            src_operand & ((1 << width) - 1)
+        }
         llvm_ir_parser::parser::codes::opcode::CastOpcode::SExt => {
             let mut width = instruction.src_operand.size() as UnsignedValue;
             width *= u8::BITS as UnsignedValue;
