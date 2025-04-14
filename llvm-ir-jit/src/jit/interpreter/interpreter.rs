@@ -1021,8 +1021,14 @@ fn interpret_castop<'a, 'b, CBs: Callbacks, Alloc: Allocator>(
         llvm_ir_parser::parser::codes::opcode::CastOpcode::SiToFp => todo!(),
         llvm_ir_parser::parser::codes::opcode::CastOpcode::FpTrunc => todo!(),
         llvm_ir_parser::parser::codes::opcode::CastOpcode::FpExt => todo!(),
-        llvm_ir_parser::parser::codes::opcode::CastOpcode::PtrToInt => todo!(),
-        llvm_ir_parser::parser::codes::opcode::CastOpcode::IntToPtr => todo!(),
+        llvm_ir_parser::parser::codes::opcode::CastOpcode::PtrToInt => {
+            // Nothing to do here!
+            src_operand
+        }
+        llvm_ir_parser::parser::codes::opcode::CastOpcode::IntToPtr => {
+            // Nothing to do here!
+            src_operand
+        }
         llvm_ir_parser::parser::codes::opcode::CastOpcode::BitCast => todo!(),
         llvm_ir_parser::parser::codes::opcode::CastOpcode::AddrspaceCast => todo!(),
     };
