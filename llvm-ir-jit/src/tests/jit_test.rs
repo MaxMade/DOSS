@@ -629,10 +629,8 @@ jit!(
 // #[cfg(not(feature="interpreter-only"))]
 // jit!(atomic_fn_opt, atomic_fn, Some("opt"), &["foo"], 0);
 
-#[cfg(not(feature = "interpreter-only"))]
 jit!(main_int_ptr_casts, main_int_ptr_casts, None, &["42"], 2);
 
-#[cfg(not(feature = "interpreter-only"))]
 jit!(
     main_int_ptr_casts_dbg,
     main_int_ptr_casts,
@@ -641,7 +639,6 @@ jit!(
     2
 );
 
-#[cfg(not(feature = "interpreter-only"))]
 jit!(
     main_int_ptr_casts_opt,
     main_int_ptr_casts,
