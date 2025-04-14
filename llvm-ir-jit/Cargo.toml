@@ -26,7 +26,7 @@ zydis = { version = "4.1.1", default-features = false, features = ["encoder", "n
 shellexpand = { version = "3.1" }
 
 [features]
-default = [ "freestanding", "precompile" ]
+default = [ "freestanding" ]
 std = [ "dep:env_logger", "dep:libc", "dep:clap" ]
 bin = [ "std" ]
 freestanding = []
