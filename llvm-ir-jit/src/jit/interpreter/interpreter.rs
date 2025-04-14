@@ -360,7 +360,10 @@ fn interpret_operand_read<'a, 'b, CBs: Callbacks, Alloc: Allocator>(
             LLVMConstant::Data { .. } => todo!(),
             LLVMConstant::Inlineasm { .. } => todo!(),
         },
-        LLVMOperand::Function(_) => todo!(),
+        LLVMOperand::Function(function) => {
+            let function = function.upgrade().unwrap();
+            return jit.address(&function.identifier).unwrap().as_ptr() as _;
+        }
         LLVMOperand::GlobalVariable(global_variable) => {
             return jit.address(&global_variable.identifier).unwrap().as_ptr() as _;
         }
@@ -554,7 +557,9 @@ fn interpret_store<'a, 'b, CBs: Callbacks, Alloc: Allocator>(
     let value = interpret_operand_read(&instruction.src_operand, state, jit);
 
     let ptr = match &instruction.dst_operand {
-        LLVMOperand::GlobalVariable(_) => todo!(),
+        LLVMOperand::GlobalVariable(global_variable) => {
+            jit.address(&global_variable.identifier).unwrap().as_ptr() as _
+        }
         LLVMOperand::LocalVariable(local_var) => state
             .access_local_variable(local_var, |operand| {
                 operand.read_raw(&local_var.ty) as *mut c_void
@@ -628,7 +633,8 @@ fn interpret_call<'a, 'b, CBs: Callbacks, Alloc: Allocator>(
     state: &mut InterpreterState<'a, 'b>,
     jit: &JIT<CBs, Alloc>,
 ) {
-    let ptr = match &instruction.func {
+    let func = &instruction.func;
+    let ptr = match func {
         LLVMOperand::Constant(_) => todo!(),
         LLVMOperand::Function(function) => {
             let function = function.upgrade().unwrap();
@@ -647,11 +653,15 @@ fn interpret_call<'a, 'b, CBs: Callbacks, Alloc: Allocator>(
             address.as_ptr()
         }
         LLVMOperand::GlobalVariable(_) => todo!(),
-        LLVMOperand::LocalVariable(_) => todo!(),
+        LLVMOperand::LocalVariable(_) => interpret_operand_read(func, state, jit) as _,
         LLVMOperand::Metadata(_) => todo!(),
     };
 
     let ret_value = match instruction.parameters.len() {
+        0 => {
+            let function: fn() -> UnsignedValue = unsafe { core::mem::transmute(ptr) };
+            function()
+        }
         1 => {
             let arg0 = interpret_operand_read(&instruction.parameters[0], state, jit);
             let function: fn(UnsignedValue) -> UnsignedValue = unsafe { core::mem::transmute(ptr) };
