@@ -447,28 +447,22 @@ jit!(
     0
 );
 
-#[cfg(not(feature = "interpreter-only"))]
 jit!(atoi_0, atoi, None, &["0"], 0);
 
-#[cfg(not(feature = "interpreter-only"))]
 jit!(atoi_0_dbg, atoi, Some("dbg"), &["0"], 0);
 
 #[cfg(not(feature = "interpreter-only"))]
 jit!(atoi_0_opt, atoi, Some("opt"), &["0"], 0);
 
-#[cfg(not(feature = "interpreter-only"))]
 jit!(atoi_1, atoi, None, &["42"], 42);
 
-#[cfg(not(feature = "interpreter-only"))]
 jit!(atoi_1_dbg, atoi, Some("dbg"), &["42"], 42);
 
 #[cfg(not(feature = "interpreter-only"))]
 jit!(atoi_1_opt, atoi, Some("opt"), &["42"], 42);
 
-#[cfg(not(feature = "interpreter-only"))]
 jit!(atoi_2, atoi, None, &["-2"], 254);
 
-#[cfg(not(feature = "interpreter-only"))]
 jit!(atoi_2_dbg, atoi, Some("dbg"), &["-2"], 254);
 
 #[cfg(not(feature = "interpreter-only"))]
@@ -487,7 +481,6 @@ jit!(jitty_spinlock_dbg, jitty_spinlock, Some("dbg"), &[], 156);
 #[cfg(not(feature = "interpreter-only"))]
 jit!(jitty_spinlock_opt, jitty_spinlock, Some("opt"), &[], 156);
 
-#[cfg(not(feature = "interpreter-only"))]
 jit!(main_spilling, main_spilling, None, &[], 120);
 
 #[cfg(not(feature = "interpreter-only"))]
@@ -712,10 +705,8 @@ jit!(
     0
 );
 
-#[cfg(not(feature = "interpreter-only"))]
 jit!(main_nested_call, main_nested_call, None::<&str>, &[], 5);
 
-#[cfg(not(feature = "interpreter-only"))]
 jit!(main_nested_call_dbg, main_nested_call, Some("dbg"), &[], 5);
 
 #[cfg(not(feature = "interpreter-only"))]
