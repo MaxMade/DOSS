@@ -376,7 +376,32 @@ fn interpret_operand_read<'a, 'b, CBs: Callbacks, Alloc: Allocator>(
             LLVMConstant::Aggregate { .. } => todo!(),
             LLVMConstant::String { .. } => todo!(),
             LLVMConstant::CeBinop { .. } => todo!(),
-            LLVMConstant::CeCast { .. } => todo!(),
+            LLVMConstant::CeCast {
+                opcode, operand, ..
+            } => {
+                match opcode {
+                    llvm_ir_parser::parser::codes::opcode::CastOpcode::Trunc => todo!(),
+                    llvm_ir_parser::parser::codes::opcode::CastOpcode::ZExt => todo!(),
+                    llvm_ir_parser::parser::codes::opcode::CastOpcode::SExt => todo!(),
+                    llvm_ir_parser::parser::codes::opcode::CastOpcode::FpToUi => todo!(),
+                    llvm_ir_parser::parser::codes::opcode::CastOpcode::FpToSi => todo!(),
+                    llvm_ir_parser::parser::codes::opcode::CastOpcode::UiToFp => todo!(),
+                    llvm_ir_parser::parser::codes::opcode::CastOpcode::SiToFp => todo!(),
+                    llvm_ir_parser::parser::codes::opcode::CastOpcode::FpTrunc => todo!(),
+                    llvm_ir_parser::parser::codes::opcode::CastOpcode::FpExt => todo!(),
+                    llvm_ir_parser::parser::codes::opcode::CastOpcode::PtrToInt => {
+                        // Nothing to do here: every value will be implicited truncated upon writing (if
+                        // necessary)!
+                        interpret_operand_read(operand, state, jit)
+                    }
+                    llvm_ir_parser::parser::codes::opcode::CastOpcode::IntToPtr => {
+                        // Nothing to do here!
+                        interpret_operand_read(operand, state, jit)
+                    }
+                    llvm_ir_parser::parser::codes::opcode::CastOpcode::BitCast => todo!(),
+                    llvm_ir_parser::parser::codes::opcode::CastOpcode::AddrspaceCast => todo!(),
+                }
+            }
             LLVMConstant::CeGep {
                 base_ty,
                 src_operand,
@@ -1022,7 +1047,8 @@ fn interpret_castop<'a, 'b, CBs: Callbacks, Alloc: Allocator>(
         llvm_ir_parser::parser::codes::opcode::CastOpcode::FpTrunc => todo!(),
         llvm_ir_parser::parser::codes::opcode::CastOpcode::FpExt => todo!(),
         llvm_ir_parser::parser::codes::opcode::CastOpcode::PtrToInt => {
-            // Nothing to do here!
+            // Nothing to do here: every value will be implicited truncated upon writing (if
+            // necessary)!
             src_operand
         }
         llvm_ir_parser::parser::codes::opcode::CastOpcode::IntToPtr => {
