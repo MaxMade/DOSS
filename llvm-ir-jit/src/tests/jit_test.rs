@@ -362,7 +362,6 @@ jit!(main_strlen_dbg, main_strlen, Some("dbg"), &["foo"], 3);
 
 jit!(main_strlen_opt, main_strlen, Some("opt"), &["foo"], 3);
 
-#[cfg(not(feature = "interpreter-only"))]
 jit!(
     main_strlen_extended,
     main_strlen_extended,
