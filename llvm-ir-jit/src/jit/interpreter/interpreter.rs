@@ -29,6 +29,7 @@ use llvm_ir_parser::bitcode::instructions::br::Br as LLVMBr;
 use llvm_ir_parser::bitcode::instructions::call::Call as LLVMCall;
 use llvm_ir_parser::bitcode::instructions::cast_op::CastOp as LLVMCastOp;
 use llvm_ir_parser::bitcode::instructions::cmpxchg::CompareExchange as LLVMAtomicCompareExchange;
+use llvm_ir_parser::bitcode::instructions::extract_val::ExtractValue as LLVMExtractValue;
 use llvm_ir_parser::bitcode::instructions::gep::Gep as LLVMGep;
 use llvm_ir_parser::bitcode::instructions::icmp::ICmp as LLVMICmp;
 use llvm_ir_parser::bitcode::instructions::instruction::Instruction as LLVMInstruction;
@@ -956,6 +957,111 @@ impl<'a, 'b> InterpreterState<'a, 'b> {
         self.interpret_operand_write(&instruction.dst_operand, value, jit);
     }
 
+    fn interpret_extractvalue<CBs: Callbacks, Alloc: Allocator>(
+        &mut self,
+        instruction: &LLVMExtractValue,
+        jit: &JIT<CBs, Alloc>,
+    ) {
+        let mut offset = 0;
+
+        let mut ty = &*instruction.src_operand.typed();
+        for index in instruction.indices.iter().cloned() {
+            ty = match ty {
+                LLVMType::Void => todo!(),
+                LLVMType::Float => todo!(),
+                LLVMType::Double => todo!(),
+                LLVMType::Label => todo!(),
+                LLVMType::Opaque { .. } => todo!(),
+                LLVMType::Integer { .. } => todo!(),
+                LLVMType::Pointer { .. } => todo!(),
+                LLVMType::Array { .. } => todo!(),
+                LLVMType::Metadata => todo!(),
+                LLVMType::Struct { packed, tys, .. } => {
+                    let mut next_ty = ty;
+
+                    let struct_size = ty.size();
+                    let struct_alignment = ty.alignment();
+
+                    // Skip preceeding struct members
+                    let mut displacement = 0;
+                    for i in 0..=index {
+                        // Update ty
+                        next_ty = &tys[i];
+
+                        // Only update ty, not displacement
+                        if i == index {
+                            break;
+                        }
+
+                        let size = next_ty.size();
+                        let alignment = next_ty.alignment();
+
+                        if !packed {
+                            // Meet required alignment
+                            assert!(alignment <= struct_alignment);
+                            displacement = (displacement + alignment - 1) & !(alignment - 1);
+                        }
+
+                        // Skip member
+                        displacement += size;
+                    }
+
+                    // Consider alignment of current member
+                    let size = tys[index].size();
+                    let alignment = tys[index].alignment();
+                    if !packed {
+                        // Meet required alignment
+                        assert!(alignment <= struct_alignment);
+                        displacement = (displacement + alignment - 1) & !(alignment - 1);
+                    }
+                    assert!(displacement + size <= struct_size);
+
+                    offset += displacement;
+
+                    next_ty
+                }
+                LLVMType::Function { .. } => todo!(),
+                LLVMType::OpaquePointer { .. } => todo!(),
+            }
+        }
+
+        let value = match &instruction.src_operand {
+            LLVMOperand::Constant(_) => todo!(),
+            LLVMOperand::Function(_) => todo!(),
+            LLVMOperand::GlobalVariable(_) => todo!(),
+            LLVMOperand::LocalVariable(local_variable) => {
+                self.access_local_variable(local_variable, |operand| {
+                    match instruction.dst_operand.size() {
+                        size @ 1 => {
+                            let mut bytes = [0; 1];
+                            bytes.copy_from_slice(&operand.0[offset..offset + size]);
+                            u8::from_ne_bytes(bytes) as UnsignedValue
+                        }
+                        size @ 2 => {
+                            let mut bytes = [0; 2];
+                            bytes.copy_from_slice(&operand.0[offset..offset + size]);
+                            u16::from_ne_bytes(bytes) as UnsignedValue
+                        }
+                        size @ 4 => {
+                            let mut bytes = [0; 4];
+                            bytes.copy_from_slice(&operand.0[offset..offset + size]);
+                            u32::from_ne_bytes(bytes) as UnsignedValue
+                        }
+                        size @ 8 => {
+                            let mut bytes = [0; 8];
+                            bytes.copy_from_slice(&operand.0[offset..offset + size]);
+                            u64::from_ne_bytes(bytes) as UnsignedValue
+                        }
+                        size => panic!("Unexpected operand size for extractvalue: {}", size),
+                    }
+                })
+            }
+            LLVMOperand::Metadata(_) => todo!(),
+        };
+
+        self.interpret_operand_write(&instruction.dst_operand, value, jit);
+    }
+
     fn interpret_phi<CBs: Callbacks, Alloc: Allocator>(
         &mut self,
         instruction: &LLVMPhi,
@@ -1253,7 +1359,9 @@ pub fn interpret<CBs: Callbacks, Alloc: Allocator>(
             LLVMInstruction::Select(instruction) => {
                 state.interpret_select(instruction, jit);
             }
-            LLVMInstruction::ExtractValue(_instruction) => todo!(),
+            LLVMInstruction::ExtractValue(instruction) => {
+                state.interpret_extractvalue(instruction, jit);
+            }
             LLVMInstruction::CompareExchange(instruction) => {
                 state.interpret_compare_exchange(instruction, jit);
             }

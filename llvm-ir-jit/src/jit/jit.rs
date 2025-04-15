@@ -684,22 +684,20 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
     #[cfg(feature = "precompile-init")]
     fn initialize_init_symbols(&mut self, init: &str) {
         if let Some(symbol) = self.compiler.symbols.get_by_identifier(init) {
-                self.compiler.for_each_reachable_function_symbol_id(
-                    symbol.id(),
-                    |symbol_id, indirect| {
-                        if !indirect {
-                            log::trace!(
-                                "Found init symbol \"{}\"",
-                                self.compiler.symbols.get_by_id(symbol_id),
-                            );
+            self.compiler.for_each_reachable_function_symbol_id(
+                symbol.id(),
+                |symbol_id, indirect| {
+                    if !indirect {
+                        log::trace!(
+                            "Found init symbol \"{}\"",
+                            self.compiler.symbols.get_by_id(symbol_id),
+                        );
 
-                            self.init_symbols.get_mut().insert(symbol_id);
-                        }
-                    },
-                    |_, indirect| {
-                        indirect
+                        self.init_symbols.get_mut().insert(symbol_id);
                     }
-                );
+                },
+                |_, indirect| indirect,
+            );
         };
     }
 
