@@ -26,11 +26,12 @@ zydis = { version = "4.1.1", default-features = false, features = ["encoder", "n
 shellexpand = { version = "3.1" }
 
 [features]
-default = [ "freestanding" ]
+default = [ "freestanding", "precompile-init" ]
 std = [ "dep:env_logger", "dep:libc", "dep:clap" ]
 bin = [ "std" ]
 freestanding = []
 precompile-all = []
+precompile-init = []
 interpreter-only = []
 
 [profile.dev]

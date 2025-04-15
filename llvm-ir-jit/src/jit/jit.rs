@@ -36,7 +36,7 @@ use crate::utils::addr::Address;
 use crate::utils::bump_allocator::BumpAllocatorFactory;
 use crate::utils::ticketlock::TicketLock;
 
-#[cfg(feature = "precompile-all")]
+#[cfg(any(feature = "precompile-all", feature = "precompile-init"))]
 use alloc::collections::btree_set::BTreeSet;
 
 /// Errors related to JIT-in-Time compiling.
@@ -164,6 +164,9 @@ pub struct JIT<CBs: Callbacks, Alloc: Allocator> {
     preemption_symbols: TicketLock<BTreeMap<SymbolID, bool>>,
     #[cfg(feature = "precompile-all")]
     indirect_function_symbols: TicketLock<BTreeSet<SymbolID>>,
+
+    #[cfg(feature = "precompile-init")]
+    init_symbols: TicketLock<BTreeSet<SymbolID>>,
 
     gfp: TicketLock<BTreeMap<SymbolID, GFPEntry>>,
 
@@ -678,6 +681,28 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
         }
     }
 
+    #[cfg(feature = "precompile-init")]
+    fn initialize_init_symbols(&mut self, init: &str) {
+        if let Some(symbol) = self.compiler.symbols.get_by_identifier(init) {
+                self.compiler.for_each_reachable_function_symbol_id(
+                    symbol.id(),
+                    |symbol_id, indirect| {
+                        if !indirect {
+                            log::trace!(
+                                "Found init symbol \"{}\"",
+                                self.compiler.symbols.get_by_id(symbol_id),
+                            );
+
+                            self.init_symbols.get_mut().insert(symbol_id);
+                        }
+                    },
+                    |_, indirect| {
+                        indirect
+                    }
+                );
+        };
+    }
+
     fn assemble(&self, function: &Function) -> Result<ExecutableBuffer, JITError> {
         let mut state = State::new();
 
@@ -1054,6 +1079,8 @@ pub mod userspace {
                     preemption_symbols: TicketLock::new(BTreeMap::new()),
                     #[cfg(feature = "precompile-all")]
                     indirect_function_symbols: TicketLock::new(BTreeSet::new()),
+                    #[cfg(feature = "precompile-only")]
+                    init_symbols: TicketLock::new(BTreeSet::new()),
                     gfp: TicketLock::new(BTreeMap::new()),
                     global_symbols: TicketLock::new(BTreeMap::new()),
                     const_global_symbols: TicketLock::new(BTreeMap::new()),
@@ -1206,6 +1233,7 @@ pub mod freestanding {
         //
         // Step 3: Intialize JIT compiler
         //
+        let identifier = unsafe { CStr::from_ptr(identifier).to_str().unwrap() };
 
         // Step 3.1: Parse bitcode
         FREESTANDING_LOGGER.disable();
@@ -1232,6 +1260,8 @@ pub mod freestanding {
                     preemption_symbols: TicketLock::new(BTreeMap::new()),
                     #[cfg(feature = "precompile-all")]
                     indirect_function_symbols: TicketLock::new(BTreeSet::new()),
+                    #[cfg(feature = "precompile-init")]
+                    init_symbols: TicketLock::new(BTreeSet::new()),
                     gfp: TicketLock::new(BTreeMap::new()),
                     global_symbols: TicketLock::new(BTreeMap::new()),
                     const_global_symbols: TicketLock::new(BTreeMap::new()),
@@ -1263,19 +1293,32 @@ pub mod freestanding {
                     jit.stacks.insert(tid, stack);
                 }
 
-                #[cfg(feature = "precompile-all")]
+                #[cfg(any(feature = "precompile-all", feature = "precompile-init"))]
                 {
-                    jit.initialize_indirect_fn_symbols();
-                    jit.initialize_mem_symbols();
-                    jit.initialize_premption_symbols();
-
                     let mut precompiled_symbols = BTreeSet::new();
-                    for (symbol_id, _) in jit.mem_symbols.get_mut().iter() {
-                        precompiled_symbols.insert(*symbol_id);
+
+                    #[cfg(feature = "precompile-all")]
+                    {
+                        jit.initialize_indirect_fn_symbols();
+                        jit.initialize_mem_symbols();
+                        jit.initialize_premption_symbols();
+
+                        for (symbol_id, _) in jit.mem_symbols.get_mut().iter() {
+                            precompiled_symbols.insert(*symbol_id);
+                        }
+
+                        for (symbol_id, _) in jit.preemption_symbols.get_mut().iter() {
+                            precompiled_symbols.insert(*symbol_id);
+                        }
                     }
 
-                    for (symbol_id, _) in jit.preemption_symbols.get_mut().iter() {
-                        precompiled_symbols.insert(*symbol_id);
+                    #[cfg(feature = "precompile-init")]
+                    {
+                        jit.initialize_init_symbols(identifier);
+
+                        for symbol_id in jit.init_symbols.get_mut().iter() {
+                            precompiled_symbols.insert(*symbol_id);
+                        }
                     }
 
                     for symbol_id in precompiled_symbols.into_iter() {
@@ -1351,7 +1394,6 @@ pub mod freestanding {
         };
 
         // Step 4: Execute function
-        let identifier = unsafe { CStr::from_ptr(identifier).to_str().unwrap() };
         let symbol = JIT
             .compiler
             .symbols
