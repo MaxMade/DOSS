@@ -821,9 +821,7 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
     }
 
     extern "C" fn daemon() {
-        loop {
-            panic!("dossd");
-        }
+        log::error!("DOSS daemon");
     }
 
     /// Low-level wrapper for [`compile`] routine of [`JIT`].
