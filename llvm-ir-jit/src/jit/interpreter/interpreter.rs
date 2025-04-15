@@ -2,6 +2,11 @@
 
 use core::ffi::c_void;
 use core::fmt::Display;
+use core::sync::atomic::AtomicU16;
+use core::sync::atomic::AtomicU32;
+use core::sync::atomic::AtomicU64;
+use core::sync::atomic::AtomicU8;
+use core::sync::atomic::Ordering as AtomicOrdering;
 
 use alloc::collections::btree_map::BTreeMap;
 use alloc::collections::linked_list::LinkedList;
@@ -23,6 +28,7 @@ use llvm_ir_parser::bitcode::instructions::bin_op::BinOp as LLVMBinOp;
 use llvm_ir_parser::bitcode::instructions::br::Br as LLVMBr;
 use llvm_ir_parser::bitcode::instructions::call::Call as LLVMCall;
 use llvm_ir_parser::bitcode::instructions::cast_op::CastOp as LLVMCastOp;
+use llvm_ir_parser::bitcode::instructions::cmpxchg::CompareExchange as LLVMAtomicCompareExchange;
 use llvm_ir_parser::bitcode::instructions::gep::Gep as LLVMGep;
 use llvm_ir_parser::bitcode::instructions::icmp::ICmp as LLVMICmp;
 use llvm_ir_parser::bitcode::instructions::instruction::Instruction as LLVMInstruction;
@@ -37,6 +43,7 @@ use llvm_ir_parser::bitcode::operand::Operand as LLVMOperand;
 use llvm_ir_parser::bitcode::program_counter::ProgramCounter;
 use llvm_ir_parser::bitcode::program_counter::PC as LLVMPC;
 use llvm_ir_parser::bitcode::r#type::Type as LLVMType;
+use llvm_ir_parser::parser::codes::opcode::AtomicOrderingCode as LLVMAtomicOrdering;
 
 type UnsignedValue = u64;
 type SignedValue = i64;
@@ -967,6 +974,139 @@ impl<'a, 'b> InterpreterState<'a, 'b> {
 
         self.interpret_operand_write(&instruction.dst_operand, value, jit);
     }
+
+    fn interpret_compare_exchange<CBs: Callbacks, Alloc: Allocator>(
+        &mut self,
+        instruction: &LLVMAtomicCompareExchange,
+        jit: &JIT<CBs, Alloc>,
+    ) {
+        // Parse arguments
+        let src_operand = self.interpret_operand_read(&instruction.src_operand, jit);
+        let expected_value = self.interpret_operand_read(&instruction.expected_value, jit);
+        let next_value = self.interpret_operand_read(&instruction.next_value, jit);
+        let succes_ordering = match instruction.success_ordering {
+            LLVMAtomicOrdering::NotAtomic => AtomicOrdering::Relaxed,
+            LLVMAtomicOrdering::Unordered => AtomicOrdering::Relaxed,
+            LLVMAtomicOrdering::Monotonic => AtomicOrdering::Relaxed,
+            LLVMAtomicOrdering::Acquire => AtomicOrdering::Acquire,
+            LLVMAtomicOrdering::Release => AtomicOrdering::Release,
+            LLVMAtomicOrdering::AcqRel => AtomicOrdering::AcqRel,
+            LLVMAtomicOrdering::SeqCst => AtomicOrdering::SeqCst,
+        };
+
+        let failure_ordering = match instruction.failure_ordering {
+            LLVMAtomicOrdering::NotAtomic => AtomicOrdering::Relaxed,
+            LLVMAtomicOrdering::Unordered => AtomicOrdering::Relaxed,
+            LLVMAtomicOrdering::Monotonic => AtomicOrdering::Relaxed,
+            LLVMAtomicOrdering::Acquire => AtomicOrdering::Acquire,
+            LLVMAtomicOrdering::Release => AtomicOrdering::Release,
+            LLVMAtomicOrdering::AcqRel => AtomicOrdering::AcqRel,
+            LLVMAtomicOrdering::SeqCst => AtomicOrdering::SeqCst,
+        };
+
+        let dst_local_var = match &instruction.dst_operand {
+            LLVMOperand::LocalVariable(local_var) => local_var,
+            operand => panic!(
+                "Unexpected destination operand for cmpxchg instruction: {}",
+                operand
+            ),
+        };
+
+        match instruction.expected_value.size() {
+            1 => {
+                let src_operand = unsafe { (src_operand as *const AtomicU8).as_ref().unwrap() };
+                let expected_value = expected_value as u8;
+                let next_value = next_value as u8;
+
+                let (success, previous) = match src_operand.compare_exchange(
+                    expected_value,
+                    next_value,
+                    succes_ordering,
+                    failure_ordering,
+                ) {
+                    Ok(previous) => (true, previous),
+                    Err(previous) => (false, previous),
+                };
+
+                self.access_local_variable(dst_local_var, |operand| {
+                    operand
+                        .0
+                        .extend_from_slice(previous.to_ne_bytes().as_slice());
+                    operand.0.push(success as u8);
+                });
+            }
+            2 => {
+                let src_operand = unsafe { (src_operand as *const AtomicU16).as_ref().unwrap() };
+                let expected_value = expected_value as u16;
+                let next_value = next_value as u16;
+
+                let (success, previous) = match src_operand.compare_exchange(
+                    expected_value,
+                    next_value,
+                    succes_ordering,
+                    failure_ordering,
+                ) {
+                    Ok(previous) => (true, previous),
+                    Err(previous) => (false, previous),
+                };
+
+                self.access_local_variable(dst_local_var, |operand| {
+                    operand
+                        .0
+                        .extend_from_slice(previous.to_ne_bytes().as_slice());
+                    operand.0.push(success as u8);
+                });
+            }
+            4 => {
+                let src_operand = unsafe { (src_operand as *const AtomicU32).as_ref().unwrap() };
+                let expected_value = expected_value as u32;
+                let next_value = next_value as u32;
+
+                let (success, previous) = match src_operand.compare_exchange(
+                    expected_value,
+                    next_value,
+                    succes_ordering,
+                    failure_ordering,
+                ) {
+                    Ok(previous) => (true, previous),
+                    Err(previous) => (false, previous),
+                };
+
+                self.access_local_variable(dst_local_var, |operand| {
+                    operand
+                        .0
+                        .extend_from_slice(previous.to_ne_bytes().as_slice());
+                    operand.0.push(success as u8);
+                });
+            }
+            8 => {
+                let src_operand = unsafe { (src_operand as *const AtomicU64).as_ref().unwrap() };
+                let expected_value = expected_value as u64;
+                let next_value = next_value as u64;
+
+                let (success, previous) = match src_operand.compare_exchange(
+                    expected_value,
+                    next_value,
+                    succes_ordering,
+                    failure_ordering,
+                ) {
+                    Ok(previous) => (true, previous),
+                    Err(previous) => (false, previous),
+                };
+
+                self.access_local_variable(dst_local_var, |operand| {
+                    operand
+                        .0
+                        .extend_from_slice(previous.to_ne_bytes().as_slice());
+                    operand.0.push(success as u8);
+                });
+            }
+            _ => panic!(
+                "Unexpected operand type: {}",
+                instruction.dst_operand.typed()
+            ),
+        };
+    }
 }
 
 /// Interpret the function associated with `symbol`.
@@ -1114,7 +1254,9 @@ pub fn interpret<CBs: Callbacks, Alloc: Allocator>(
                 state.interpret_select(instruction, jit);
             }
             LLVMInstruction::ExtractValue(_instruction) => todo!(),
-            LLVMInstruction::CompareExchange(_instruction) => todo!(),
+            LLVMInstruction::CompareExchange(instruction) => {
+                state.interpret_compare_exchange(instruction, jit);
+            }
             LLVMInstruction::AtomicFence(_instruction) => todo!(),
             LLVMInstruction::AtomicRMW(_instruction) => todo!(),
             LLVMInstruction::AtomicLoad(_instruction) => todo!(),
