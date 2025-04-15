@@ -17,6 +17,8 @@ extern "C" {
 
     fn doss_tid_range(min: *mut c_uint, max: *mut c_uint);
 
+    fn doss_create_thread(ptr: *const extern "C" fn());
+
     fn doss_putchar(c: c_int) -> c_int;
 
     fn doss_mask_preemption(block: c_int) -> c_int;
@@ -52,6 +54,10 @@ impl Callbacks for FreestandingCallbacks {
         unsafe { doss_tid_range(&mut min, &mut max) };
 
         TID::new(min)..=TID::new(max)
+    }
+
+    fn create_thread(f: extern "C" fn()) {
+        unsafe { doss_create_thread(&f as *const _) };
     }
 
     fn putchar(c: char) {

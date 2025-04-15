@@ -820,6 +820,12 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
         self.stacks.get(&CBs::get_tid()).unwrap()
     }
 
+    extern "C" fn daemon() {
+        loop {
+            panic!("dossd");
+        }
+    }
+
     /// Low-level wrapper for [`compile`] routine of [`JIT`].
     ///
     /// Returns `0` upon sucessfull compilation; in case of interpretation, returns `-1`.
@@ -1175,6 +1181,9 @@ pub mod userspace {
     }
 }
 
+#[cfg(feature = "std")]
+pub use userspace::JIT;
+
 /// Freestanding implementation of [`struct@JIT`].
 #[cfg(feature = "freestanding")]
 pub mod freestanding {
@@ -1391,7 +1400,10 @@ pub mod freestanding {
             })
         };
 
-        // Step 4: Execute function
+        // Step 4: Create DOSS backround thread
+        FreestandingCallbacks::create_thread(FreestandingJIT::daemon);
+
+        // Step 5: Execute function
         let symbol = JIT
             .compiler
             .symbols
@@ -1402,3 +1414,6 @@ pub mod freestanding {
         function();
     }
 }
+
+#[cfg(feature = "freestanding")]
+pub use freestanding::JIT;

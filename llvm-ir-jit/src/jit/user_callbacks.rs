@@ -25,6 +25,10 @@ impl Callbacks for UserspaceCallbacks {
         tid..=tid
     }
 
+    fn create_thread(_: extern "C" fn()) {
+        todo!("Currently unused callback in userspace!");
+    }
+
     fn putchar(_: char) {
         todo!("Currently unused callback in userspace!");
     }

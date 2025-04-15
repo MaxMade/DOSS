@@ -81,6 +81,9 @@ pub trait Callbacks {
         !blocked
     }
 
+    /// Creates a new thread.
+    fn create_thread(f: extern "C" fn());
+
     /// Allocates `size` bytes and returns a pointer to the allocated memory.
     ///
     /// On error, [`malloc`](Callbacks::malloc) return `None`.
