@@ -8,3 +8,4 @@ pub mod initcell;
 pub mod rw_ticketlock;
 pub mod stack;
 pub mod ticketlock;
+pub mod ringbuffer;
