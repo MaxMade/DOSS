@@ -29,6 +29,7 @@ use crate::jit::callbacks::TID;
 use crate::jit::gfp::Entry as GFPEntry;
 use crate::jit::gfp::State as GFPState;
 use crate::jit::interpreter::interpreter::interpret;
+use crate::jit::interpreter::interpreter::INTERPRETER_REQUESTS;
 use crate::jit::relocation::RelocationType;
 use crate::jit::relocation::RelocationWidth;
 use crate::jit::state::State;
@@ -821,7 +822,70 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
     }
 
     extern "C" fn daemon() {
-        log::error!("DOSS daemon");
+        while let Some(symbol_id) = INTERPRETER_REQUESTS.pop() {
+            let target = unsafe { SymbolID::from_raw(symbol_id) };
+
+            let blocked = CBs::mask_preemption(true);
+
+            let symbol = JIT.compiler.symbols.get_by_id(target);
+
+            // Get request GFP entry
+            let request = JIT.gfp.cs(|gfp| {
+                let entry = gfp.get_mut(&target).unwrap();
+                entry.try_compiling::<CBs>()
+            });
+            CBs::mask_preemption(blocked);
+
+            let cap_compile = match request {
+                Ok(cap_compile) => cap_compile,
+                _ => continue,
+            };
+
+            log::info!(
+                "Compiling requested function \"{}\" (TID: {:#x})",
+                symbol.identifier(),
+                CBs::get_tid()
+            );
+
+            // Run compiler passes
+            let state = match JIT.compiler.run_passes(target) {
+                Ok(state) => state,
+                Err(error) => {
+                    panic!(
+                        "Unable to compile function \"{}\": {}",
+                        symbol.identifier(),
+                        error
+                    );
+                }
+            };
+
+            // TODO: Re-use analysis results?
+
+            // Assemble function
+            let buffer = match JIT.assemble(state.assembly_function()) {
+                Ok(addr) => addr,
+                Err(error) => {
+                    panic!(
+                        "Unable to generate machine code for function \"{}\": {}",
+                        symbol.identifier(),
+                        error
+                    );
+                }
+            };
+
+            // Add symbol
+            JIT.symbols.cs(|symbols| {
+                symbols.insert(target, buffer.get_start().into());
+            });
+
+            // Signal finished compilation
+            if let Some(old_buffer) = JIT.gfp.cs(|gfp| {
+                let entry = gfp.get_mut(&target).unwrap();
+                entry.finished_compiling(cap_compile, buffer)
+            }) {
+                JIT.allocator.deallocate_executable_buffer(old_buffer);
+            }
+        }
     }
 
     /// Low-level wrapper for [`compile`] routine of [`JIT`].

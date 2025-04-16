@@ -20,6 +20,7 @@ use crate::jit::jit::JITRegisterState;
 use crate::jit::jit::JIT;
 use crate::utils::bump_allocator::BumpAllocator;
 use crate::utils::bump_allocator::BumpAllocatorToken;
+use crate::utils::ringbuffer::RingBufferUsize;
 
 use llvm_ir_parser::bitcode::basic_block::BasicBlockID as LLVMBasicBlockID;
 use llvm_ir_parser::bitcode::constant::Constant as LLVMConstant;
@@ -45,6 +46,9 @@ use llvm_ir_parser::bitcode::program_counter::ProgramCounter;
 use llvm_ir_parser::bitcode::program_counter::PC as LLVMPC;
 use llvm_ir_parser::bitcode::r#type::Type as LLVMType;
 use llvm_ir_parser::parser::codes::opcode::AtomicOrderingCode as LLVMAtomicOrdering;
+
+/// Buffer for batching compiling requests from the interpreter.
+pub static INTERPRETER_REQUESTS: RingBufferUsize<32> = RingBufferUsize::new();
 
 type UnsignedValue = u64;
 type SignedValue = i64;
@@ -1257,6 +1261,9 @@ pub fn interpret<CBs: Callbacks, Alloc: Allocator>(
 
         return;
     }
+
+    // Signal compiling request to DOSS daemon
+    let _ = INTERPRETER_REQUESTS.push(symbol.id().raw());
 
     let function = jit
         .compiler()
