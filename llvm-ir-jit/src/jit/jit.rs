@@ -1145,7 +1145,7 @@ pub mod userspace {
                     preemption_symbols: TicketLock::new(BTreeMap::new()),
                     #[cfg(feature = "precompile-all")]
                     indirect_function_symbols: TicketLock::new(BTreeSet::new()),
-                    #[cfg(feature = "precompile-only")]
+                    #[cfg(feature = "precompile-init")]
                     init_symbols: TicketLock::new(BTreeSet::new()),
                     gfp: TicketLock::new(BTreeMap::new()),
                     global_symbols: TicketLock::new(BTreeMap::new()),
