@@ -1294,9 +1294,9 @@ pub mod freestanding {
         //
         log::set_logger(&FREESTANDING_LOGGER).unwrap();
         if cfg!(debug_assertions) {
-            log::set_max_level(log::LevelFilter::Trace);
-        } else {
             log::set_max_level(log::LevelFilter::Info);
+        } else {
+            log::set_max_level(log::LevelFilter::Warn);
         }
 
         //
