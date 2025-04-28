@@ -244,6 +244,25 @@ impl Entry {
         self.function.take()
     }
 
+    /// Get [`State`].
+    pub fn state(&self) -> State {
+        let value = self.state.load(AtomicOrdering::Relaxed);
+        if value == State::UNUSED as u8 {
+            return State::Unused;
+        }
+        if value == State::Pending as u8 {
+            return State::Pending;
+        }
+        if value == State::Finshied as u8 {
+            return State::Finshied;
+        }
+        if value == State::CycleDetected as u8 {
+            return State::CycleDetected;
+        }
+
+        panic!("Unexpected state of Entry: {:#4x}", value);
+    }
+
     /// Reset internal [`State`].
     pub fn reset_state(&mut self) {
         self.state.store(State::UNUSED, AtomicOrdering::Relaxed);

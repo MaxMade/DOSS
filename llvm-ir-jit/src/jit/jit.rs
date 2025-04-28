@@ -888,6 +888,16 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
         }
     }
 
+    /// Dump [`GFPState`] of each [`GFPEntry`].
+    fn dump_gfp<F: Fn(&str, GFPState)>(&self, f: F) {
+        let blocked = CBs::mask_preemption(true);
+        for (symbol_id, entry) in self.gfp.lock().iter() {
+            let symbol = self.compiler().symbols.get_by_id(*symbol_id);
+            f(symbol.identifier(), entry.state());
+        }
+        CBs::mask_preemption(blocked);
+    }
+
     /// Low-level wrapper for [`compile`] routine of [`JIT`].
     ///
     /// Returns `0` upon sucessfull compilation; in case of interpretation, returns `-1`.
@@ -1479,3 +1489,10 @@ pub mod freestanding {
 
 #[cfg(feature = "freestanding")]
 pub use freestanding::JIT;
+
+/// Dump [`GFPState`] of each [`GFPEntry`].
+#[no_mangle]
+pub extern "C" fn dump_gfp() {
+    JIT.dump_gfp(|identifier, state| log::info!("{};{}", identifier, state));
+}
+
