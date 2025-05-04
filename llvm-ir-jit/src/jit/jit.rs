@@ -1073,6 +1073,7 @@ pub mod userspace {
     use llvm_ir_parser::bitcode::bitcode::Bitcode;
 
     use super::*;
+    use crate::compiler::compiler::CompilerConfiguration;
     use crate::jit::user_allocator::DefaultUserspaceAllocator;
     use crate::jit::user_callbacks::UserspaceCallbacks;
     use crate::utils::bump_allocator::BumpAllocatorFactory;
@@ -1136,12 +1137,13 @@ pub mod userspace {
     pub fn execute<'c, S: AsRef<str>>(
         bitcode: Bitcode,
         args: &[S],
+        compiler_config: &CompilerConfiguration,
     ) -> Result<core::ffi::c_int, JITError> {
         //
         // Initialize JIT compiler
         //
         let allocator = DefaultUserspaceAllocator::new().expect("Unable to initialize allocator");
-        let compiler = Compiler::new(bitcode);
+        let compiler = Compiler::new(bitcode, compiler_config);
         unsafe {
             JIT.initialize_from_fn(|jit| {
                 let jit = jit.write(JIT {
@@ -1207,7 +1209,8 @@ pub mod userspace {
         // Initialize JIT compiler
         //
         let allocator = DefaultUserspaceAllocator::new().expect("Unable to initialize allocator");
-        let compiler = Compiler::new(bitcode);
+        let compiler_configuration = CompilerConfiguration::default();
+        let compiler = Compiler::new(bitcode, &compiler_configuration);
 
         let mut jit = UserspaceJIT {
             compiler,
@@ -1266,6 +1269,7 @@ pub mod freestanding {
 
     use super::*;
 
+    use crate::compiler::compiler::CompilerConfiguration;
     use crate::env::bitcode::bitcode;
     use crate::freestanding::global_allocator::HEAP;
     use crate::freestanding::logger::FREESTANDING_LOGGER;
@@ -1323,7 +1327,8 @@ pub mod freestanding {
         FREESTANDING_LOGGER.enable();
 
         // Step 3.2: Initialize AOT compiler
-        let compiler = Compiler::new(bitcode);
+        let compiler_configuration = CompilerConfiguration::default();
+        let compiler = Compiler::new(bitcode, &compiler_configuration);
 
         // Step 3.3: Initialize JIT compiler
         unsafe {
@@ -1496,3 +1501,9 @@ pub extern "C" fn dump_gfp() {
     JIT.dump_gfp(|identifier, state| log::info!("{};{}", identifier, state));
 }
 
+#[cfg(feature = "spectrev1-mitigation")]
+/// Enable/disable SpectreV1 mitigations
+#[no_mangle]
+pub extern "C" fn set_spectrev1_mitigation_enabled(enabled: bool) -> bool {
+    JIT.compiler.set_spectrev1_mitigation_enabled(enabled)
+}

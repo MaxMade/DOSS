@@ -2,20 +2,20 @@
 
 use core::marker::PhantomData;
 use core::mem::MaybeUninit;
+use core::sync::atomic::fence as atomic_fence;
 use core::sync::atomic::AtomicBool;
-use core::sync::atomic::AtomicI8;
 use core::sync::atomic::AtomicI16;
 use core::sync::atomic::AtomicI32;
 use core::sync::atomic::AtomicI64;
+use core::sync::atomic::AtomicI8;
 use core::sync::atomic::AtomicIsize;
 use core::sync::atomic::AtomicPtr;
-use core::sync::atomic::AtomicU8;
 use core::sync::atomic::AtomicU16;
 use core::sync::atomic::AtomicU32;
 use core::sync::atomic::AtomicU64;
+use core::sync::atomic::AtomicU8;
 use core::sync::atomic::AtomicUsize;
 use core::sync::atomic::Ordering as AtomicOrdering;
-use core::sync::atomic::fence as atomic_fence;
 
 /// Common trait for atomic integer types.
 pub trait Atomic<P> {

@@ -5,6 +5,7 @@ use std::process;
 use std::process::ExitCode;
 
 use doss::compiler::compiler::Compiler;
+use doss::compiler::compiler::CompilerConfiguration;
 use doss::jit::jit;
 use llvm_ir_parser::parser::bit_reader::BitReader;
 use llvm_ir_parser::parser::bitcode_reader::BitcodeReader;
@@ -25,6 +26,15 @@ struct Cli {
     /// Ignore metadata.
     #[clap(short = 'g', value_parser, value_name = "ignore-metadata")]
     debugging: bool,
+
+    #[cfg(feature = "spectrev1-mitigation")]
+    /// Mitigate SpectreV1 CPU bug(s).
+    #[clap(
+        long = "mspectrev1-mitigation",
+        value_parser,
+        value_name = "spectrev1-mitigation"
+    )]
+    spectrev1_mitigation: bool,
 
     /// Compile source file, but do not assemble (must not be combinded with -c).
     #[clap(short = 'S', value_parser, value_name = "FILE")]
@@ -73,6 +83,14 @@ fn main() -> process::ExitCode {
     // Create bitcode reader
     let bitreader = BitReader::new(&bitcode[..]);
 
+    // Create compiler configuartion
+    let mut compiler_config = CompilerConfiguration::default();
+
+    #[cfg(feature = "spectrev1-mitigation")]
+    {
+        compiler_config.spectrev1_mitigation = cli.spectrev1_mitigation;
+    }
+
     // Create bitcode abstraction
     let ignore_metadata = !cli.debugging;
     let mut bitcode_reader = BitcodeReader::new(bitreader, ignore_metadata);
@@ -101,7 +119,7 @@ fn main() -> process::ExitCode {
             }
         };
 
-        match Compiler::asm(bitcode, file) {
+        match Compiler::asm(bitcode, file, &compiler_config) {
             Ok(_) => {
                 return process::ExitCode::from(ExitCode::SUCCESS);
             }
@@ -126,7 +144,7 @@ fn main() -> process::ExitCode {
             }
         };
 
-        match Compiler::obj(bitcode, file) {
+        match Compiler::obj(bitcode, file, &compiler_config) {
             Ok(_) => {
                 return process::ExitCode::from(ExitCode::SUCCESS);
             }
@@ -138,7 +156,7 @@ fn main() -> process::ExitCode {
     };
 
     // Run JIT compiler
-    match jit::userspace::execute(bitcode, &args[..]) {
+    match jit::userspace::execute(bitcode, &args[..], &compiler_config) {
         Ok(exit_code) => ExitCode::from(exit_code as u8),
         Err(error) => {
             eprintln!("Unable to run JIT compiler: {}", error);

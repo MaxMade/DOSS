@@ -35,6 +35,7 @@ use crate::assembly::instruction::Instruction;
 use crate::assembly::int::Int3;
 use crate::assembly::jmp::Jmp;
 use crate::assembly::lea::Lea;
+use crate::assembly::lfence::LFence;
 use crate::assembly::mfence::MFence;
 use crate::assembly::mov::Mov;
 use crate::assembly::mov::MovSB;
@@ -147,6 +148,7 @@ impl Assembler {
                     Instruction::Int3(int3) => Self::assemble_int3(state, function, int3),
                     Instruction::Lea(lea) => Self::assemble_lea(state, function, lea), // TOOO
                     Instruction::MFence(fence) => Self::assemble_mfence(state, function, fence),
+                    Instruction::LFence(fence) => Self::assemble_lfence(state, function, fence),
                     Instruction::Mov(mov) => Self::assemble_mov(state, function, mov),
                     Instruction::MovSX(movsx) => Self::assemble_movsx(state, function, movsx),
                     Instruction::MovZX(movzx) => Self::assemble_movzx(state, function, movzx),
@@ -304,6 +306,7 @@ impl Assembler {
     ) {
         // Process functions
         let mut state = State::new();
+
         let mut symbol_map = BTreeMap::new();
         let mut alignment_text = 1;
         for function in functions {
@@ -1376,6 +1379,13 @@ impl Assembler {
 
     fn assemble_mfence(state: &mut State, _: &Function, _: &MFence) {
         let request = ZydisEncoderRequest::new64(ZydisMnemonic::MFENCE)
+            .encode()
+            .unwrap();
+        state.buffer_add(&request[..]);
+    }
+
+    fn assemble_lfence(state: &mut State, _: &Function, _: &LFence) {
+        let request = ZydisEncoderRequest::new64(ZydisMnemonic::LFENCE)
             .encode()
             .unwrap();
         state.buffer_add(&request[..]);

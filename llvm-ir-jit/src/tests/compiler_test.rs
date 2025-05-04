@@ -24,6 +24,7 @@ use std::sync::Mutex;
 use std::thread;
 
 use crate::compiler::compiler::Compiler;
+use crate::compiler::compiler::CompilerConfiguration;
 use crate::tests::common;
 
 use llvm_ir_parser::parser::bit_reader::BitReader;
@@ -281,7 +282,7 @@ mod asm {
 
                     // Create compiler
                     log::info!("{}: Prepare Compiler instance", stringify!($fn_name));
-                    Compiler::asm(bitcode, output).expect("Unable to create compiler instance");
+                    Compiler::asm(bitcode, output, &CompilerConfiguration::default()).expect("Unable to create compiler instance");
 
                     let mut command = Command::new("gcc");
                     command.arg(OsString::from(output_asm_str));
@@ -1334,7 +1335,7 @@ mod obj {
 
                     // Create compiler
                     log::info!("{}: Prepare Compiler instance", stringify!($fn_name));
-                    Compiler::obj(bitcode, output).expect("Unable to create compiler instance");
+                    Compiler::obj(bitcode, output, &CompilerConfiguration::default()).expect("Unable to create compiler instance");
 
                     let mut command = Command::new("gcc");
                     command.arg(OsString::from(output_obj_str));

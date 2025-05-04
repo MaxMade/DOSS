@@ -21,6 +21,7 @@ pub mod imul;
 pub mod int;
 pub mod jmp;
 pub mod lea;
+pub mod lfence;
 pub mod mfence;
 pub mod mov;
 pub mod neg;

@@ -84,6 +84,12 @@ use crate::assembly::xadd::XAdd as AsmXAdd;
 use crate::assembly::xchg::XChg as AsmXChg;
 use crate::assembly::xor::Xor as AsmXor;
 
+#[cfg(feature = "spectrev1-mitigation")]
+use crate::assembly::lfence::LFence as AsmLFence;
+
+#[cfg(feature = "spectrev1-mitigation")]
+use alloc::collections::BTreeSet;
+
 struct State {
     /// Calculated stack Frame for traget [`LirFunction`].
     stack_frame: BTreeMap<LirLocalSymbol, u32>, // must be cleared
@@ -888,6 +894,40 @@ impl Pass for CodeGenerationPass {
         stack_frame_size = (stack_frame_size + arch::STACK_ALIGNMENT as u32 - 1)
             & !(arch::STACK_ALIGNMENT as u32 - 1);
 
+        // Calculate speculative paths
+        #[cfg(feature = "spectrev1-mitigation")]
+        let speculative_paths = {
+            let mut bbs = BTreeSet::new();
+
+            let mut lir_basic_blocks = lir_function.regular_basic_blocks().peekable();
+            while let Some(curr_lir_basic_block) = lir_basic_blocks.next() {
+                for lir_instruction in curr_lir_basic_block.instructions() {
+                    let lir_jmp = match lir_instruction {
+                        crate::lowered::instruction::Instruction::Jmp(jmp) => jmp,
+                        _ => continue,
+                    };
+
+                    // Skip unconditional jumps
+                    if lir_jmp.get_predicate().is_none() {
+                        continue;
+                    }
+
+                    let taken = match lir_jmp.get_target() {
+                        LirOperand::Label(label) => label,
+                        _ => continue,
+                    };
+
+                    let next_lir_basic_block = lir_basic_blocks.peek().unwrap();
+                    let not_taken = next_lir_basic_block.label();
+
+                    bbs.insert(*taken);
+                    bbs.insert(*not_taken);
+                }
+            }
+
+            bbs
+        };
+
         //
         // Generate function prologue:
         //
@@ -1003,6 +1043,16 @@ impl Pass for CodeGenerationPass {
             asm_basic_block.append_instruction(AsmInstruction::Label(
                 *state.labels.get(lir_basic_block.label()).unwrap(),
             ));
+
+            #[cfg(feature = "spectrev1-mitigation")]
+            {
+                if compiler_state.is_spectrev1_mitigation_enabled() {
+                    if speculative_paths.contains(lir_basic_block.label()) {
+                        let asm_lfence = AsmInstruction::LFence(AsmLFence::new());
+                        asm_basic_block.append_instruction(asm_lfence);
+                    }
+                }
+            }
 
             // Generate assemly sequence for each instruction
             for lir_instruction in lir_basic_block.instructions_mut() {
@@ -2110,6 +2160,12 @@ impl Pass for CodeGenerationPass {
                         let label = Self::allocate_label();
                         asm_basic_block.append_instruction(AsmInstruction::Label(label.clone()));
 
+                        #[cfg(feature = "spectrev1-mitigation")]
+                        {
+                            let asm_lfence = AsmInstruction::LFence(AsmLFence::new());
+                            asm_basic_block.append_instruction(asm_lfence);
+                        }
+
                         // mov %regTMP0, %regTMP1
                         let asm_mov =
                             AsmInstruction::Mov(AsmMov::new(tmp_0.clone(), tmp_1.clone()));
@@ -2140,6 +2196,12 @@ impl Pass for CodeGenerationPass {
                         asm_function.append_basic_block(old_asm_basic_block);
                         let label = Self::allocate_label();
                         asm_basic_block.append_instruction(AsmInstruction::Label(label.clone()));
+
+                        #[cfg(feature = "spectrev1-mitigation")]
+                        {
+                            let asm_lfence = AsmInstruction::LFence(AsmLFence::new());
+                            asm_basic_block.append_instruction(asm_lfence);
+                        }
 
                         // pop %regTMP1
                         let asm_pop = AsmInstruction::Pop(AsmPop::new(AsmOperand::Register(

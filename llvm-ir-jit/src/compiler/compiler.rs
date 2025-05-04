@@ -44,6 +44,9 @@ use crate::passes::transformations::lowering::LoweringPass;
 use llvm_ir_parser::bitcode::instructions::instruction::Instruction;
 use llvm_ir_parser::bitcode::{bitcode::Bitcode, operand::Operand};
 
+#[cfg(feature = "spectrev1-mitigation")]
+use core::sync::atomic::{AtomicBool, Ordering as AtomicOrdering};
+
 /// Errors related to Ahead-of-Time compiling.
 #[derive(Debug)]
 pub enum CompilerError {
@@ -110,6 +113,9 @@ pub struct CompilerFnState {
 
     /// Assembly Function..
     assembly_function: Option<AsmFunction>,
+
+    #[cfg(feature = "spectrev1-mitigation")]
+    spectrev1_mitigation: bool,
 }
 
 impl CompilerFnState {
@@ -124,6 +130,9 @@ impl CompilerFnState {
             loops: None,
             lifetimes: None,
             assembly_function: None,
+
+            #[cfg(feature = "spectrev1-mitigation")]
+            spectrev1_mitigation: false,
         }
     }
 
@@ -307,6 +316,28 @@ impl CompilerFnState {
     pub fn take_assembly_function(&mut self) -> AsmFunction {
         self.assembly_function.take().unwrap()
     }
+
+    #[cfg(feature = "spectrev1-mitigation")]
+    /// Enable/disable SpectreV1 mitigations
+    pub fn set_spectrev1_mitigation_enabled(&mut self, enabled: bool) -> bool {
+        let prev = self.spectrev1_mitigation;
+        self.spectrev1_mitigation = enabled;
+        prev
+    }
+
+    #[cfg(feature = "spectrev1-mitigation")]
+    /// Check if SpectreV1 mitigations are enabled
+    pub fn is_spectrev1_mitigation_enabled(&self) -> bool {
+        self.spectrev1_mitigation
+    }
+}
+
+/// [`Compiler`] Configuration options.
+#[derive(Debug, Clone, Default)]
+pub struct CompilerConfiguration {
+    #[cfg(feature = "spectrev1-mitigation")]
+    /// Mitigate SpectreV1 CPU bug(s).
+    pub spectrev1_mitigation: bool,
 }
 
 /// Ahead-Of-Time Compiler Interface.
@@ -328,19 +359,26 @@ pub struct Compiler {
 
     /// Seed for deriving shared debug information.
     pub(crate) debug_info_seed: DebugInfoSeed,
+
+    #[cfg(feature = "spectrev1-mitigation")]
+    spectrev1_mitigation: AtomicBool,
 }
 
 impl Compiler {
     /// Compile file and ouput GNU assembly.
     #[cfg(feature = "std")]
-    pub fn asm(bitcode: Bitcode, output: File) -> Result<(), CompilerError> {
+    pub fn asm(
+        bitcode: Bitcode,
+        output: File,
+        config: &CompilerConfiguration,
+    ) -> Result<(), CompilerError> {
         let file = Arc::new(Mutex::new(output));
 
         //
         // Create Compiler
         //
         let pass_manager = PassManager::aot_asm(file.clone());
-        let compiler = Self::raw(bitcode, pass_manager);
+        let compiler = Self::raw(bitcode, pass_manager, config);
 
         //
         // Write global variables
@@ -383,7 +421,11 @@ impl Compiler {
 
     /// Compile file and ouput relocatable object file.
     #[cfg(feature = "std")]
-    pub fn obj(bitcode: Bitcode, file: File) -> Result<(), CompilerError> {
+    pub fn obj(
+        bitcode: Bitcode,
+        file: File,
+        config: &CompilerConfiguration,
+    ) -> Result<(), CompilerError> {
         let mut file = file;
 
         //
@@ -393,7 +435,7 @@ impl Compiler {
         use alloc::vec::Vec;
 
         let pass_manager = PassManager::default();
-        let compiler = Self::raw(bitcode, pass_manager);
+        let compiler = Self::raw(bitcode, pass_manager, config);
 
         let mut elf = ELF::new();
 
@@ -455,13 +497,14 @@ impl Compiler {
     }
 
     /// Create a default [`Compiler`] instance.
-    pub fn new(bitcode: Bitcode) -> Self {
+    pub fn new(bitcode: Bitcode, config: &CompilerConfiguration) -> Self {
         let pass_manager = PassManager::default();
-        Self::raw(bitcode, pass_manager)
+        Self::raw(bitcode, pass_manager, config)
     }
 
     /// Create a new [`Compiler`] instance.
-    fn raw(bitcode: Bitcode, pass_manager: PassManager) -> Self {
+    #[allow(unused_variables)]
+    fn raw(bitcode: Bitcode, pass_manager: PassManager, config: &CompilerConfiguration) -> Self {
         // Initialize symbol map
         let mut symbols = Symbols::new();
         for global_var in bitcode.global_variables.iter().cloned() {
@@ -479,6 +522,9 @@ impl Compiler {
             symbols,
             pass_manager,
             debug_info_seed: DebugInfoSeed::new(),
+
+            #[cfg(feature = "spectrev1-mitigation")]
+            spectrev1_mitigation: AtomicBool::new(config.spectrev1_mitigation),
         };
 
         // Lower Global Variables
@@ -501,6 +547,12 @@ impl Compiler {
     /// Run all registered [`Pass`](crate::passes::pass::Pass) on [`SymbolID`].
     pub fn run_passes(&self, symbol: SymbolID) -> Result<CompilerFnState, CompilerError> {
         let mut compiler_state = CompilerFnState::new();
+
+        #[cfg(feature = "spectrev1-mitigation")]
+        {
+            compiler_state.spectrev1_mitigation = self.is_spectrev1_mitigation_enabled();
+        }
+
         match self
             .pass_manager
             .run_passes(symbol, self, &mut compiler_state)
@@ -647,5 +699,18 @@ impl Compiler {
         }
 
         assert!(reachable.is_disjoint(&indirect_reachable));
+    }
+
+    #[cfg(feature = "spectrev1-mitigation")]
+    /// Enable/disable SpectreV1 mitigations
+    pub fn set_spectrev1_mitigation_enabled(&self, enabled: bool) -> bool {
+        self.spectrev1_mitigation
+            .swap(enabled, AtomicOrdering::Relaxed)
+    }
+
+    #[cfg(feature = "spectrev1-mitigation")]
+    /// Check if SpectreV1 mitigations are enabled
+    pub fn is_spectrev1_mitigation_enabled(&self) -> bool {
+        self.spectrev1_mitigation.load(AtomicOrdering::Relaxed)
     }
 }
