@@ -2162,8 +2162,10 @@ impl Pass for CodeGenerationPass {
 
                         #[cfg(feature = "spectrev1-mitigation")]
                         {
-                            let asm_lfence = AsmInstruction::LFence(AsmLFence::new());
-                            asm_basic_block.append_instruction(asm_lfence);
+                            if compiler_state.is_spectrev1_mitigation_enabled() {
+                                let asm_lfence = AsmInstruction::LFence(AsmLFence::new());
+                                asm_basic_block.append_instruction(asm_lfence);
+                            }
                         }
 
                         // mov %regTMP0, %regTMP1
@@ -2199,8 +2201,10 @@ impl Pass for CodeGenerationPass {
 
                         #[cfg(feature = "spectrev1-mitigation")]
                         {
-                            let asm_lfence = AsmInstruction::LFence(AsmLFence::new());
-                            asm_basic_block.append_instruction(asm_lfence);
+                            if compiler_state.is_spectrev1_mitigation_enabled() {
+                                let asm_lfence = AsmInstruction::LFence(AsmLFence::new());
+                                asm_basic_block.append_instruction(asm_lfence);
+                            }
                         }
 
                         // pop %regTMP1
