@@ -78,6 +78,7 @@ pub struct Entry {
     destination: Box<AtomicU64>,
     trampoline: Option<ExecutableBuffer>,
     function: Option<ExecutableBuffer>,
+    alternative: Option<ExecutableBuffer>,
 }
 
 impl Display for Entry {
@@ -99,10 +100,18 @@ impl Drop for Entry {
                 trampoline
             );
         }
+
         if let Some(function) = &self.function {
             panic!(
                 "An in-use active executable buffer {} (function) must never be dropped!",
                 function
+            );
+        }
+
+        if let Some(alternative) = &self.function {
+            panic!(
+                "An in-use active executable buffer {} (function) must never be dropped!",
+                alternative
             );
         }
     }
@@ -117,6 +126,7 @@ impl Entry {
             destination: Box::new(AtomicU64::new(0)),
             trampoline: None,
             function: None,
+            alternative: None,
         }
     }
 
@@ -227,6 +237,23 @@ impl Entry {
         self.trampoline.take()
     }
 
+    /// Prepare potential alternative for existing function.
+    ///
+    /// # Panics
+    /// This function will panic, if an existing alternative will be overwritten.
+    pub fn alterantive(&mut self) {
+        if self.alternative.is_some() {
+            panic!("Existing alterantive must not be overwritten!");
+        }
+
+        self.alternative = self.function.take();
+    }
+
+    /// Take alternative underlying [`ExecutableBuffer`] from function.
+    pub fn take_alternative(&mut self) -> Option<ExecutableBuffer> {
+        self.alternative.take()
+    }
+
     /// Set function associated with GFP entry.
     ///
     /// # Panics
@@ -264,8 +291,14 @@ impl Entry {
     }
 
     /// Reset internal [`State`].
-    pub fn reset_state(&mut self) {
+    pub fn reset_state(&mut self, offset: usize) {
         self.state.store(State::UNUSED, AtomicOrdering::Relaxed);
         self.tid = None;
+        if let Some(trampoline) = &self.trampoline {
+            self.destination.store(
+                trampoline.get_start().as_ptr() as u64 + offset as u64,
+                AtomicOrdering::Release,
+            );
+        }
     }
 }

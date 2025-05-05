@@ -1036,6 +1036,20 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
 
         return 0;
     }
+
+    /// Prepare **GFP** for alternative version of functions.
+    pub fn alternative(&self) {
+        let masked = CBs::mask_preemption(true);
+
+        self.gfp.cs(|gfp| {
+            for (_, entry) in gfp.iter_mut() {
+                entry.alterantive();
+                entry.reset_state(0xd);
+            }
+        });
+
+        CBs::mask_preemption(masked);
+    }
 }
 
 impl<CBs: Callbacks, Alloc: Allocator> Drop for JIT<CBs, Alloc> {
@@ -1055,6 +1069,10 @@ impl<CBs: Callbacks, Alloc: Allocator> Drop for JIT<CBs, Alloc> {
             }
 
             if let Some(function) = entry.take_function() {
+                self.allocator.deallocate_executable_buffer(function);
+            }
+
+            if let Some(function) = entry.take_alternative() {
                 self.allocator.deallocate_executable_buffer(function);
             }
         }
@@ -1505,5 +1523,7 @@ pub extern "C" fn dump_gfp() {
 /// Enable/disable SpectreV1 mitigations
 #[no_mangle]
 pub extern "C" fn set_spectrev1_mitigation_enabled(enabled: bool) -> bool {
-    JIT.compiler.set_spectrev1_mitigation_enabled(enabled)
+    let enabled = JIT.compiler.set_spectrev1_mitigation_enabled(enabled);
+    JIT.alternative();
+    enabled
 }
