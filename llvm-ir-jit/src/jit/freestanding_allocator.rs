@@ -58,6 +58,48 @@ impl<CBs: Callbacks + Send + Sync> FreestandingAllocator<CBs> {
             phantom: PhantomData,
         }
     }
+
+    /// Get current memory read-only consumptions.
+    pub fn current_ro_mem_consumption(&self) -> usize {
+        self.read_only_buffer_allocator
+            .lock()
+            .current_mem_consumption()
+    }
+
+    /// Get maximum memory read-only consumptions.
+    pub fn maximum_ro_mem_consumption(&self) -> usize {
+        self.read_only_buffer_allocator
+            .lock()
+            .maximum_mem_consumption()
+    }
+
+    /// Get current memory read-write consumptions.
+    pub fn current_rw_mem_consumption(&self) -> usize {
+        self.read_write_buffer_allocator
+            .lock()
+            .current_mem_consumption()
+    }
+
+    /// Get maximum memory read-write consumptions.
+    pub fn maximum_rw_mem_consumption(&self) -> usize {
+        self.read_write_buffer_allocator
+            .lock()
+            .maximum_mem_consumption()
+    }
+
+    /// Get current memory executable consumptions.
+    pub fn current_rx_mem_consumption(&self) -> usize {
+        self.executable_buffer_allocator
+            .lock()
+            .current_mem_consumption()
+    }
+
+    /// Get maximum memory executable consumptions.
+    pub fn maximum_rx_mem_consumption(&self) -> usize {
+        self.executable_buffer_allocator
+            .lock()
+            .maximum_mem_consumption()
+    }
 }
 
 impl<CBs: Callbacks + Send + Sync> Drop for FreestandingAllocator<CBs> {

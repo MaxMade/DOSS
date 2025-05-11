@@ -151,6 +151,9 @@ pub struct BuddyAllocator<const MIN_LOG_SIZE: usize, const MAX_LOG_SIZE: usize> 
     mem: Option<NonNull<c_void>>,
     available: usize,
     unavailable: usize,
+
+    cur_consumption: usize,
+    max_consumption: usize,
 }
 
 impl<const MIN_LOG_SIZE: usize, const MAX_LOG_SIZE: usize>
@@ -183,6 +186,8 @@ impl<const MIN_LOG_SIZE: usize, const MAX_LOG_SIZE: usize>
             mem: None,
             available: 0,
             unavailable: 0,
+            cur_consumption: 0,
+            max_consumption: 0,
         };
         allocator
             .buckets_index_by_start
@@ -624,6 +629,9 @@ impl<const MIN_LOG_SIZE: usize, const MAX_LOG_SIZE: usize>
     /// On success, returns a [`NonNull<[u8]>`](NonNull) meeting the size and alignment guarantees
     /// of layout. Otherwise, a [`AssemblerError`] is returned.
     pub fn allocate(&mut self, layout: Layout) -> Result<NonNull<c_void>, AssemblerError> {
+        self.cur_consumption = self.cur_consumption + layout.size();
+        self.max_consumption = usize::max(self.max_consumption, self.cur_consumption);
+
         // Calculate the required size/alignment
         let required_size = usize::max(
             Self::round_up(layout.size() + layout.align() - 1),
@@ -675,6 +683,8 @@ impl<const MIN_LOG_SIZE: usize, const MAX_LOG_SIZE: usize>
 
     /// Deallocates the memory referenced by `ptr`.
     pub fn deallocate(&mut self, ptr: NonNull<c_void>, layout: Layout) {
+        self.cur_consumption = self.cur_consumption - layout.size();
+
         // Ignore layout as we are checking `ptr` ourself!
         let _ = layout;
 
@@ -706,6 +716,16 @@ impl<const MIN_LOG_SIZE: usize, const MAX_LOG_SIZE: usize>
         self.available += size;
         self.unavailable -= size;
         assert!(self.validate_metadata());
+    }
+
+    /// Get current memory consumptions.
+    pub fn current_mem_consumption(&self) -> usize {
+        self.cur_consumption
+    }
+
+    /// Get maximum memory consumptions.
+    pub fn maximum_mem_consumption(&self) -> usize {
+        self.max_consumption
     }
 
     /// Cleanup of initialized allocator.

@@ -18,6 +18,7 @@ use crate::compiler::compiler::Compiler;
 use crate::compiler::symbol::SymbolID;
 use crate::compiler::symbol::SymbolType;
 use crate::debug::gdb::GDBInterface;
+use crate::freestanding::global_allocator::HEAP;
 use crate::jit::allocator::Allocator;
 use crate::jit::allocator::ExecutableBuffer;
 use crate::jit::allocator::ReadOnlyBuffer;
@@ -1526,4 +1527,10 @@ pub extern "C" fn set_spectrev1_mitigation_enabled(enabled: bool) -> bool {
     let enabled = JIT.compiler.set_spectrev1_mitigation_enabled(enabled);
     JIT.alternative();
     enabled
+}
+
+/// Dump memory statistics
+#[no_mangle]
+pub extern "C" fn memory_statistic() {
+    log::error!("Global Allocator: {}", HEAP.maximum_mem_consumption());
 }
