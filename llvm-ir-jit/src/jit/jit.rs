@@ -18,7 +18,6 @@ use crate::compiler::compiler::Compiler;
 use crate::compiler::symbol::SymbolID;
 use crate::compiler::symbol::SymbolType;
 use crate::debug::gdb::GDBInterface;
-use crate::freestanding::global_allocator::HEAP;
 use crate::jit::allocator::Allocator;
 use crate::jit::allocator::ExecutableBuffer;
 use crate::jit::allocator::ReadOnlyBuffer;
@@ -822,6 +821,7 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
         self.stacks.get(&CBs::get_tid()).unwrap()
     }
 
+    #[cfg(feature = "freestanding")]
     extern "C" fn daemon() {
         while let Some(symbol_id) = INTERPRETER_REQUESTS.pop() {
             let target = unsafe { SymbolID::from_raw(symbol_id) };
@@ -1529,8 +1529,10 @@ pub extern "C" fn set_spectrev1_mitigation_enabled(enabled: bool) -> bool {
     enabled
 }
 
+#[cfg(feature = "freestanding")]
 /// Dump memory statistics
 #[no_mangle]
 pub extern "C" fn memory_statistic() {
+    use crate::freestanding::global_allocator::HEAP;
     log::error!("Global Allocator: {}", HEAP.maximum_mem_consumption());
 }
