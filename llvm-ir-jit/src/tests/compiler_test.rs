@@ -958,6 +958,13 @@ mod asm {
     // TODO: Error in Linear Scan
     // compile!(atomic_or_opt, atomic_or, Some("opt"), &[], 127);
 
+    compile!(atomic_and, atomic_and, None, &[], 128);
+
+    compile!(atomic_and_dbg, atomic_and, Some("dbg"), &[], 128);
+
+    // TODO: Errand in Linear Scan
+    // compile!(atomic_and_opt, atomic_and, Some("opt"), &[], 128);
+
     compile!(main_array_odd, main_array_odd, None, &[], 0);
 
     compile!(main_array_odd_dbg, main_array_odd, Some("dbg"), &[], 0);
@@ -1782,6 +1789,11 @@ mod obj {
 
     // TODO: Error in Linear Scan
     // compile!(atomic_or_opt, atomic_or, Some("opt"), &[], 127);
+    //
+    compile!(atomic_and, atomic_and, None, &[], 128);
+
+    // TODO: Errand in Linear Scan
+    // compile!(atomic_and_opt, atomic_and, Some("opt"), &[], 128);
 
     compile!(main_array_odd, main_array_odd, None, &[], 0);
 

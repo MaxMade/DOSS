@@ -661,6 +661,12 @@ jit!(atomic_or, atomic_or, None, &[], 127);
 #[cfg(not(feature = "interpreter-only"))]
 jit!(atomic_or_dbg, atomic_or, Some("dbg"), &[], 127);
 
+#[cfg(not(feature = "interpreter-only"))]
+jit!(atomic_and, atomic_and, None, &[], 128);
+
+#[cfg(not(feature = "interpreter-only"))]
+jit!(atomic_and_dbg, atomic_and, Some("dbg"), &[], 128);
+
 jit!(main_ptr_constants, main_ptr_constants, None, &[], 0);
 
 jit!(
