@@ -2045,6 +2045,180 @@ impl Pass for CodeGenerationPass {
                             _ => { /* Nothing to do here! */ }
                         }
                     }
+                    crate::lowered::instruction::Instruction::AtomicExchangeAnd(exchange_and) => {
+                        // %rax = exchange or %regA, (%regB)
+                        //
+                        // CAUTION: %regA == %rax is possible
+                        //
+                        // push %regTMP0
+                        // push %regTMP1
+                        // mov %regA, %regTMP0
+                        // mov (%regB), %rax
+                        // 1:
+                        // mov %regTMP0, %regTMP1
+                        // and %rax, %regTMP1
+                        // lock cmpxchg (%regB), %regTMP1
+                        // jne 1b
+                        // 2:
+                        // push %regTMP1
+                        // pop %regTMP0
+
+                        let mut tmp_regs = [
+                            (LirPhysRegister::R8, true),
+                            (LirPhysRegister::R9, true),
+                            (LirPhysRegister::R10, true),
+                            (LirPhysRegister::R11, true),
+                            (LirPhysRegister::R12, true),
+                            (LirPhysRegister::R13, true),
+                            (LirPhysRegister::R14, true),
+                            (LirPhysRegister::R15, true),
+                            (LirPhysRegister::RDI, true),
+                            (LirPhysRegister::RSI, true),
+                            (LirPhysRegister::RBX, true),
+                            (LirPhysRegister::RCX, true),
+                            (LirPhysRegister::RDX, true),
+                        ];
+
+                        let target = exchange_and.get_target();
+                        match target {
+                            LirOperand::Immediate(_) => { /* Nothing to do here! */ }
+                            LirOperand::PhysicalRegister(phys_reg) => {
+                                if let Some((_, in_use)) = tmp_regs
+                                    .iter_mut()
+                                    .find(|(other, _)| LirPhysRegister::in_group(*phys_reg, *other))
+                                {
+                                    *in_use = false;
+                                }
+                            }
+                            _ => panic!(),
+                        }
+
+                        let src = exchange_and.get_src();
+                        match src {
+                            LirOperand::PhysicalRegisterIndirect(LirPhysRegisterIndirect {
+                                phys_reg,
+                                ..
+                            }) => {
+                                if let Some((_, in_use)) = tmp_regs
+                                    .iter_mut()
+                                    .find(|(other, _)| LirPhysRegister::in_group(*phys_reg, *other))
+                                {
+                                    *in_use = false;
+                                }
+                            }
+                            _ => panic!(),
+                        }
+
+                        let dst = exchange_and.get_dst();
+                        assert!(
+                            matches!(dst, LirOperand::PhysicalRegister(reg) if LirPhysRegister::in_group(*reg, LirPhysRegister::RAX))
+                        );
+
+                        let size = src.try_size().unwrap();
+                        let (tmp_reg_0, in_use) =
+                            tmp_regs.iter_mut().find(|(_, in_use)| *in_use).unwrap();
+                        *in_use = false;
+                        let tmp_reg_0 = tmp_reg_0.resize(size);
+
+                        let (tmp_reg_1, in_use) =
+                            tmp_regs.iter_mut().find(|(_, in_use)| *in_use).unwrap();
+                        *in_use = false;
+                        let tmp_reg_1 = tmp_reg_1.resize(size);
+
+                        let target = Self::assemble_lir_operand(&mut state, compiler_state, target);
+                        let src = Self::assemble_lir_operand(&mut state, compiler_state, src);
+                        let dst = Self::assemble_lir_operand(&mut state, compiler_state, dst);
+                        let tmp_reg_0 = Self::assemble_static_lir_phys_reg(&tmp_reg_0);
+                        let tmp_reg_1 = Self::assemble_static_lir_phys_reg(&tmp_reg_1);
+                        let tmp_0 = AsmOperand::Register(tmp_reg_0);
+                        let tmp_1 = AsmOperand::Register(tmp_reg_1);
+
+                        // push %regTMP0
+                        let asm_push = AsmInstruction::Push(AsmPush::new(AsmOperand::Register(
+                            tmp_reg_0.resize(arch::WORD_SIZE),
+                        )));
+                        asm_basic_block.append_instruction(asm_push);
+
+                        // push %regTMP1
+                        let asm_push = AsmInstruction::Push(AsmPush::new(AsmOperand::Register(
+                            tmp_reg_1.resize(arch::WORD_SIZE),
+                        )));
+                        asm_basic_block.append_instruction(asm_push);
+
+                        // mov %regA, %regTMP
+                        let asm_mov = AsmInstruction::Mov(AsmMov::new(target, tmp_0.clone()));
+                        asm_basic_block.append_instruction(asm_mov);
+
+                        // mov (%regB), %rax
+                        let asm_mov = AsmInstruction::Mov(AsmMov::new(src.clone(), dst.clone()));
+                        asm_basic_block.append_instruction(asm_mov);
+
+                        // 1:
+                        let mut old_asm_basic_block = AsmBasicBlock::new();
+                        mem::swap(&mut asm_basic_block, &mut old_asm_basic_block);
+                        asm_function.append_basic_block(old_asm_basic_block);
+                        let label = Self::allocate_label();
+                        asm_basic_block.append_instruction(AsmInstruction::Label(label.clone()));
+
+                        #[cfg(feature = "spectrev1-mitigation")]
+                        {
+                            if compiler_state.is_spectrev1_mitigation_enabled() {
+                                let asm_lfence = AsmInstruction::LFence(AsmLFence::new());
+                                asm_basic_block.append_instruction(asm_lfence);
+                            }
+                        }
+
+                        // mov %regTMP0, %regTMP1
+                        let asm_mov =
+                            AsmInstruction::Mov(AsmMov::new(tmp_0.clone(), tmp_1.clone()));
+                        asm_basic_block.append_instruction(asm_mov);
+
+                        // and %rax, %regTMP1
+                        let asm_and = AsmInstruction::And(AsmAnd::new(dst.clone(), tmp_1.clone()));
+                        asm_basic_block.append_instruction(asm_and);
+
+                        // lock cmpxchg (%regB), %regTMP1
+                        let asm_cmpxchg = AsmInstruction::CmpXChg(AsmCmpXchg::new_with_prefix(
+                            src,
+                            tmp_1,
+                            AsmPrefix::Lock,
+                        ));
+                        asm_basic_block.append_instruction(asm_cmpxchg);
+
+                        // jne 1b
+                        let asm_jmp = AsmInstruction::Jmp(AsmJmp::new(
+                            AsmOperand::Label(label),
+                            Some(AsmCondition::NE),
+                        ));
+                        asm_basic_block.append_instruction(asm_jmp);
+
+                        // 2:
+                        let mut old_asm_basic_block = AsmBasicBlock::new();
+                        mem::swap(&mut asm_basic_block, &mut old_asm_basic_block);
+                        asm_function.append_basic_block(old_asm_basic_block);
+                        let label = Self::allocate_label();
+                        asm_basic_block.append_instruction(AsmInstruction::Label(label.clone()));
+
+                        #[cfg(feature = "spectrev1-mitigation")]
+                        {
+                            if compiler_state.is_spectrev1_mitigation_enabled() {
+                                let asm_lfence = AsmInstruction::LFence(AsmLFence::new());
+                                asm_basic_block.append_instruction(asm_lfence);
+                            }
+                        }
+
+                        // pop %regTMP1
+                        let asm_pop = AsmInstruction::Pop(AsmPop::new(AsmOperand::Register(
+                            tmp_reg_1.resize(arch::WORD_SIZE),
+                        )));
+                        asm_basic_block.append_instruction(asm_pop);
+
+                        // pop %regTMP0
+                        let asm_pop = AsmInstruction::Pop(AsmPop::new(AsmOperand::Register(
+                            tmp_reg_0.resize(arch::WORD_SIZE),
+                        )));
+                        asm_basic_block.append_instruction(asm_pop);
+                    }
                     crate::lowered::instruction::Instruction::AtomicExchangeOr(exchange_or) => {
                         // %rax = exchange or %regA, (%regB)
                         //
