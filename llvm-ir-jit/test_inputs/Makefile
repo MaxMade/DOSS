@@ -74,6 +74,8 @@ C_SRCS = \
 	\
 	var_args \
 	var_args_stack_alignment \
+	\
+	static_call
 
 LL_SRCS = \
 	main_spilling
