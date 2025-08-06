@@ -6,7 +6,7 @@ use crate::assembly::instruction::Instruction;
 use crate::assembly::jmp::Jmp;
 use crate::assembly::operand::Operand;
 use crate::compiler::compiler::Compiler;
-use crate::compiler::compiler::CompilerFnState;
+use crate::compiler::compiler::CompilerState;
 use crate::compiler::symbol::SymbolID;
 
 use crate::passes::pass::Pass;
@@ -58,7 +58,8 @@ impl PostSimplificationPass {
         }
     }
 
-    fn optimize_flow_of_control(&self, function: &mut Function) {
+    fn chain_jumps(&self, function: &mut Function) {
+        // Implement jmp thread
         let num_basic_blocks = function.basic_blocks().len();
         for idx in 0..num_basic_blocks {
             let mut label = None;
@@ -138,7 +139,7 @@ impl Pass for PostSimplificationPass {
         &self,
         target: SymbolID,
         compiler: &Compiler,
-        compiler_state: &mut CompilerFnState,
+        compiler_state: &mut CompilerState,
     ) -> Result<SymbolID, PassError> {
         // Find function associated with target
         let symbol = compiler.symbols.get_by_id(target);
@@ -160,7 +161,7 @@ impl Pass for PostSimplificationPass {
         self.eliminate_redundant_loads_stores(&mut function);
 
         log::trace!("Optimize flow of control");
-        self.optimize_flow_of_control(&mut function);
+        self.chain_jumps(&mut function);
 
         // Re-add function
         compiler_state.set_assembly_function(function);

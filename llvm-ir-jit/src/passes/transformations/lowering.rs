@@ -3,10 +3,11 @@
 use alloc::boxed::Box;
 use alloc::collections::BTreeMap;
 use alloc::vec::Vec;
+use llvm_ir_parser::bitcode::program_counter::ProgramCounter;
 
 use crate::arch::arch;
 use crate::compiler::compiler::Compiler;
-use crate::compiler::compiler::CompilerFnState;
+use crate::compiler::compiler::CompilerState;
 use crate::compiler::symbol::SymbolID;
 use crate::debug::location::Location as DebugLocation;
 use crate::debug::state::Seed as DebugInfoSeed;
@@ -24,6 +25,7 @@ use crate::lowered::atomics::Load as AtomicLoad;
 use crate::lowered::atomics::Ordering as LirOrdering;
 use crate::lowered::atomics::Store as LirAtomicStore;
 use crate::lowered::call::Call as LirCall;
+use crate::lowered::call::StaticCallSource;
 use crate::lowered::cmp::Cmp as LirCmp;
 use crate::lowered::div::SDiv as LirSDiv;
 use crate::lowered::div::UDiv as LirUDiv;
@@ -99,7 +101,7 @@ impl LoweringPass {
     fn resolve_operand(
         state: &mut State,
         compiler: &Compiler,
-        compiler_state: &CompilerFnState,
+        compiler_state: &CompilerState,
         operand: LLVMOperand,
         lir_function: &mut LirFunction,
     ) -> LirOperand {
@@ -177,7 +179,7 @@ impl LoweringPass {
     fn resolve_function(
         state: &mut State,
         compiler: &Compiler,
-        compiler_state: &CompilerFnState,
+        compiler_state: &CompilerState,
         llvm_function: LLVMFunctionRef,
         lir_function: &mut LirFunction,
     ) -> LirOperand {
@@ -212,7 +214,7 @@ impl LoweringPass {
     fn resolve_global_variable(
         state: &mut State,
         compiler: &Compiler,
-        compiler_state: &CompilerFnState,
+        compiler_state: &CompilerState,
         global_var: LLVMGlobalVariableRef,
         lir_function: &mut LirFunction,
     ) -> LirOperand {
@@ -250,7 +252,7 @@ impl LoweringPass {
     fn resolve_local_variable(
         state: &mut State,
         compiler: &Compiler,
-        compiler_state: &CompilerFnState,
+        compiler_state: &CompilerState,
         local_var: LLVMLocalVariableRef,
         lir_function: &mut LirFunction,
     ) -> LirOperand {
@@ -526,7 +528,7 @@ impl LoweringPass {
     fn resolve_constant(
         state: &mut State,
         compiler: &Compiler,
-        compiler_state: &CompilerFnState,
+        compiler_state: &CompilerState,
         constant: LLVMConstantRef,
         lir_function: &mut LirFunction,
     ) -> LirOperand {
@@ -729,7 +731,7 @@ impl LoweringPass {
     fn resolve_gep(
         state: &mut State,
         compiler: &Compiler,
-        compiler_state: &CompilerFnState,
+        compiler_state: &CompilerState,
         lir_function: &mut LirFunction,
         base_ty: LLVMTypeRef,
         src_operand: LLVMOperand,
@@ -1172,7 +1174,7 @@ impl LoweringPass {
     fn resolve_metadata_location(
         state: &mut State,
         compiler: &Compiler,
-        compiler_state: &CompilerFnState,
+        compiler_state: &CompilerState,
         metadata: LLVMMetadataRef,
     ) -> DebugLocation {
         let _ = compiler_state;
@@ -1321,12 +1323,12 @@ impl LoweringPass {
 }
 
 impl Pass for LoweringPass {
-    fn pass_identifiers(&self) -> &[crate::passes::pass::PassIdentifier] {
+    fn pass_identifiers(&self) -> &[PassIdentifier] {
         &[PassIdentifier::Lowering]
     }
 
-    fn required_passes(&self) -> &[crate::passes::pass::PassIdentifier] {
-        &[]
+    fn required_passes(&self) -> &[PassIdentifier] {
+        &[PassIdentifier::StaticCallPre]
     }
 
     fn invalidated_passes(&self) -> &[PassIdentifier] {
@@ -1337,7 +1339,7 @@ impl Pass for LoweringPass {
         &self,
         target: SymbolID,
         compiler: &Compiler,
-        compiler_state: &mut CompilerFnState,
+        compiler_state: &mut CompilerState,
     ) -> Result<SymbolID, PassError> {
         // Find function associated with target
         let symbol = compiler.symbols.get_by_id(target);
@@ -1416,6 +1418,12 @@ impl Pass for LoweringPass {
         );
         let jmp = LirInstruction::Jmp(LirJmp::new_unconditional(label));
         lir_function.append_instruction(jmp);
+
+        // Prepare processing of static call information
+        let old_static_call_info = compiler_state.static_call_info();
+        assert!(old_static_call_info
+            .as_slice()
+            .is_sorted_by(|a, b| a.pc() < b.pc()));
 
         //
         // Step 2: Lower instructions
@@ -1766,8 +1774,30 @@ impl Pass for LoweringPass {
                             _ => Self::resolve_operand(&mut state, compiler, compiler_state, instruction.func.clone(), &mut lir_function),
                         };
 
+                        // Update static call information
+                        let mut call = LirCall::new(parameters.into_iter(), target, dst_tmp.clone());
+
+                        if let Ok(index) = old_static_call_info.as_slice().binary_search_by(|info| info.pc().cmp(&instruction.get_pc())) {
+                            let old = &old_static_call_info.as_slice()[index];
+
+                            // Find associated parameter
+                            let llvm_parameter = old.source();
+                            let lir_parameter = match lir_function.virt_parameter_iter()
+                                .zip(llvm_function.parameters.iter())
+                                .find(|(_, parameter)| **parameter == llvm_parameter) {
+                                Some((Some(virt_reg), _)) => virt_reg.clone(),
+                                _ => panic!(),
+                            };
+                            let base_offset = old.base_offset();
+                            let callback_offset = old.callback_offset();
+
+                            let new = StaticCallSource::new(lir_parameter, base_offset, callback_offset);
+                            call.set_static_call_info(Some(new));
+                        };
+
+
                         // Generate call instruction
-                        let mut call = LirInstruction::Call(LirCall::new(parameters.into_iter(), target, dst_tmp.clone()));
+                        let mut call = LirInstruction::Call(call);
                         log::trace!(
                             "Lowered '{}' to '{}'",
                             instruction,

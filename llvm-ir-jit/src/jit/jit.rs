@@ -12,23 +12,25 @@ use alloc::format;
 use alloc::string::String;
 
 use crate::arch::arch;
+use crate::assembler::assembler::Assembler;
+use crate::assembler::assembler::AssemblerError;
+use crate::assembler::relocation::RelocationType;
+use crate::assembler::relocation::RelocationWidth;
+use crate::assembler::state::State;
 use crate::assembly::function::Function;
 use crate::compiler::compiler::Compiler;
+use crate::compiler::compiler::CompilerState;
 use crate::compiler::symbol::SymbolID;
 use crate::compiler::symbol::SymbolType;
+use crate::compiler::symbol::Symbols;
 use crate::debug::gdb::GDBInterface;
 use crate::jit::allocator::Allocator;
 use crate::jit::allocator::ExecutableBuffer;
 use crate::jit::allocator::ReadOnlyBuffer;
 use crate::jit::allocator::WritableBuffer;
-use crate::jit::assembler::Assembler;
-use crate::jit::assembler::AssemblerError;
 use crate::jit::callbacks::Callbacks;
 use crate::jit::gfp::Entry as GFPEntry;
 use crate::jit::gfp::State as GFPState;
-use crate::jit::relocation::RelocationType;
-use crate::jit::relocation::RelocationWidth;
-use crate::jit::state::State;
 use crate::utils::addr::Address;
 use crate::utils::ticketlock::TicketLock;
 
@@ -67,18 +69,28 @@ impl Error for JITError {
 
 /// Just-in-Time Variant of [`Compiler`].
 pub struct JIT<CBs: Callbacks, Alloc: Allocator> {
+    /// Underlying compiler
     compiler: Compiler,
 
+    /// `Buffer` [`Allocator`]
     allocator: Alloc,
 
-    symbols: TicketLock<BTreeMap<SymbolID, Address<c_void>>>,
+    /// JIT-specific symbols (e.g., instrumentation results)
+    symbols: TicketLock<Symbols>,
 
+    /// Global Symbol Table
+    symbol_table: TicketLock<BTreeMap<SymbolID, Address<c_void>>>,
+
+    /// Global Function Pointer Table
     gfp: TicketLock<BTreeMap<SymbolID, GFPEntry>>,
 
+    /// `Buffer` for Global Sybmols
     global_symbols: TicketLock<BTreeMap<SymbolID, WritableBuffer>>,
 
+    /// `Buffer` for Constant Global Sybmols
     const_global_symbols: TicketLock<BTreeMap<SymbolID, ReadOnlyBuffer>>,
 
+    /// GDB Interface
     gdb_interface: TicketLock<GDBInterface>,
 
     phantom: PhantomData<CBs>,
@@ -90,7 +102,7 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
         if cfg!(feature = "std") {
             for (identifier, addr) in crate::env::libc::SYMBOLS.iter() {
                 if let Some(symbol) = self.compiler.symbols.get_by_identifier(identifier) {
-                    self.symbols
+                    self.symbol_table
                         .get_mut()
                         .insert(symbol.id(), Address::new(*addr as *mut c_void));
                 }
@@ -225,7 +237,7 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
             let trampoline = self.allocator.promote_executable(trampoline);
             entry.set_trampoline(trampoline);
 
-            self.symbols.get_mut().insert(symbol.id(), addr.into());
+            self.symbol_table.get_mut().insert(symbol.id(), addr.into());
         }
 
         Ok(())
@@ -277,7 +289,7 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
                 },
             };
 
-            self.symbols.get_mut().insert(symbol.id(), addr.into());
+            self.symbol_table.get_mut().insert(symbol.id(), addr.into());
         }
         for symbol in self.compiler.symbols.iter() {
             // Skip every external symbol
@@ -315,7 +327,12 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
                     }
                 };
 
-                let mut addr = self.symbols.get_mut().get(&symbol_id).unwrap().as_ptr() as i64;
+                let mut addr = self
+                    .symbol_table
+                    .get_mut()
+                    .get(&symbol_id)
+                    .unwrap()
+                    .as_ptr() as i64;
                 addr += addend;
                 let buffer = state.buffer_mut();
                 buffer[offset..offset + arch::WORD_SIZE].copy_from_slice(&addr.to_le_bytes());
@@ -389,7 +406,9 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
             let offset = relocation.get_instruction_offset() + relocation.get_offset();
 
             let target = match relocation.get_ty() {
-                RelocationType::Symbol(symbol_id) => *self.symbols.lock().get(symbol_id).unwrap(),
+                RelocationType::Symbol(symbol_id) => {
+                    *self.symbol_table.lock().get(symbol_id).unwrap()
+                }
                 RelocationType::Label(label) => {
                     let offset = state.label(label).unwrap();
                     addr.byte_add(offset)
@@ -453,6 +472,58 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
         Ok(buffer)
     }
 
+    fn static_call(&self, state: &CompilerState) -> Result<(), JITError> {
+        if let Some(results) = state.static_call_results() {
+            for result in results.iter() {
+                let tmp_symbol = result.symbol();
+                let symbol = self
+                    .symbols
+                    .cs(|symbols| symbols.promote_temporary(tmp_symbol.clone()));
+
+                let size = symbol.size();
+                let alignment = symbol.alignment();
+                let constant = symbol.constant();
+                let layout = Layout::from_size_align(size, alignment).unwrap();
+                let addr = match constant {
+                    true => match self.allocator.allocate_read_only_buffer(layout) {
+                        Ok(mut buffer) => {
+                            buffer.fill(&[0]);
+                            let buffer = self.allocator.promote_read_only(buffer);
+                            let addr = buffer.get_start();
+                            self.const_global_symbols
+                                .cs(|symbols| symbols.insert(symbol.id(), buffer));
+                            addr
+                        }
+                        Err(error) => {
+                            log::error!("Unable to allocate buffer for {}: {}", symbol, error);
+                            return Err(JITError::AssemblerError(error));
+                        }
+                    },
+                    false => match self.allocator.allocate_read_write_buffer(layout) {
+                        Ok(mut buffer) => {
+                            buffer.fill(&[0]);
+                            let addr = buffer.get_start();
+                            self.global_symbols
+                                .cs(|symbols| symbols.insert(symbol.id(), buffer));
+                            addr
+                        }
+                        Err(error) => {
+                            log::error!("Unable to allocate buffer for {}: {}", symbol, error);
+                            return Err(JITError::AssemblerError(error));
+                        }
+                    },
+                };
+
+                let prev = self
+                    .symbol_table
+                    .cs(|symbol_table| symbol_table.insert(symbol.id(), addr.into()));
+                assert!(prev.is_none());
+            }
+        }
+
+        Ok(())
+    }
+
     /// Low-level wrapper for [`compile`] routine of [`JIT`].
     ///
     /// # Safety
@@ -508,7 +579,14 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
             }
         };
 
-        // TODO: Re-use analysis results?
+        // Handle static call results
+        if let Err(error) = jit.static_call(&state) {
+            panic!(
+                "Unable to process static call \"{}\": {}",
+                symbol.identifier(),
+                error
+            );
+        }
 
         // Assemble function
         let buffer = match jit.assemble(state.assembly_function()) {
@@ -523,7 +601,7 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
         };
 
         // Add symbol
-        jit.symbols.cs(|symbols| {
+        jit.symbol_table.cs(|symbols| {
             symbols.insert(target, buffer.get_start().into());
         });
 
@@ -598,7 +676,7 @@ pub mod userspace {
                 return Err(error);
             }
         };
-        let main_ptr = *jit.symbols.lock().get(&main.id()).unwrap();
+        let main_ptr = *jit.symbol_table.lock().get(&main.id()).unwrap();
         let main: fn(core::ffi::c_int, *mut c_void) -> core::ffi::c_int =
             unsafe { core::mem::transmute(main_ptr.as_ptr()) };
 
@@ -650,7 +728,8 @@ pub mod userspace {
                 let jit = jit.write(JIT {
                     compiler,
                     allocator,
-                    symbols: TicketLock::new(BTreeMap::new()),
+                    symbols: TicketLock::new(Symbols::new()),
+                    symbol_table: TicketLock::new(BTreeMap::new()),
                     gfp: TicketLock::new(BTreeMap::new()),
                     global_symbols: TicketLock::new(BTreeMap::new()),
                     const_global_symbols: TicketLock::new(BTreeMap::new()),
@@ -693,7 +772,8 @@ pub mod userspace {
         let mut jit = UserspaceJIT {
             compiler,
             allocator,
-            symbols: TicketLock::new(BTreeMap::new()),
+            symbols: TicketLock::new(Symbols::new()),
+            symbol_table: TicketLock::new(BTreeMap::new()),
             gfp: TicketLock::new(BTreeMap::new()),
             global_symbols: TicketLock::new(BTreeMap::new()),
             const_global_symbols: TicketLock::new(BTreeMap::new()),

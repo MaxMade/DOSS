@@ -11,7 +11,7 @@ use core::fmt::Debug;
 use core::fmt::Display;
 
 use crate::compiler::compiler::Compiler;
-use crate::compiler::compiler::CompilerFnState;
+use crate::compiler::compiler::CompilerState;
 use crate::compiler::symbol::SymbolID;
 
 /// Abstraction of a pass.
@@ -44,7 +44,7 @@ pub trait Pass {
         &self,
         target: SymbolID,
         compiler: &Compiler,
-        compiler_state: &mut CompilerFnState,
+        compiler_state: &mut CompilerState,
     ) -> Result<SymbolID, PassError>;
 }
 
@@ -57,6 +57,10 @@ impl PartialEq for dyn Pass {
 /// Unique identifier for each transformation pass.
 #[derive(Debug, Clone, Copy, Eq, PartialEq, Ord, PartialOrd)]
 pub enum PassIdentifier {
+    /// Analysis pass to identify potential static calls.
+    StaticCallPre,
+    /// Transformation pass to inline potential static calls.
+    StaticCallPost,
     /// Transformation pass to lower LLVM IR to internal intermediate representation.
     Lowering,
     /// Transformation pass for early simplications targeting lowered intermediate representation.
@@ -92,6 +96,8 @@ pub enum PassIdentifier {
 impl Display for PassIdentifier {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
+            PassIdentifier::StaticCallPre => write!(f, "Static Call Analysis"),
+            PassIdentifier::StaticCallPost => write!(f, "Static Call Transformation"),
             PassIdentifier::Lowering => write!(f, "Lowering Transformation"),
             PassIdentifier::PreSimplification => write!(f, "Pre-Simplications"),
             PassIdentifier::PostSimplification => write!(f, "Post-Simplications"),
