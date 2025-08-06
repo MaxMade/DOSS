@@ -10,6 +10,7 @@ use crate::assembly::instruction::AssemblyInstruction;
 use crate::assembly::instruction::Prefix;
 use crate::assembly::status_flags::StatusFlags;
 use crate::compiler::symbol::Symbol;
+use crate::compiler::symbol::TemporarySymbol;
 use crate::debug::location::Location;
 
 /// Generic abstraction
@@ -722,6 +723,7 @@ pub struct Memory {
     pub(crate) size: usize,
     pub(crate) base: Option<Register>,
     pub(crate) symbol: Option<Symbol>,
+    pub(crate) tmp_symbol: Option<TemporarySymbol>,
     pub(crate) index: Option<Register>,
     pub(crate) scale: Option<Scale>,
     pub(crate) displacement: Option<Immediate>,
@@ -759,6 +761,20 @@ impl Memory {
             size,
             base: None,
             symbol: Some(symbol),
+            tmp_symbol: None,
+            index: None,
+            scale: None,
+            displacement: None,
+        }
+    }
+
+    /// Get [`Memory`] operand for e.g. `mov %eax, foo(%rip)`.
+    pub fn tmp_symbol(size: usize, tmp_symbol: TemporarySymbol) -> Memory {
+        Self {
+            size,
+            base: None,
+            symbol: None,
+            tmp_symbol: Some(tmp_symbol),
             index: None,
             scale: None,
             displacement: None,
@@ -771,6 +787,7 @@ impl Memory {
             size,
             base: None,
             symbol: Some(symbol),
+            tmp_symbol: None,
             index: None,
             scale: None,
             displacement: Some(displacement),
@@ -783,6 +800,7 @@ impl Memory {
             size,
             base: None,
             symbol: None,
+            tmp_symbol: None,
             index: None,
             scale: None,
             displacement: Some(Self::fixup_displacement(displacement)),
@@ -795,6 +813,7 @@ impl Memory {
             size,
             base: Some(base),
             symbol: None,
+            tmp_symbol: None,
             index: None,
             scale: None,
             displacement: None,
@@ -807,6 +826,7 @@ impl Memory {
             size,
             base: Some(base),
             symbol: None,
+            tmp_symbol: None,
             index: Some(index),
             scale: Some(Scale::Scale1),
             displacement: None,
@@ -819,6 +839,7 @@ impl Memory {
             size,
             base: Some(base),
             symbol: None,
+            tmp_symbol: None,
             index: None,
             scale: Some(Scale::Scale1),
             displacement: Some(Self::fixup_displacement(displacement)),
@@ -836,6 +857,7 @@ impl Memory {
             size,
             base: Some(base),
             symbol: None,
+            tmp_symbol: None,
             index: Some(index),
             scale: Some(Scale::Scale1),
             displacement: Some(Self::fixup_displacement(displacement)),
@@ -848,6 +870,7 @@ impl Memory {
             size,
             base: Some(base),
             symbol: None,
+            tmp_symbol: None,
             index: Some(index),
             scale: Some(scale),
             displacement: None,
@@ -865,6 +888,7 @@ impl Memory {
             size,
             base: None,
             symbol: None,
+            tmp_symbol: None,
             index: Some(index),
             scale: Some(scale),
             displacement: Some(Self::fixup_displacement(displacement)),
@@ -883,6 +907,7 @@ impl Memory {
             size,
             base: Some(base),
             symbol: None,
+            tmp_symbol: None,
             index: Some(index),
             scale: Some(scale),
             displacement: Some(Self::fixup_displacement(displacement)),
@@ -899,6 +924,10 @@ impl Display for Memory {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         if let Some(symbol) = &self.symbol {
             write!(f, "{}", symbol)?;
+        }
+
+        if let Some(tmp_symbol) = &self.tmp_symbol {
+            write!(f, "{}", tmp_symbol)?;
         }
 
         if let Some(displacement) = self.displacement {
@@ -919,6 +948,11 @@ impl Display for Memory {
                 write!(f, ", ")?;
             }
         } else if let Some(_) = &self.symbol {
+            write!(f, "%rip")?;
+            if self.index.is_some() || self.scale.is_some() {
+                write!(f, ", ")?;
+            }
+        } else if let Some(_) = &self.tmp_symbol {
             write!(f, "%rip")?;
             if self.index.is_some() || self.scale.is_some() {
                 write!(f, ", ")?;
@@ -1019,6 +1053,8 @@ pub enum Operand {
     Label(Label),
     /// Symbol operand
     Symbol(Symbol),
+    /// Temporary symbol operand
+    TemporarySymbol(TemporarySymbol),
     /// Blob Pseudo-Operand.
     Blob(Vec<Operand>),
     /// Null Pseudo-Operand.
@@ -1071,6 +1107,7 @@ impl Display for Operand {
             Operand::Memory(memory) => write!(f, "{}", memory),
             Operand::Label(label) => write!(f, "{}", label),
             Operand::Symbol(symbol) => write!(f, "{}", symbol),
+            Operand::TemporarySymbol(symbol) => write!(f, "{}", symbol),
             Operand::Blob(operands) => {
                 write!(f, "[")?;
                 let len = operands.len();
@@ -1116,6 +1153,7 @@ impl SizedOperand for Operand {
             Operand::Memory(operand) => operand.size(),
             Operand::Label(operand) => operand.size(),
             Operand::Symbol(symbol) => symbol.size(),
+            Operand::TemporarySymbol(symbol) => symbol.size(),
             Operand::Blob(operands) => operands.iter().map(|operand| operand.size()).sum(),
             Operand::Null(size) => *size,
             Operand::String(string) => string.len(),

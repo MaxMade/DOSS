@@ -59,7 +59,7 @@ impl Display for Cmp {
         write!(
             f,
             "cmp{} {}, {}",
-            Operand::binary_instruction_suffix(&self.left_src, &self.left_src),
+            Operand::binary_instruction_suffix(&self.right_src, &self.left_src),
             self.right_src,
             self.left_src,
         )

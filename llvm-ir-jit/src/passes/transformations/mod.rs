@@ -7,6 +7,4 @@ pub mod linear_scan;
 pub mod lowering;
 pub mod post_simplifications;
 pub mod pre_simplifications;
-
-#[cfg(feature = "std")]
-pub mod assembly;
+pub mod static_call;

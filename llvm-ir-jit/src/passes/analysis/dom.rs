@@ -6,7 +6,7 @@ use alloc::collections::BTreeMap;
 use alloc::collections::BTreeSet;
 
 use crate::compiler::compiler::Compiler;
-use crate::compiler::compiler::CompilerFnState;
+use crate::compiler::compiler::CompilerState;
 use crate::compiler::symbol::SymbolID;
 
 use crate::lowered::basic_block::BasicBlockID;
@@ -73,7 +73,7 @@ impl Pass for DomTreePass {
         &self,
         target: SymbolID,
         compiler: &Compiler,
-        compiler_state: &mut CompilerFnState,
+        compiler_state: &mut CompilerState,
     ) -> Result<SymbolID, PassError> {
         // Find function associated with target
         let symbol = compiler.symbols.get_by_id(target);

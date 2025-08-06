@@ -1,11 +1,13 @@
 //! x86_64 Assembler
 
+use core::borrow::Borrow;
 use core::error::Error;
 use core::ffi::c_void;
 use core::fmt::Debug;
 use core::fmt::Display;
 
 use alloc::collections::btree_map::BTreeMap;
+use alloc::collections::btree_set::BTreeSet;
 use zydis::ffi::OperandMemory as ZydisMemory;
 use zydis::EncoderOperand as ZydisOperand;
 use zydis::EncoderRequest as ZydisEncoderRequest;
@@ -13,6 +15,10 @@ use zydis::Mnemonic as ZydisMnemonic;
 use zydis::Register as ZydisRegister;
 
 use crate::arch::arch;
+use crate::assembler::relocation::Relocation;
+use crate::assembler::relocation::RelocationType;
+use crate::assembler::relocation::RelocationWidth;
+use crate::assembler::state::State;
 use crate::assembly::add::Add;
 use crate::assembly::and::And;
 use crate::assembly::bsf::BSF;
@@ -68,11 +74,8 @@ use crate::compiler::compiler::Compiler;
 use crate::compiler::elf::ELF64Rela;
 use crate::compiler::elf::Section;
 use crate::compiler::elf::ELF;
+use crate::compiler::symbol::SymbolID;
 use crate::jit::prefix::Prefix;
-use crate::jit::relocation::Relocation;
-use crate::jit::relocation::RelocationType;
-use crate::jit::relocation::RelocationWidth;
-use crate::jit::state::State;
 
 /// [`Assembler](crate:assembler] specific [`Error`]s.
 #[derive(Debug, Clone, Copy, Eq, PartialEq)]
@@ -184,247 +187,6 @@ impl Assembler {
         }
     }
 
-    /// Assemble all [`GlobalVariable`]s and add them to the [`ELF`].
-    pub fn global_variables<'b, Iter: Iterator<Item = &'b GlobalVariable>>(
-        compiler: &'b Compiler,
-        global_vars: Iter,
-        elf: &mut ELF,
-    ) {
-        let mut alignment_data = 1;
-        let mut state_data = State::new();
-
-        let mut alignment_bss = 1;
-        let mut state_bss = State::new();
-
-        let mut alignment_rodata = 1;
-        let mut state_rodata = State::new();
-
-        for global_var in global_vars {
-            // Skip all external global variables
-            if global_var.external() {
-                continue;
-            }
-            let alignment = global_var.alignment();
-
-            // Process .rodata
-            let (state, section) = if global_var.constant() {
-                // Found .rodata
-                alignment_rodata = usize::max(alignment_rodata, alignment);
-                (&mut state_rodata, Section::RODATA)
-            } else if matches!(global_var.initializer(), Operand::Null(_)) {
-                // Found .bss
-                alignment_bss = usize::max(alignment_bss, alignment);
-                (&mut state_bss, Section::BSS)
-            } else {
-                // Found .data
-                alignment_data = usize::max(alignment_data, alignment);
-                (&mut state_data, Section::DATA)
-            };
-
-            // Align symbol
-            let offset = state.buffer_len() % alignment;
-            if offset != 0 {
-                let padding = alignment - offset;
-                for _ in 0..padding {
-                    state.buffer_add(&[0x00]);
-                }
-            }
-
-            // Process function
-            let start = state.buffer_len();
-            Self::assemble_initializer(state, global_var.initializer());
-            let end = state.buffer_len();
-            let size = end - start;
-
-            // Add symbol to ELF
-            elf.add_global_symbol(
-                global_var.identifier(),
-                global_var.global(),
-                section,
-                start as _,
-                size,
-            );
-        }
-
-        const DATA_IDX: usize = 0;
-        const BSS_IDX: usize = 1;
-        const RODATA_IDX: usize = 2;
-        let mut states = [state_data, state_bss, state_rodata];
-
-        for (i, state) in states.iter_mut().enumerate() {
-            state.try_resolve(|_, relocation| {
-                assert!(relocation.get_instruction_offset() == 0);
-                assert!(relocation.get_instruction_len() == 0);
-                let offset = relocation.get_offset();
-                let addend = relocation.get_addend();
-
-                match relocation.get_ty() {
-                    RelocationType::Label(label) => panic!(
-                        "Unsupported reference in initializer of global variable: {}",
-                        label
-                    ),
-                    RelocationType::Symbol(target) => {
-                        let target = compiler.symbols.get_by_id(*target);
-
-                        let info = ELF64Rela::R_X86_64_64;
-                        let elf64rela = ELF64Rela {
-                            r_offset: offset as _,
-                            r_info: info as _,
-                            r_addend: addend as _,
-                        };
-
-                        match i {
-                            DATA_IDX => elf.add_data_relocation(&target, elf64rela),
-                            BSS_IDX => elf.add_bss_relocation(&target, elf64rela),
-                            RODATA_IDX => elf.add_rodata_relocation(&target, elf64rela),
-                            _ => panic!(),
-                        };
-                    }
-                };
-
-                true
-            });
-        }
-
-        // Add .data section
-        elf.add_data_section(states[DATA_IDX].buffer(), alignment_data);
-
-        // Add .bss section
-        elf.add_bss_section(states[BSS_IDX].buffer(), alignment_bss);
-
-        // Add .rodata section
-        elf.add_rodata_section(states[RODATA_IDX].buffer(), alignment_rodata);
-    }
-
-    /// Assemble [`Function`] and add it to the [`ELF`].
-    pub fn functions<'b, Iter: Iterator<Item = &'b Function>>(
-        compiler: &'b Compiler,
-        functions: Iter,
-        elf: &mut ELF,
-    ) {
-        // Process functions
-        let mut state = State::new();
-        let mut symbol_map = BTreeMap::new();
-        let mut alignment_text = 1;
-        for function in functions {
-            // Align symbol
-            let symbol = function.symbol();
-            let alignment = symbol.alignment();
-            alignment_text = usize::max(alignment_text, alignment);
-            let offset = state.buffer_len() % alignment;
-            if offset != 0 {
-                let padding = alignment - offset;
-                for _ in 0..padding {
-                    state.buffer_add(&[0x00]);
-                }
-            }
-
-            // Process function
-            let start = state.buffer_len();
-            Self::function(&mut state, function);
-            let end = state.buffer_len();
-            let size = end - start;
-
-            // Add symbol to ELF
-            elf.add_function(
-                symbol.identifier(),
-                symbol.global(),
-                start as *const c_void,
-                size,
-            );
-
-            // Add to internal symbol map
-            symbol_map.insert(symbol.id(), start);
-        }
-
-        // Resolve relocations
-        state.try_resolve(|state, relocation| {
-            let instruction_offset = relocation.get_instruction_offset();
-            let instruction_len = relocation.get_instruction_len();
-            let base = instruction_offset + instruction_len;
-            let addend = relocation.get_addend();
-
-            let offset = relocation.get_instruction_offset() + relocation.get_offset();
-
-            let target = match relocation.get_ty() {
-                RelocationType::Label(label) => state.label(label).unwrap(),
-                RelocationType::Symbol(target) => match symbol_map.get(target) {
-                    Some(target) => *target,
-                    None => {
-                        let target = compiler.symbols.get_by_id(*target);
-
-                        let addend = isize::try_from(relocation.get_offset()).unwrap()
-                            - isize::try_from(relocation.get_instruction_len()).unwrap()
-                            + addend;
-
-                        let info = match target.external() {
-                            true => ELF64Rela::R_X86_64_PLT32,
-                            false => ELF64Rela::R_X86_64_PC32,
-                        };
-                        let elf64rela = ELF64Rela {
-                            r_offset: offset as _,
-                            r_info: info as _,
-                            r_addend: addend as _,
-                        };
-                        elf.add_text_relocation(&target, elf64rela);
-                        return true;
-                    }
-                },
-            };
-
-            let mut value = isize::try_from(target).unwrap() - isize::try_from(base).unwrap();
-            value += addend;
-
-            match relocation.get_width() {
-                RelocationWidth::Byte => match i8::try_from(value) {
-                    Ok(value) => {
-                        state.buffer_mut()[offset..offset + 1]
-                            .copy_from_slice(&value.to_le_bytes());
-                    }
-                    Err(_) => {
-                        let error = AssemblerError::InvalidRelocation;
-                        panic!("Invalid width for relocation {}: {}", relocation, error);
-                    }
-                },
-                RelocationWidth::HalfWord => match i16::try_from(value) {
-                    Ok(value) => {
-                        state.buffer_mut()[offset..offset + 2]
-                            .copy_from_slice(&value.to_le_bytes());
-                    }
-                    Err(_) => {
-                        let error = AssemblerError::InvalidRelocation;
-                        panic!("Invalid width for relocation {}: {}", relocation, error);
-                    }
-                },
-                RelocationWidth::Word => match i32::try_from(value) {
-                    Ok(value) => {
-                        state.buffer_mut()[offset..offset + 4]
-                            .copy_from_slice(&value.to_le_bytes());
-                    }
-                    Err(_) => {
-                        let error = AssemblerError::InvalidRelocation;
-                        panic!("Invalid width for relocation {}: {}", relocation, error);
-                    }
-                },
-                RelocationWidth::Quad => match i64::try_from(value) {
-                    Ok(value) => {
-                        state.buffer_mut()[offset..offset + 8]
-                            .copy_from_slice(&value.to_le_bytes());
-                    }
-                    Err(_) => {
-                        let error = AssemblerError::InvalidRelocation;
-                        panic!("Invalid width for relocation {}: {}", relocation, error);
-                    }
-                },
-            }
-
-            true
-        });
-
-        // Add .text section
-        elf.add_text_section(state.buffer(), alignment_text);
-    }
-
     fn assemble_initializer(state: &mut State, operand: &Operand) {
         match operand {
             Operand::Immediate(Immediate::Immediate8(operand)) => {
@@ -443,6 +205,7 @@ impl Assembler {
                 size: _,
                 base: None,
                 symbol: Some(symbol),
+                tmp_symbol: None,
                 index: None,
                 scale: _,
                 displacement,
@@ -628,6 +391,7 @@ impl Assembler {
             Operand::Immediate(immediate) => Self::assemble_immediate(state, immediate),
             Operand::Memory(memory) => Self::assemble_memory(state, memory),
             Operand::Symbol(_) => todo!(),
+            Operand::TemporarySymbol(_) => todo!(),
             Operand::Null(_) => todo!(),
             Operand::String(_) | Operand::Blob(_) | Operand::Label(_) => {
                 panic!("Invalid operand for Zydis: {}", operand)
@@ -1184,6 +948,73 @@ impl Assembler {
             }
             (
                 Operand::Memory(Memory {
+                    base: None,
+                    symbol: None,
+                    tmp_symbol: Some(tmp_symbol),
+                    index: None,
+                    scale: _,
+                    displacement,
+                    ..
+                }),
+                Operand::Register(_),
+            ) => {
+                // Use 32bit displacement, just to be sure ;-)
+                let src = ZydisOperand::mem_custom(ZydisMemory {
+                    base: ZydisRegister::RIP,
+                    index: ZydisRegister::NONE,
+                    scale: 0,
+                    displacement: 0x11_22_33_44,
+                    size: arch::WORD_SIZE as _,
+                });
+
+                let displacement = match displacement {
+                    None => 0,
+                    Some(Immediate::Immediate8(displacement)) => {
+                        isize::try_from(*displacement).unwrap()
+                    }
+                    Some(Immediate::Immediate16(displacement)) => {
+                        isize::try_from(*displacement).unwrap()
+                    }
+                    Some(Immediate::Immediate32(displacement)) => {
+                        isize::try_from(*displacement).unwrap()
+                    }
+                    Some(Immediate::Immediate64(displacement)) => {
+                        isize::try_from(*displacement).unwrap()
+                    }
+                };
+
+                let dst = Self::assemble_operand(state, dst);
+                let request = ZydisEncoderRequest::new64(ZydisMnemonic::LEA)
+                    .add_operand(dst.clone())
+                    .add_operand(src)
+                    .encode()
+                    .unwrap();
+
+                // XXX: Assert expected instruction encoding
+                let len = request.len();
+                assert!(len > 4);
+                assert!(request[len - 4] == 0x44);
+                assert!(request[len - 3] == 0x33);
+                assert!(request[len - 2] == 0x22);
+                assert!(request[len - 1] == 0x11);
+
+                let symbol_id: &SymbolID = tmp_symbol.borrow();
+
+                let relocation = Relocation::text(
+                    state.get_buffer().len(),
+                    len,
+                    len - 4,
+                    RelocationType::Symbol(*symbol_id),
+                    RelocationWidth::Word,
+                    displacement,
+                );
+                log::trace!("Adding internal relocation {}", relocation);
+                state.add_relocation(relocation);
+
+                state.buffer_add(&request[..]);
+            }
+            (
+                Operand::Memory(Memory {
                     base: Some(base),
                     index: None,
                     scale: _,
@@ -1437,5 +1268,306 @@ impl Assembler {
             .encode()
             .unwrap();
         state.buffer_add(&request[..]);
+    }
+}
+
+/// [`Assembler`] to create object files in the [`ELF`] format.
+pub struct ObjAssembler {
+    symbols: BTreeSet<SymbolID>,
+
+    alignment_data: usize,
+    alignment_bss: usize,
+    alignment_rodata: usize,
+    alignment_text: usize,
+
+    state_data: State,
+    state_bss: State,
+    state_rodata: State,
+    state_text: State,
+
+    text_offsets: BTreeMap<SymbolID, usize>,
+
+    elf: ELF,
+}
+
+impl ObjAssembler {
+    /// Add [`GlobalVariable`] to [`ObjAssembler`].
+    pub fn global_variable(&mut self, global_var: &GlobalVariable) {
+        // Early out: external global variable
+        if global_var.external() {
+            // Nothing to do here!
+            return;
+        }
+
+        // Early out: already processed variable
+        let symbol_id = global_var.id();
+        if !self.symbols.insert(symbol_id) {
+            // Nothing to do here!
+            return;
+        }
+
+        // Determine target section
+        let (section, section_alignment, section_state) = if global_var.constant() {
+            // Found .rodata
+            (
+                Section::RODATA,
+                &mut self.alignment_rodata,
+                &mut self.state_rodata,
+            )
+        } else if matches!(global_var.initializer(), Operand::Null(_)) {
+            // Found .bss
+            (Section::BSS, &mut self.alignment_bss, &mut self.state_bss)
+        } else {
+            // Found .data
+            (
+                Section::DATA,
+                &mut self.alignment_data,
+                &mut self.state_data,
+            )
+        };
+
+        // Increase alignment of section if necessary
+        let alignment = global_var.alignment();
+        *section_alignment = usize::max(*section_alignment, alignment);
+
+        // Align symbol
+        let offset = section_state.buffer_len() % alignment;
+        if offset != 0 {
+            let padding = alignment - offset;
+            for _ in 0..padding {
+                section_state.buffer_add(&[0x00]);
+            }
+        }
+
+        // Process function
+        let start = section_state.buffer_len();
+        Assembler::assemble_initializer(section_state, global_var.initializer());
+        let end = section_state.buffer_len();
+        let size = end - start;
+
+        // Add symbol to ELF
+        self.elf.add_global_symbol(
+            global_var.identifier(),
+            global_var.global(),
+            section,
+            start as _,
+            size,
+        );
+    }
+
+    /// Add [`Function`] to [`ObjAssembler`].
+    pub fn function(&mut self, function: &Function) {
+        // Early out: external functions
+        let symbol = function.symbol();
+        if function.external() {
+            // Nothing to do here!
+            if !Compiler::is_callable_intrinsic(&symbol) {
+                return;
+            }
+        }
+
+        // Early out: already processed function
+        let symbol_id = symbol.id();
+        if !self.symbols.insert(symbol_id) {
+            // Nothing to do here!
+            return;
+        }
+
+        // Increase alignment of section if necessary
+        let alignment = symbol.alignment();
+        self.alignment_text = usize::max(self.alignment_text, alignment);
+
+        // Align symbol
+        let offset = self.state_text.buffer_len() % alignment;
+        if offset != 0 {
+            let padding = alignment - offset;
+            for _ in 0..padding {
+                self.state_text.buffer_add(&[0x00]);
+            }
+        }
+
+        // Process function
+        let start = self.state_text.buffer_len();
+        Assembler::function(&mut self.state_text, function);
+        let end = self.state_text.buffer_len();
+        let size = end - start;
+
+        // Add symbol to ELF
+        self.elf.add_function(
+            symbol.identifier(),
+            symbol.global(),
+            start as *const c_void,
+            size,
+        );
+
+        // Add to internal symbol map
+        self.text_offsets.insert(symbol.id(), start);
+    }
+
+    /// Generate [`ELF`] from [`ObjAssembler`].
+    pub fn generate(mut self, compiler: &Compiler) -> ELF {
+        // Resolve global variables
+        const DATA_IDX: usize = 0;
+        const BSS_IDX: usize = 1;
+        const RODATA_IDX: usize = 2;
+        let mut states = [
+            &mut self.state_data,
+            &mut self.state_bss,
+            &mut self.state_rodata,
+        ];
+
+        for (i, state) in states.iter_mut().enumerate() {
+            state.try_resolve(|_, relocation| {
+                assert!(relocation.get_instruction_offset() == 0);
+                assert!(relocation.get_instruction_len() == 0);
+                let offset = relocation.get_offset();
+                let addend = relocation.get_addend();
+
+                match relocation.get_ty() {
+                    RelocationType::Label(label) => panic!(
+                        "Unsupported reference in initializer of global variable: {}",
+                        label
+                    ),
+                    RelocationType::Symbol(target) => {
+                        let target = compiler.symbols.get_by_id(*target);
+
+                        let info = ELF64Rela::R_X86_64_64;
+                        let elf64rela = ELF64Rela {
+                            r_offset: offset as _,
+                            r_info: info as _,
+                            r_addend: addend as _,
+                        };
+
+                        match i {
+                            DATA_IDX => self.elf.add_data_relocation(&target, elf64rela),
+                            BSS_IDX => self.elf.add_bss_relocation(&target, elf64rela),
+                            RODATA_IDX => self.elf.add_rodata_relocation(&target, elf64rela),
+                            _ => panic!(),
+                        };
+                    }
+                };
+
+                true
+            });
+        }
+
+        // Resolve functions
+        self.state_text.try_resolve(|state, relocation| {
+            let instruction_offset = relocation.get_instruction_offset();
+            let instruction_len = relocation.get_instruction_len();
+            let base = instruction_offset + instruction_len;
+            let addend = relocation.get_addend();
+
+            let offset = relocation.get_instruction_offset() + relocation.get_offset();
+
+            let target = match relocation.get_ty() {
+                RelocationType::Label(label) => state.label(label).unwrap(),
+                RelocationType::Symbol(target) => match self.text_offsets.get(target) {
+                    Some(target) => *target,
+                    None => {
+                        let target = compiler.symbols.get_by_id(*target);
+
+                        let addend = isize::try_from(relocation.get_offset()).unwrap()
+                            - isize::try_from(relocation.get_instruction_len()).unwrap()
+                            + addend;
+
+                        let info = match target.external() {
+                            true => ELF64Rela::R_X86_64_PLT32,
+                            false => ELF64Rela::R_X86_64_PC32,
+                        };
+                        let elf64rela = ELF64Rela {
+                            r_offset: offset as _,
+                            r_info: info as _,
+                            r_addend: addend as _,
+                        };
+                        self.elf.add_text_relocation(&target, elf64rela);
+                        return true;
+                    }
+                },
+            };
+
+            let mut value = isize::try_from(target).unwrap() - isize::try_from(base).unwrap();
+            value += addend;
+
+            match relocation.get_width() {
+                RelocationWidth::Byte => match i8::try_from(value) {
+                    Ok(value) => {
+                        state.buffer_mut()[offset..offset + 1]
+                            .copy_from_slice(&value.to_le_bytes());
+                    }
+                    Err(_) => {
+                        let error = AssemblerError::InvalidRelocation;
+                        panic!("Invalid width for relocation {}: {}", relocation, error);
+                    }
+                },
+                RelocationWidth::HalfWord => match i16::try_from(value) {
+                    Ok(value) => {
+                        state.buffer_mut()[offset..offset + 2]
+                            .copy_from_slice(&value.to_le_bytes());
+                    }
+                    Err(_) => {
+                        let error = AssemblerError::InvalidRelocation;
+                        panic!("Invalid width for relocation {}: {}", relocation, error);
+                    }
+                },
+                RelocationWidth::Word => match i32::try_from(value) {
+                    Ok(value) => {
+                        state.buffer_mut()[offset..offset + 4]
+                            .copy_from_slice(&value.to_le_bytes());
+                    }
+                    Err(_) => {
+                        let error = AssemblerError::InvalidRelocation;
+                        panic!("Invalid width for relocation {}: {}", relocation, error);
+                    }
+                },
+                RelocationWidth::Quad => match i64::try_from(value) {
+                    Ok(value) => {
+                        state.buffer_mut()[offset..offset + 8]
+                            .copy_from_slice(&value.to_le_bytes());
+                    }
+                    Err(_) => {
+                        let error = AssemblerError::InvalidRelocation;
+                        panic!("Invalid width for relocation {}: {}", relocation, error);
+                    }
+                },
+            }
+
+            true
+        });
+
+        // Take ELF
+        let mut elf = ELF::new();
+        core::mem::swap(&mut self.elf, &mut elf);
+
+        // Add .data section
+        elf.add_data_section(states[DATA_IDX].buffer(), self.alignment_data);
+
+        // Add .bss section
+        elf.add_bss_section(states[BSS_IDX].buffer(), self.alignment_bss);
+
+        // Add .rodata section
+        elf.add_rodata_section(states[RODATA_IDX].buffer(), self.alignment_rodata);
+
+        // Add .text section
+        elf.add_text_section(self.state_text.buffer(), self.alignment_text);
+
+        elf
+    }
+
+    /// Create a new [`ObjAssembler`].
+    pub fn new() -> Self {
+        Self {
+            symbols: BTreeSet::new(),
+            alignment_data: 1,
+            alignment_bss: 1,
+            alignment_rodata: 1,
+            alignment_text: 1,
+            state_data: State::new(),
+            state_bss: State::new(),
+            state_rodata: State::new(),
+            state_text: State::new(),
+            text_offsets: BTreeMap::new(),
+            elf: ELF::new(),
+        }
     }
 }

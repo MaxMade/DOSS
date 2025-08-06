@@ -104,6 +104,11 @@ impl Function {
         self.basic_blocks.push(basic_block);
     }
 
+    /// Insert [`BasicBlock`] at 0-indexed `position`.
+    pub fn insert_basic_block(&mut self, position: usize, basic_block: BasicBlock) {
+        self.basic_blocks.insert(position, basic_block);
+    }
+
     /// Get [`Location`] (if available).
     pub fn get_debug_loc(&self) -> Option<&Location> {
         self.debug_loc.as_ref()

@@ -1,14 +1,14 @@
-//! (Volatile) State of assembler targeting individual functions.
+//! (Volatile) Assembler state of single element.
 
 use core::slice::Iter;
 
 use alloc::collections::btree_map::BTreeMap;
 use alloc::vec::Vec;
 
+use crate::assembler::relocation::Relocation;
 use crate::assembly::operand::Label;
-use crate::jit::relocation::Relocation;
 
-/// Function-specific assembler state.
+/// Assembler state of single element.
 #[derive(Debug)]
 pub struct State {
     buffer: Vec<u8>,

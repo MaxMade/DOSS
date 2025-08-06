@@ -3,20 +3,11 @@
 #[cfg(feature = "std")]
 extern crate std;
 
-#[cfg(feature = "std")]
-use std::{
-    fs::File,
-    sync::{Arc, Mutex},
-};
-
-#[cfg(feature = "std")]
-use crate::passes::transformations::assembly::AssemblyPass;
-
 use alloc::boxed::Box;
 use alloc::collections::btree_set::BTreeSet;
 use alloc::vec::Vec;
 
-use crate::compiler::compiler::CompilerFnState;
+use crate::compiler::compiler::CompilerState;
 use crate::compiler::{compiler::Compiler, symbol::SymbolID};
 use crate::passes::analysis::cfg::CFGPass;
 use crate::passes::analysis::def_use::DefinitionUsesPass;
@@ -24,6 +15,7 @@ use crate::passes::analysis::dfn::DFNPass;
 use crate::passes::analysis::dom::DomTreePass;
 use crate::passes::analysis::lifetime::LifetimePass;
 use crate::passes::analysis::loops::LoopsPass;
+use crate::passes::analysis::static_call::StaticCallPass as StaticCallPrePass;
 use crate::passes::pass::Pass;
 use crate::passes::pass::PassError;
 use crate::passes::transformations::calling_convention::CallingConventionPass;
@@ -33,6 +25,7 @@ use crate::passes::transformations::linear_scan::LinearScanPass;
 use crate::passes::transformations::lowering::LoweringPass;
 use crate::passes::transformations::post_simplifications::PostSimplificationPass;
 use crate::passes::transformations::pre_simplifications::PreSimplificationPass;
+use crate::passes::transformations::static_call::StaticCallPass as StaticCallPostPass;
 
 /// [`Pass`] manager.
 ///
@@ -121,6 +114,12 @@ impl PassManager {
     fn base() -> Self {
         let mut pass_manager = Self::new();
 
+        let static_call_pass = StaticCallPrePass::new();
+        pass_manager.register_pass(static_call_pass);
+
+        let static_call_pass = StaticCallPostPass::new();
+        pass_manager.register_pass(static_call_pass);
+
         let lowering_pass = LoweringPass::new();
         pass_manager.register_pass(lowering_pass);
 
@@ -163,22 +162,6 @@ impl PassManager {
         pass_manager
     }
 
-    /// Get initialized [`PassManager`] with all default passes used for AOT compilation to output
-    /// GNU assembler.
-    #[cfg(feature = "std")]
-    pub fn aot_asm(file: Arc<Mutex<File>>) -> Self {
-        let mut pass_manager = Self::base();
-
-        let assemby_pass = AssemblyPass::new(file);
-        pass_manager.register_pass(assemby_pass);
-
-        if let Err(error) = pass_manager.finalize() {
-            panic!("Unable to initialize pass manager: {}", error);
-        }
-
-        pass_manager
-    }
-
     /// Get initialized [`PassManager`] with all default passes.
     pub fn default() -> Self {
         let mut pass_manager = Self::base();
@@ -195,7 +178,7 @@ impl PassManager {
         &self,
         target: SymbolID,
         compiler: &Compiler,
-        compiler_state: &mut CompilerFnState,
+        compiler_state: &mut CompilerState,
     ) -> Result<SymbolID, PassError> {
         let mut target = target;
         let mut cached_targets = Vec::new();
