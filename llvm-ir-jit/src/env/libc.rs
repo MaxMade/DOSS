@@ -22,12 +22,17 @@ lazy_static! {
         symbols.insert("puts", libc::puts as usize);
         symbols.insert("stderr", unsafe { libc::fdopen(libc::STDERR_FILENO, c"w".as_ptr()) } as usize);
         symbols.insert("stdout", unsafe { libc::fdopen(libc::STDOUT_FILENO, c"w".as_ptr()) } as usize);
+        symbols.insert("malloc", libc::malloc as usize);
+        symbols.insert("free", libc::free as usize);
         symbols.insert("strcmp", libc::strcmp as usize);
         symbols.insert("strcpy", libc::strcpy as usize);
         symbols.insert("strlen", libc::strlen as usize);
         symbols.insert("strtol", libc::strtol as usize);
         symbols.insert("pthread_create", libc::pthread_create as usize);
         symbols.insert("pthread_join", libc::pthread_join as usize);
+        symbols.insert("abort", libc::abort as usize);
+        symbols.insert("srand", libc::srand as usize);
+        symbols.insert("rand", libc::rand as usize);
 
         symbols
     };
