@@ -10,12 +10,12 @@ use core::fmt::Display;
 use core::ptr;
 use core::ptr::NonNull;
 
+use crate::assembler::assembler::AssemblerError;
 use crate::jit::allocator::Allocator;
 use crate::jit::allocator::ExecutableBuffer;
 use crate::jit::allocator::ReadOnlyBuffer;
 use crate::jit::allocator::TargetBufferType;
 use crate::jit::allocator::WritableBuffer;
-use crate::jit::assembler::AssemblerError;
 use crate::utils::addr::Address;
 use crate::utils::buddy_allocator::BuddyAllocator;
 use crate::utils::ticketlock::TicketLock;

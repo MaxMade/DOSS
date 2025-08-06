@@ -10,12 +10,13 @@ use crate::arch::arch;
 use crate::assembly::instruction::AssemblyInstruction;
 use crate::assembly::operand::SizedOperand as _;
 use crate::compiler::compiler::Compiler;
-use crate::compiler::compiler::CompilerFnState;
+use crate::compiler::compiler::CompilerState;
 use crate::compiler::symbol::Symbol;
 use crate::compiler::symbol::SymbolID;
 use crate::compiler::symbol::SymbolType;
 
 use crate::lowered::instruction::LoweredInstruction;
+use crate::lowered::operand::VirtualRegister as LirVirtualRegister;
 use crate::lowered::shift::Direction as LirShiftDirection;
 use crate::lowered::shift::Mode as LirShiftMode;
 use crate::passes::pass::Pass;
@@ -38,6 +39,7 @@ use crate::assembly::basic_block::BasicBlock as AsmBasicBlock;
 use crate::assembly::bsf::BSF as AsmBSF;
 use crate::assembly::bsr::BSR as AsmBSR;
 use crate::assembly::call::Call as AsmCall;
+use crate::assembly::call::StaticCallSource as AsmStaticCallSource;
 use crate::assembly::cmov::CMov as AsmCMov;
 use crate::assembly::cmp::Cmp as AsmCmp;
 use crate::assembly::cmpxchg::CmpXChg as AsmCmpXchg;
@@ -89,6 +91,8 @@ struct State {
     stack_frame: BTreeMap<LirLocalSymbol, u32>, // must be cleared
     /// [`AsmLabel`]s for traget [`LirFunction`].
     labels: BTreeMap<LirLabel, AsmLabel>, // must be cleared
+    /// [`AsmLabel`]s for traget [`LirFunction`].
+    parameters: BTreeMap<LirVirtualRegister, AsmRegister>, // must be cleared
 }
 
 impl State {
@@ -96,6 +100,7 @@ impl State {
         Self {
             stack_frame: BTreeMap::new(),
             labels: BTreeMap::new(),
+            parameters: BTreeMap::new(),
         }
     }
 }
@@ -124,7 +129,7 @@ impl CodeGenerationPass {
 
     fn assemble_lir_operand(
         state: &mut State,
-        compiler_state: &CompilerFnState,
+        compiler_state: &CompilerState,
         operand: &LirOperand,
     ) -> AsmOperand {
         match operand {
@@ -171,7 +176,7 @@ impl CodeGenerationPass {
 
     fn assemble_lir_local_symbol(
         state: &State,
-        compiler_state: &CompilerFnState,
+        compiler_state: &CompilerState,
         lir_local_symbol: &LirLocalSymbol,
     ) -> AsmMemory {
         let _ = compiler_state;
@@ -186,7 +191,7 @@ impl CodeGenerationPass {
 
     fn assemble_lir_label(
         state: &State,
-        compiler_state: &CompilerFnState,
+        compiler_state: &CompilerState,
         lir_label: &LirLabel,
     ) -> AsmLabel {
         let _ = compiler_state;
@@ -320,7 +325,7 @@ impl CodeGenerationPass {
 
     fn assemble_lir_blob(
         state: &mut State,
-        compiler_state: &CompilerFnState,
+        compiler_state: &CompilerState,
         lir_blob: &[LirOperand],
     ) -> AsmOperand {
         AsmOperand::Blob(
@@ -700,7 +705,8 @@ impl CodeGenerationPass {
         asm_function
     }
 
-    fn allocate_label() -> AsmLabel {
+    /// Allocate a fresh [`AsmLabel`].
+    pub fn allocate_label() -> AsmLabel {
         static LABEL_COUNT: atomic::AtomicUsize = atomic::AtomicUsize::new(0);
         AsmLabel::new(LABEL_COUNT.fetch_add(1, atomic::Ordering::Relaxed))
     }
@@ -756,7 +762,7 @@ impl Pass for CodeGenerationPass {
         &self,
         target: SymbolID,
         compiler: &Compiler,
-        compiler_state: &mut CompilerFnState,
+        compiler_state: &mut CompilerState,
     ) -> Result<SymbolID, PassError> {
         // Find function associated with target
         let symbol = compiler.symbols.get_by_id(target);
@@ -826,6 +832,22 @@ impl Pass for CodeGenerationPass {
         //
         let mut asm_function = AsmFunction::new(symbol);
         asm_function.set_debug_loc(lir_function.get_debug_loc().cloned());
+
+        //
+        // Create lookup map for parameter registers
+        //
+        for (asm_reg, lir_reg) in arch::ASSEMBLY_PARAM_REGS
+            .iter()
+            .zip(lir_function.virt_parameter_iter())
+        {
+            let lir_reg = match lir_reg {
+                Some(lir_reg) => lir_reg.clone(),
+                None => continue,
+            };
+            let asm_reg = asm_reg.resize(lir_reg.size());
+
+            state.parameters.insert(lir_reg, asm_reg);
+        }
 
         //
         // Allocate a fresh label per basic block
@@ -1141,8 +1163,26 @@ impl Pass for CodeGenerationPass {
                             compiler_state,
                             &lir_call.get_target(),
                         );
-                        let mut asm_call = AsmInstruction::Call(AsmCall::new(target));
+                        let mut asm_call = AsmCall::new(target);
+
+                        // Transform static call information
+                        if let Some(info) = lir_call.get_static_call_info() {
+                            if let Some(parameter) = state.parameters.get(&info.paramter()) {
+                                let base_offset = info.base_offset();
+                                let callback_offset = info.callback_offset();
+
+                                let info = AsmStaticCallSource::new(
+                                    parameter.clone(),
+                                    base_offset,
+                                    callback_offset,
+                                );
+                                asm_call.set_static_call_info(Some(info));
+                            }
+                        }
+
+                        let mut asm_call = AsmInstruction::Call(asm_call);
                         asm_call.set_debug_loc(lir_call.get_debug_loc().cloned());
+
                         asm_basic_block.append_instruction(asm_call);
                     }
                     crate::lowered::instruction::Instruction::Cmp(lir_cmp) => {
@@ -1278,7 +1318,7 @@ impl Pass for CodeGenerationPass {
 
                         let mut asm_lea = match (&src, &index, scale, displacement) {
                             (AsmOperand::Memory(src), None, None, None) => AsmInstruction::Lea(AsmLea::new(AsmOperand::Memory(src.clone()), dst.clone())),
-                            (AsmOperand::Memory(AsmMemory { size, base: Some(mem_base), index: None, scale: _, displacement: mem_displacement, symbol: None}), Some(AsmOperand::Immediate(lea_index)), Some(lea_scale), lea_displacement) => {
+                            (AsmOperand::Memory(AsmMemory { size, base: Some(mem_base), index: None, scale: _, displacement: mem_displacement, symbol: None, tmp_symbol: None }), Some(AsmOperand::Immediate(lea_index)), Some(lea_scale), lea_displacement) => {
                                 let mem_displacement: i64 = match mem_displacement {
                                     Some(mem_displacement) => (*mem_displacement).try_into().unwrap(),
                                     None => 0,
@@ -1294,7 +1334,7 @@ impl Pass for CodeGenerationPass {
                                 let src = AsmOperand::Memory(AsmMemory::base_displacement(*size, *mem_base, displacement));
                                 AsmInstruction::Lea(AsmLea::new(src, dst.clone()))
                             }
-                            (AsmOperand::Memory(AsmMemory { size, base: Some(mem_base), index: None, scale: _, displacement: mem_displacement, symbol: None}), None, _, lea_displacement) => {
+                            (AsmOperand::Memory(AsmMemory { size, base: Some(mem_base), index: None, scale: _, displacement: mem_displacement, symbol: None, tmp_symbol: None}), None, _, lea_displacement) => {
                                 let mem_displacement: i64 = match mem_displacement {
                                     Some(mem_displacement) => (*mem_displacement).try_into().unwrap(),
                                     None => 0,
@@ -1319,7 +1359,7 @@ impl Pass for CodeGenerationPass {
                                 let src = AsmOperand::Memory(AsmMemory::base_displacement(8, *reg, displacement));
                                 AsmInstruction::Lea(AsmLea::new(src, dst.clone()))
                             }
-                            (AsmOperand::Memory(AsmMemory { size, base: Some(mem_base), index: None, scale: _, displacement: mem_displacement, symbol: None}), Some(AsmOperand::Register(lea_index)), Some(lea_scale), lea_displacement) => {
+                            (AsmOperand::Memory(AsmMemory { size, base: Some(mem_base), index: None, scale: _, displacement: mem_displacement, symbol: None, tmp_symbol: None}), Some(AsmOperand::Register(lea_index)), Some(lea_scale), lea_displacement) => {
                                 let mem_displacement: i64 = match mem_displacement {
                                     Some(mem_displacement) => (*mem_displacement).try_into().unwrap(),
                                     None => 0,
@@ -1451,6 +1491,7 @@ impl Pass for CodeGenerationPass {
                                     size: _,
                                     base: Some(base),
                                     symbol: None,
+                                    tmp_symbol: None,
                                     index: None,
                                     scale: _,
                                     displacement: Some(displacement),

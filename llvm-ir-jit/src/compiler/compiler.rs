@@ -4,42 +4,43 @@
 extern crate std;
 
 #[cfg(feature = "std")]
-use std::{
-    fs::File,
-    io::Error as IOError,
-    io::Write as IOWrite,
-    sync::{Arc, Mutex},
-};
+use std::{fs::File, io::Error as IOError, io::Write as IOWrite};
 
 #[cfg(feature = "std")]
-use crate::{
-    compiler::elf::ELF, jit::assembler::Assembler, passes::transformations::assembly::AssemblyPass,
-};
+use crate::assembler::gnu::GNUAssembler;
 
 use core::error::Error;
 
+use alloc::boxed::Box;
 use alloc::collections::BTreeSet;
 use alloc::fmt;
+use alloc::string::ToString;
 
+use crate::assembler::assembler::AssemblerError;
 use crate::assembly::function::Function as AsmFunction;
 use crate::assembly::global_variable::GlobalVariable as AsmGlobalVariable;
+use crate::assembly::operand::Operand as AsmOperand;
 use crate::compiler::symbol::Symbol;
 use crate::compiler::symbol::SymbolID;
 use crate::compiler::symbol::Symbols;
+use crate::compiler::symbol::TemporarySymbol;
 use crate::debug::state::Seed as DebugInfoSeed;
-use crate::jit::assembler::AssemblerError;
 use crate::lowered::function::Function as LirFunction;
 use crate::lowered::operand::GlobalVariable as LirGlobalVariable;
+use crate::lowered::operand::Operand as LirOperand;
 use crate::passes::analysis::cfg::CFG;
 use crate::passes::analysis::def_use::DefinitionUses;
 use crate::passes::analysis::dfn::DFN;
 use crate::passes::analysis::dom::DomTree;
 use crate::passes::analysis::lifetime::Lifetimes;
 use crate::passes::analysis::loops::Loops;
+use crate::passes::analysis::static_call::StaticCallInfo;
 use crate::passes::manager::PassManager;
 use crate::passes::pass::PassError;
 use crate::passes::transformations::code_generation::CodeGenerationPass;
 use crate::passes::transformations::lowering::LoweringPass;
+use crate::passes::transformations::static_call::StaticCallResults;
+use crate::compiler::symbol::SymbolType;
 
 use llvm_ir_parser::bitcode::bitcode::Bitcode;
 
@@ -85,9 +86,15 @@ impl Error for CompilerError {
 
 /// State of [`Compiler`] associated with a single function.
 #[derive(Debug)]
-pub struct CompilerFnState {
+pub struct CompilerState {
     /// Lowered Function.
     lowered_function: Option<LirFunction>,
+
+    /// Information for static-call optimisation.
+    static_call_info: Option<StaticCallInfo>,
+
+    /// Results of static-call optimisation.
+    static_call_results: Option<StaticCallResults>,
 
     /// Definition and Uses of each [`VirtualRegister`](crate::lowered::operand::VirtualRegister).
     def_uses: Option<DefinitionUses>,
@@ -111,8 +118,8 @@ pub struct CompilerFnState {
     assembly_function: Option<AsmFunction>,
 }
 
-impl CompilerFnState {
-    /// Create new [`CompilerFnState`] instance.
+impl CompilerState {
+    /// Create new [`CompilerState`] instance.
     pub fn new() -> Self {
         Self {
             lowered_function: None,
@@ -123,6 +130,8 @@ impl CompilerFnState {
             loops: None,
             lifetimes: None,
             assembly_function: None,
+            static_call_info: None,
+            static_call_results: None,
         }
     }
 
@@ -153,6 +162,58 @@ impl CompilerFnState {
     /// This function will panic, if no [`LirFunction`] is currently set.
     pub fn take_lowered_function(&mut self) -> LirFunction {
         self.lowered_function.take().unwrap()
+    }
+
+    /// Set [`StaticCallInfo`].
+    ///
+    /// # Panics
+    ///
+    /// This function will panic, if another [`StaticCallInfo`] is already set.
+    pub fn set_static_call_info(&mut self, static_call: StaticCallInfo) {
+        if self.static_call_info.is_some() {
+            panic!("Existing lowered function must not be overwritten");
+        }
+
+        self.static_call_info = Some(static_call);
+    }
+
+    /// Get [`StaticCallInfo].
+    /// # Panics
+    ///
+    /// This function will panic, if no [`StaticCallInfo`] is currently set.
+    pub fn static_call_info(&self) -> &StaticCallInfo {
+        self.static_call_info.as_ref().unwrap()
+    }
+
+    /// Take [`StaticCallInfo].
+    pub fn take_static_call_info(&mut self) -> Option<StaticCallInfo> {
+        self.static_call_info.take()
+    }
+
+    /// Set [`StaticCallResults`].
+    ///
+    /// # Panics
+    ///
+    /// This function will panic, if another [`StaticCallResults`] is already set.
+    pub fn set_static_call_results(&mut self, static_call: StaticCallResults) {
+        if self.static_call_results.is_some() {
+            panic!("Existing lowered function must not be overwritten");
+        }
+
+        self.static_call_results = Some(static_call);
+    }
+
+    /// Get [`StaticCallResults].
+    pub fn static_call_results(&self) -> Option<&StaticCallResults> {
+        self.static_call_results.as_ref()
+    }
+
+    /// Take [`StaticCallResults].
+    /// # Panics
+    ///
+    /// This function will panic, if no [`StaticCallResults`] is currently set.
+    pub fn take_static_call_results(&mut self) -> StaticCallResults {
+        self.static_call_results.take().unwrap()
     }
 
     /// Set [`DefinitionUses`].
@@ -333,27 +394,45 @@ impl Compiler {
     /// Compile file and ouput GNU assembly.
     #[cfg(feature = "std")]
     pub fn asm(bitcode: Bitcode, output: File) -> Result<(), CompilerError> {
-        let file = Arc::new(Mutex::new(output));
-
         //
         // Create Compiler
         //
-        let pass_manager = PassManager::aot_asm(file.clone());
-        let compiler = Self::raw(bitcode, pass_manager);
+
+        use alloc::vec::Vec;
+        let pass_manager = PassManager::default();
+        let mut compiler = Self::raw(bitcode, pass_manager);
+        let mut assembler = GNUAssembler::new(output);
 
         //
         // Write global variables
         //
-        if let Err(error) = AssemblyPass::output_global_variables(&compiler, file.clone()) {
-            log::error!("Unable to output global variables: {}", error);
-            return Err(CompilerError::PassError(error));
+        for symbol in compiler.symbols.iter() {
+            // Skip all non global variables
+
+            if symbol.ty() != SymbolType::GlobalVariable {
+                continue;
+            }
+
+            // Skip all external global variables
+            if symbol.external() {
+                continue;
+            }
+
+            let global_var = compiler
+                .assembly_gloabl_variables
+                .get(&symbol.id())
+                .unwrap();
+
+            if let Err(error) = assembler.process_global_variable(&compiler, global_var) {
+                log::error!("Unable to output global variables: {}", error);
+                return Err(CompilerError::IO(error));
+            }
         }
 
         //
-        // Write functions
-        //
-
         // Execute passes for all functions
+        //
+        let mut states = Vec::new();
         for symbol in compiler.symbols.iter() {
             // Skip all non-function entries
             if symbol.ty() != crate::compiler::symbol::SymbolType::Function {
@@ -367,13 +446,49 @@ impl Compiler {
                 }
             }
 
-            if let Err(error) = compiler.run_passes(symbol.id()) {
+            // Run passes
+            let state = match compiler.run_passes(symbol.id()) {
+                Ok(state) => state,
+                Err(error) => {
+                    log::error!(
+                        "Unable to execute passes on \"{}\": {}",
+                        symbol.identifier(),
+                        error
+                    );
+                    return Err(error);
+                }
+            };
+
+            let function = state.assembly_function();
+
+            // Output function
+            if let Err(error) = assembler.process_function(function) {
                 log::error!(
-                    "Unable to execute passes on \"{}\": {}",
+                    "Unable to output function \"{}\": {}",
                     symbol.identifier(),
                     error
                 );
-                return Err(error);
+                return Err(CompilerError::IO(error));
+            }
+
+            states.push(state);
+        }
+
+        for state in states {
+            if let Some(static_call) = state.static_call_results() {
+                for result in static_call.iter() {
+                    let symbol = compiler.promote_temporary(result.symbol().clone());
+
+                    let global_var = compiler
+                        .assembly_gloabl_variables
+                        .get(&symbol.id())
+                        .unwrap();
+
+                    if let Err(error) = assembler.process_global_variable(&compiler, global_var) {
+                        log::error!("Unable to output global variables: {}", error);
+                        return Err(CompilerError::IO(error));
+                    }
+                }
             }
         }
 
@@ -391,19 +506,19 @@ impl Compiler {
 
         use alloc::vec::Vec;
 
-        let pass_manager = PassManager::default();
-        let compiler = Self::raw(bitcode, pass_manager);
+        use crate::assembler::assembler::ObjAssembler;
 
-        let mut elf = ELF::new();
+        let pass_manager = PassManager::default();
+        let mut compiler = Self::raw(bitcode, pass_manager);
+
+        let mut assembler = ObjAssembler::new();
 
         //
         // Assemble global variables
         //
-        Assembler::global_variables(
-            &compiler,
-            compiler.assembly_gloabl_variables.iter(),
-            &mut elf,
-        );
+        for global_var in compiler.assembly_gloabl_variables.iter() {
+            assembler.global_variable(global_var);
+        }
 
         //
         // Assemble functions
@@ -425,7 +540,7 @@ impl Compiler {
             }
 
             // Run passes
-            let mut state = match compiler.run_passes(symbol.id()) {
+            let state = match compiler.run_passes(symbol.id()) {
                 Ok(state) => state,
                 Err(error) => {
                     log::error!(
@@ -437,13 +552,33 @@ impl Compiler {
                 }
             };
 
-            states.push(state.take_assembly_function());
+            states.push(state);
         }
-        Assembler::functions(&compiler, states.iter(), &mut elf);
+
+        // Assemble function
+        for state in states.iter_mut() {
+            if let Some(static_call_results) = state.static_call_results() {
+                for static_call in static_call_results.iter() {
+                    let tmp_symbol = static_call.symbol();
+                    let symbol = compiler.promote_temporary(tmp_symbol.clone());
+
+                    let global_var = compiler
+                        .assembly_gloabl_variables
+                        .get(&symbol.id())
+                        .unwrap();
+
+                    assembler.global_variable(global_var);
+                }
+            }
+
+            let function = state.take_assembly_function();
+            assembler.function(&function);
+        }
 
         //
         // Write resulting ELF to file
         //
+        let mut elf = assembler.generate(&compiler);
         let buffer = elf.serialize();
         if let Err(error) = file.write_all(buffer.as_slice()) {
             log::error!("Unable to write ELF to file: {}", error);
@@ -497,9 +632,44 @@ impl Compiler {
         compiler
     }
 
+    /// Promote [`TemporarySymbol`] to [`Symbol`].
+    pub fn promote_temporary(&mut self, tmp_symbol: TemporarySymbol) -> Symbol {
+        let symbol = self.symbols.promote_temporary(tmp_symbol);
+
+        match symbol.ty() {
+            SymbolType::GlobalVariable => {
+                // Generate lowered global variable
+                let initializer = Box::new(LirOperand::Null(symbol.size() as _));
+                let lir_global_var = LirGlobalVariable::new(
+                    symbol.identifier().to_string(),
+                    symbol.clone(),
+                    symbol.size() as _,
+                    symbol.alignment() as _,
+                    initializer,
+                    symbol.constant(),
+                    symbol.global(),
+                    symbol.external(),
+                );
+
+                let unique = self.lowered_global_variables.insert(lir_global_var.clone());
+                assert!(unique);
+
+                // Generate assembled global variable
+                let initializer = AsmOperand::Null(symbol.size() as _);
+                let asm_global_var = AsmGlobalVariable::new(symbol.clone(), initializer);
+
+                let unique = self.assembly_gloabl_variables.insert(asm_global_var);
+                assert!(unique);
+            }
+            SymbolType::Function => todo!(),
+        };
+
+        symbol
+    }
+
     /// Run all registered [`Pass`](crate::passes::pass::Pass) on [`SymbolID`].
-    pub fn run_passes(&self, symbol: SymbolID) -> Result<CompilerFnState, CompilerError> {
-        let mut compiler_state = CompilerFnState::new();
+    pub fn run_passes(&self, symbol: SymbolID) -> Result<CompilerState, CompilerError> {
+        let mut compiler_state = CompilerState::new();
         match self
             .pass_manager
             .run_passes(symbol, self, &mut compiler_state)

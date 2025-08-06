@@ -200,6 +200,50 @@ impl SizedOperand for Symbol {
     }
 }
 
+/// Temporary symbol created during analysis/transformation pass.
+#[derive(Debug, Clone, Eq, PartialEq, Ord, PartialOrd, Hash)]
+pub struct TemporarySymbol(Symbol);
+
+impl TemporarySymbol {
+    /// Create a new [`TemporarySymbol`]
+    pub fn create(
+        ty: SymbolType,
+        identifier: String,
+        alignment: usize,
+        size: usize,
+        constant: bool,
+    ) -> Self {
+        Self(Symbol(Arc::new(InnerSymbol {
+            id: SymbolID::new(),
+            ty,
+            identifier,
+            alignment,
+            size,
+            constant,
+            global: false,
+            external: false,
+        })))
+    }
+}
+
+impl Display for TemporarySymbol {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        write!(f, "{}", self.0.identifier())
+    }
+}
+
+impl Borrow<SymbolID> for TemporarySymbol {
+    fn borrow(&self) -> &SymbolID {
+        &self.0.borrow()
+    }
+}
+
+impl SizedOperand for TemporarySymbol {
+    fn size(&self) -> usize {
+        self.0.size()
+    }
+}
+
 /// Abstraction of a [`Symbol`] map.
 #[derive(Debug)]
 pub struct Symbols {
@@ -213,6 +257,35 @@ impl Symbols {
         Self {
             symbols_by_id: Vec::new(),
             symbols_by_identifier: Vec::new(),
+        }
+    }
+
+    /// Promote a [`TemporarySymbol`] to a full [`Symbol`]
+    pub fn promote_temporary(&mut self, tmp_symbol: TemporarySymbol) -> Symbol {
+        let symbol = tmp_symbol.0;
+
+        match self
+            .symbols_by_identifier
+            .binary_search_by(|other| other.identifier().cmp(&symbol.0.identifier))
+        {
+            Ok(idx) => self.symbols_by_identifier[idx].clone(),
+            Err(idx) => {
+                self.symbols_by_identifier.insert(idx, symbol.clone());
+                match self
+                    .symbols_by_id
+                    .binary_search_by(|other| other.id().cmp(&symbol.id()))
+                {
+                    Ok(idx) => panic!(
+                        "Found duplicate symbol for {}: {}",
+                        symbol, self.symbols_by_id[idx]
+                    ),
+                    Err(idx) => {
+                        self.symbols_by_id.insert(idx, symbol.clone());
+                    }
+                };
+
+                symbol
+            }
         }
     }
 

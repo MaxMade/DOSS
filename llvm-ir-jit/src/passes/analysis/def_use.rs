@@ -7,7 +7,7 @@ use alloc::collections::btree_set::BTreeSet;
 use alloc::collections::btree_set::Iter;
 
 use crate::compiler::compiler::Compiler;
-use crate::compiler::compiler::CompilerFnState;
+use crate::compiler::compiler::CompilerState;
 use crate::compiler::symbol::SymbolID;
 
 use crate::lowered::instruction::LoweredInstruction;
@@ -107,7 +107,7 @@ impl Pass for DefinitionUsesPass {
         &self,
         target: SymbolID,
         compiler: &Compiler,
-        compiler_state: &mut CompilerFnState,
+        compiler_state: &mut CompilerState,
     ) -> Result<SymbolID, PassError> {
         // Find function associated with target
         let symbol = compiler.symbols.get_by_id(target);

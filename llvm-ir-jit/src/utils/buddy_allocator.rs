@@ -8,7 +8,7 @@ use core::ffi::c_void;
 use core::fmt::Display;
 use core::ptr::NonNull;
 
-use crate::jit::assembler::AssemblerError;
+use crate::assembler::assembler::AssemblerError;
 
 #[derive(Debug, Clone)]
 struct StartEndEntry {

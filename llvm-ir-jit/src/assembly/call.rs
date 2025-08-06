@@ -6,6 +6,7 @@ use crate::assembly::condition::Condition;
 use crate::assembly::instruction::AssemblyInstruction;
 use crate::assembly::instruction::Prefix;
 use crate::assembly::operand::Operand;
+use crate::assembly::operand::Register;
 use crate::assembly::status_flags::StatusFlags;
 use crate::debug::location::Location;
 
@@ -16,6 +17,7 @@ pub struct Call {
     prefix: Option<Prefix>,
 
     debug_loc: Option<Location>,
+    static_call: Option<StaticCallSource>,
 }
 
 impl Call {
@@ -25,6 +27,7 @@ impl Call {
             target,
             prefix: None,
             debug_loc: None,
+            static_call: None,
         }
     }
 
@@ -34,6 +37,7 @@ impl Call {
             target,
             prefix: Some(prefix),
             debug_loc: None,
+            static_call: None,
         }
     }
 
@@ -45,6 +49,86 @@ impl Call {
     /// Set target [`Operand`].
     pub fn set_target(&mut self, target: Operand) {
         self.target = target;
+    }
+
+    /// Get [`StaticCallSource`].
+    pub fn get_static_call_info(&self) -> Option<&StaticCallSource> {
+        self.static_call.as_ref()
+    }
+
+    /// Set [`StaticCallSource`].
+    pub fn set_static_call_info(&mut self, src: Option<StaticCallSource>) {
+        self.static_call = src;
+    }
+}
+
+/// Source Operand (parameter) for static call
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub struct StaticCallSource {
+    parameter: Register,
+    base_offset: usize,
+    callback_offset: usize,
+}
+
+impl StaticCallSource {
+    /// Create a new [`StaticCallSource`].
+    pub fn new(parameter: Register, base_offset: usize, callback_offset: usize) -> Self {
+        Self {
+            parameter,
+            base_offset,
+            callback_offset,
+        }
+    }
+
+    /// Get source parameter.
+    pub fn paramter(&self) -> &Register {
+        &self.parameter
+    }
+
+    /// Get byte offset of callback structure relative to beginning.
+    ///
+    /// # Example
+    /// ```c
+    /// struct ops {
+    ///     void (*foo)(void);
+    ///     void (*bar)(void);
+    /// };
+    ///
+    /// struct state {
+    ///     int x;
+    ///     int y;
+    ///     struct ops ops;
+    /// };
+    ///
+    /// struct state *state = ...;
+    ///
+    /// // Base Offset: offsetof(typeof(*state), ops)
+    /// ```
+    pub fn base_offset(&self) -> usize {
+        self.base_offset
+    }
+
+    /// Get byte offset of callback relative to struct beginning.
+    ///
+    /// # Example
+    /// ```c
+    /// struct ops {
+    ///     void (*foo)(void);
+    ///     void (*bar)(void);
+    /// };
+    ///
+    /// struct state {
+    ///     int x;
+    ///     int y;
+    ///     struct ops ops;
+    /// };
+    ///
+    /// struct state *state = ...;
+    ///
+    /// // Callback Offset: offsetof(struct ops, bar)
+    /// ```
+    pub fn callback_offset(&self) -> usize {
+        self.callback_offset
     }
 }
 

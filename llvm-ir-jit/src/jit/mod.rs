@@ -5,14 +5,11 @@
 //! of `Intel® 64 and IA-32 Architectures Software Developer’s Manual Volume 2`
 
 pub mod allocator;
-pub mod assembler;
 pub mod callbacks;
 pub mod gfp;
 pub mod jit;
 pub mod operand;
 pub mod prefix;
-pub mod relocation;
-pub mod state;
 
 #[cfg(feature = "std")]
 pub mod user_allocator;

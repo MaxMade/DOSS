@@ -6,7 +6,7 @@ use alloc::vec::Vec;
 
 use crate::arch::arch;
 use crate::compiler::compiler::Compiler;
-use crate::compiler::compiler::CompilerFnState;
+use crate::compiler::compiler::CompilerState;
 use crate::compiler::symbol::Symbol;
 use crate::compiler::symbol::SymbolID;
 
@@ -259,7 +259,7 @@ impl Pass for CallingConventionPass {
         &self,
         target: SymbolID,
         compiler: &Compiler,
-        compiler_state: &mut CompilerFnState,
+        compiler_state: &mut CompilerState,
     ) -> Result<SymbolID, PassError> {
         // Find function associated with target
         let symbol = compiler.symbols.get_by_id(target);

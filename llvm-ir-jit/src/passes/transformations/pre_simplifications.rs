@@ -5,7 +5,7 @@ use alloc::vec::Vec;
 
 use crate::arch::arch;
 use crate::compiler::compiler::Compiler;
-use crate::compiler::compiler::CompilerFnState;
+use crate::compiler::compiler::CompilerState;
 use crate::compiler::symbol::SymbolID;
 use crate::lowered::add::Add;
 use crate::lowered::cmp::Cmp;
@@ -53,7 +53,7 @@ impl PreSimplificationPass {
 
     fn move_additional_params_to_stack(
         state: &mut State,
-        compiler_state: &mut CompilerFnState,
+        compiler_state: &mut CompilerState,
         function: &mut Function,
     ) {
         let _ = compiler_state;
@@ -113,7 +113,7 @@ impl PreSimplificationPass {
 
     fn simplify_jumps(
         state: &mut State,
-        compiler_state: &mut CompilerFnState,
+        compiler_state: &mut CompilerState,
         function: &mut Function,
     ) {
         let symbol = function.get_symbol();
@@ -196,7 +196,7 @@ impl Pass for PreSimplificationPass {
         &self,
         target: SymbolID,
         compiler: &Compiler,
-        compiler_state: &mut CompilerFnState,
+        compiler_state: &mut CompilerState,
     ) -> Result<SymbolID, PassError> {
         // Find function associated with target
         let symbol = compiler.symbols.get_by_id(target);

@@ -6,3 +6,4 @@ pub mod dfn;
 pub mod dom;
 pub mod lifetime;
 pub mod loops;
+pub mod static_call;

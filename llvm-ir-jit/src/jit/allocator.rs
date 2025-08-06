@@ -8,7 +8,7 @@ use core::fmt::Display;
 use core::hash::Hash;
 use core::ptr::NonNull;
 
-use crate::jit::assembler::AssemblerError;
+use crate::assembler::assembler::AssemblerError;
 
 /// Executable (and read-only) buffer which can be used to execute instructions.
 #[derive(Debug)]

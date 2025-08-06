@@ -17,4 +17,5 @@ pub mod lowered;
 pub mod passes;
 pub mod utils;
 
+pub mod assembler;
 mod tests;
