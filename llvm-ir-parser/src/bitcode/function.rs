@@ -253,10 +253,10 @@ impl Function {
     /// Get predecessors of provided basic block.
     ///
     /// * `basic_block`: Basic block.
-    pub fn get_predecessors(
-        &self,
-        basic_block: basic_block::BasicBlockRef,
-    ) -> impl Iterator<Item = basic_block::BasicBlockRef> + '_ {
+    pub fn get_predecessors<'a>(
+        &'a self,
+        basic_block: &'a basic_block::BasicBlockRef,
+    ) -> impl Iterator<Item = basic_block::BasicBlockRef> + 'a {
         assert!(&basic_block.as_ref().id < &self.basic_blocks.len());
         let ret = self
             .basic_blocks
@@ -269,10 +269,10 @@ impl Function {
     /// Get predecessors of provided basic block.
     ///
     /// * `basic_block`: Basic block.
-    pub fn get_successors(
-        &self,
-        basic_block: basic_block::BasicBlockRef,
-    ) -> impl Iterator<Item = basic_block::BasicBlockRef> + '_ {
+    pub fn get_successors<'a>(
+        &'a self,
+        basic_block: &'a basic_block::BasicBlockRef,
+    ) -> impl Iterator<Item = basic_block::BasicBlockRef> + 'a {
         assert!(&basic_block.as_ref().id < &self.basic_blocks.len());
         let ret = self
             .basic_blocks
