@@ -108,11 +108,11 @@ impl TerminatorInstruction for Load {
 
 impl UnaryInstruction for Load {
     fn is_unary(&self) -> bool {
-        false
+        true
     }
 
     fn get_src_operand(&self) -> operand::Operand {
-        panic!()
+        self.src_operand.clone()
     }
 }
 
