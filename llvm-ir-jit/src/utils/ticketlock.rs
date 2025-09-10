@@ -1,32 +1,18 @@
 //! Safe RAII Ticketlock Implementation
 
 use core::arch::asm;
+use core::borrow::Borrow;
+use core::borrow::BorrowMut;
 use core::cell::UnsafeCell;
-use core::fmt::Display;
-use core::marker::PhantomData;
+use core::hint;
 use core::ops::Deref;
 use core::ops::DerefMut;
 use core::sync::atomic::AtomicBool;
 use core::sync::atomic::AtomicUsize;
 use core::sync::atomic::Ordering as AtomicOrdering;
 
-/// Token to signal initialization.
-///
-/// The [`InitializationToken`] is used to signal an ongoing initialization where no concurrent
-/// access is possible. Thus, it can be used to get an exclusive reference from a otherwise shared
-/// lock.
-#[derive(Debug)]
-pub struct InitializationToken(PhantomData<()>);
-
-impl Display for InitializationToken {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        write!(f, "Init:Token")
-    }
-}
-
 /// Ticketlock
 pub struct TicketLock<T> {
-    initialized: AtomicBool,
     serving: AtomicUsize,
     ticket: AtomicUsize,
     data: UnsafeCell<T>,
@@ -38,31 +24,14 @@ pub struct TicketLockGuard<'a, T: 'a> {
     data: &'a mut T,
 }
 
-/// Guard for implicit unlocking of [`TicketLock`] during Initialization
-pub struct InitTicketLockGuard<'a, T: 'a>(TicketLockGuard<'a, T>);
-
 impl<T> TicketLock<T> {
     /// Create a new [`TicketLock`] instance.
     pub const fn new(value: T) -> Self {
         Self {
-            initialized: AtomicBool::new(true),
             serving: AtomicUsize::new(0),
             ticket: AtomicUsize::new(0),
             data: UnsafeCell::new(value),
         }
-    }
-
-    /// Create a new [`TicketLock`] instance.
-    pub const fn new_for_init(value: T) -> (Self, InitializationToken) {
-        let lock = Self {
-            initialized: AtomicBool::new(false),
-            serving: AtomicUsize::new(0),
-            ticket: AtomicUsize::new(0),
-            data: UnsafeCell::new(value),
-        };
-        let token = InitializationToken(PhantomData);
-
-        (lock, token)
     }
 
     /// Returns a mutable reference to the underlying data.
@@ -73,25 +42,8 @@ impl<T> TicketLock<T> {
         self.data.get_mut()
     }
 
-    /// "Lock' [`TicketLock`] instance during initialization and get derecencable [`TicketLockGuard`].
-    pub fn init_lock(&self, token: InitializationToken) -> InitTicketLockGuard<T> {
-        let _ = token;
-
-        // Return ticketlock guard
-        unsafe {
-            InitTicketLockGuard(TicketLockGuard {
-                serving: &self.serving,
-                data: &mut *self.data.get(),
-            })
-        }
-    }
-
     /// Lock [`TicketLock`] instance and get derecencable [`TicketLockGuard`].
     pub fn lock(&self) -> TicketLockGuard<'_, T> {
-        if !self.initialized.load(AtomicOrdering::Relaxed) {
-            panic!("Unable to perform locking operations during initialisation phase");
-        }
-
         // Acquire ticketlock
         let my_ticket = self.ticket.fetch_add(1, AtomicOrdering::Relaxed);
         while my_ticket != self.serving.load(AtomicOrdering::Acquire) {
@@ -109,29 +61,8 @@ impl<T> TicketLock<T> {
 
     /// Execute callback `cb` in critical section of [`TicketLock`].
     pub fn cs<R, F: FnOnce(&mut T) -> R>(&self, cb: F) -> R {
-        if !self.initialized.load(AtomicOrdering::Relaxed) {
-            panic!("Unable to perform locking operations during initialisation phase");
-        }
-
         let mut guard = self.lock();
         cb(&mut *guard)
-    }
-
-    /// Execute callback `cb` in critical section of [`TicketLock`] during initialization.
-    pub fn init_cs<R, F: FnOnce(&mut T) -> R>(
-        &self,
-        cb: F,
-        token: InitializationToken,
-    ) -> (InitializationToken, R) {
-        if !self.initialized.load(AtomicOrdering::Relaxed) {
-            panic!("Unable to perform locking operations during initialisation phase");
-        }
-
-        let mut guard = self.init_lock(token);
-        let r = cb(&mut *guard);
-        let token = guard.unlock();
-
-        (token, r)
     }
 }
 
@@ -164,29 +95,172 @@ impl<'a, T> Drop for TicketLockGuard<'a, T> {
     }
 }
 
-impl<'a, T> InitTicketLockGuard<'a, T> {
-    /// Unlock [`TicketLock`]
-    pub fn unlock(self) -> InitializationToken {
-        InitializationToken(PhantomData)
+/// Fair Readers-/Writer Ticketlock
+pub struct RWTicketLock<T> {
+    ticket: AtomicUsize,
+    serving: AtomicUsize,
+    active_readers: AtomicUsize,
+    active_writer: AtomicBool,
+    value: UnsafeCell<T>,
+}
+
+impl<T> RWTicketLock<T> {
+    /// Create an initialized [`RWTicketLock`]
+    pub const fn new(value: T) -> Self {
+        Self {
+            ticket: AtomicUsize::new(0),
+            serving: AtomicUsize::new(0),
+            active_readers: AtomicUsize::new(0),
+            active_writer: AtomicBool::new(false),
+            value: UnsafeCell::new(value),
+        }
+    }
+
+    /// Get current number of active readers
+    pub fn readers(&self) -> usize {
+        self.active_readers.load(AtomicOrdering::Relaxed)
+    }
+
+    /// Lock [`RWTicketLock`] for reading.
+    pub fn lock_shared(&self) -> RLockGuard<'_, T> {
+        // Fetch ticket
+        let ticket = self.ticket.fetch_add(1, AtomicOrdering::Relaxed);
+
+        // Wait for our turn
+        while self.serving.load(AtomicOrdering::Acquire) != ticket {
+            hint::spin_loop();
+        }
+
+        // Wait if a writer is active
+        while self.active_writer.load(AtomicOrdering::Acquire) {
+            hint::spin_loop();
+        }
+
+        // Continue reading
+        self.active_readers.fetch_add(1, AtomicOrdering::Release);
+
+        // "Unlock" other readers
+        self.serving.fetch_add(1, AtomicOrdering::Release);
+
+        unsafe {
+            RLockGuard {
+                active_readers: &self.active_readers,
+                value: self.value.get().as_ref().unwrap(),
+            }
+        }
+    }
+
+    /// Lock [`RWTicketLock`] for writing.
+    pub fn lock_exclusive(&self) -> RWLockGuard<'_, T> {
+        // Fetch ticket
+        let ticket = self.ticket.fetch_add(1, AtomicOrdering::Relaxed);
+
+        // Wait for our turn
+        while self.serving.load(AtomicOrdering::Acquire) != ticket {
+            hint::spin_loop();
+        }
+
+        // Set writer active
+        self.active_writer.store(true, AtomicOrdering::Release);
+
+        // Wait if other readers are active
+        while self.active_readers.load(AtomicOrdering::Acquire) != 0 {
+            hint::spin_loop();
+        }
+
+        unsafe {
+            RWLockGuard {
+                active_writer: &self.active_writer,
+                serving: &self.serving,
+                value: self.value.get().as_mut().unwrap(),
+            }
+        }
     }
 }
 
-impl<'a, T> Deref for InitTicketLockGuard<'a, T> {
+unsafe impl<T: Send> Send for RWTicketLock<T> {}
+unsafe impl<T: Send> Sync for RWTicketLock<T> {}
+
+/// Guard for shared locked [`RWTicketLock`].
+pub struct RLockGuard<'a, T> {
+    active_readers: &'a AtomicUsize,
+    value: &'a T,
+}
+
+impl<'a, T> Deref for RLockGuard<'a, T> {
     type Target = T;
 
     fn deref(&self) -> &Self::Target {
-        self.0.data
+        self.value
     }
 }
 
-impl<'a, T> DerefMut for InitTicketLockGuard<'a, T> {
-    fn deref_mut(&mut self) -> &mut Self::Target {
-        self.0.data
+impl<'a, T> AsRef<T> for RLockGuard<'a, T> {
+    fn as_ref(&self) -> &T {
+        self.value
     }
 }
 
-impl<'a, T> Drop for InitTicketLockGuard<'a, T> {
+impl<'a, T> Borrow<T> for RLockGuard<'a, T> {
+    fn borrow(&self) -> &T {
+        self.value
+    }
+}
+
+impl<'a, T> Drop for RLockGuard<'a, T> {
     fn drop(&mut self) {
-        panic!("A guard must never be dropped during initialization! Use unlock() instead!");
+        self.active_readers.fetch_sub(1, AtomicOrdering::Release);
+    }
+}
+
+/// Guard for exclusively locked [`RWTicketLock`].
+pub struct RWLockGuard<'a, T> {
+    active_writer: &'a AtomicBool,
+    serving: &'a AtomicUsize,
+    value: &'a mut T,
+}
+
+impl<'a, T> Deref for RWLockGuard<'a, T> {
+    type Target = T;
+
+    fn deref(&self) -> &Self::Target {
+        self.value
+    }
+}
+
+impl<'a, T> AsRef<T> for RWLockGuard<'a, T> {
+    fn as_ref(&self) -> &T {
+        self.value
+    }
+}
+
+impl<'a, T> Borrow<T> for RWLockGuard<'a, T> {
+    fn borrow(&self) -> &T {
+        self.value
+    }
+}
+
+impl<'a, T> DerefMut for RWLockGuard<'a, T> {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        self.value
+    }
+}
+
+impl<'a, T> AsMut<T> for RWLockGuard<'a, T> {
+    fn as_mut(&mut self) -> &mut T {
+        self.value
+    }
+}
+
+impl<'a, T> BorrowMut<T> for RWLockGuard<'a, T> {
+    fn borrow_mut(&mut self) -> &mut T {
+        self.value
+    }
+}
+
+impl<'a, T> Drop for RWLockGuard<'a, T> {
+    fn drop(&mut self) {
+        self.active_writer.store(false, AtomicOrdering::Release);
+        self.serving.fetch_add(1, AtomicOrdering::Release);
     }
 }

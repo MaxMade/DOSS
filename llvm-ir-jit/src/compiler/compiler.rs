@@ -22,6 +22,7 @@ use crate::assembly::global_variable::GlobalVariable as AsmGlobalVariable;
 use crate::assembly::operand::Operand as AsmOperand;
 use crate::compiler::symbol::Symbol;
 use crate::compiler::symbol::SymbolID;
+use crate::compiler::symbol::SymbolType;
 use crate::compiler::symbol::Symbols;
 use crate::compiler::symbol::TemporarySymbol;
 use crate::debug::state::Seed as DebugInfoSeed;
@@ -40,7 +41,6 @@ use crate::passes::pass::PassError;
 use crate::passes::transformations::code_generation::CodeGenerationPass;
 use crate::passes::transformations::lowering::LoweringPass;
 use crate::passes::transformations::static_call::StaticCallResults;
-use crate::compiler::symbol::SymbolType;
 
 use llvm_ir_parser::bitcode::bitcode::Bitcode;
 
