@@ -116,6 +116,14 @@ impl<T> RWTicketLock<T> {
         }
     }
 
+    /// Returns a mutable reference to the underlying data.
+    ///
+    /// Since this call borrows the [`RWTicketLock`] mutably, no actual locking needs to take place
+    /// – the mutable borrow statically guarantees no locks exist.
+    pub fn get_mut(&mut self) -> &mut T {
+        self.value.get_mut()
+    }
+
     /// Get current number of active readers
     pub fn readers(&self) -> usize {
         self.active_readers.load(AtomicOrdering::Relaxed)
@@ -175,6 +183,18 @@ impl<T> RWTicketLock<T> {
                 value: self.value.get().as_mut().unwrap(),
             }
         }
+    }
+
+    /// Execute callback `cb` exclusively in critical section of [`RWTicketLock`].
+    pub fn cs_exclusive<R, F: FnOnce(&mut T) -> R>(&self, cb: F) -> R {
+        let mut guard = self.lock_exclusive();
+        cb(&mut *guard)
+    }
+
+    /// Execute callback `cb` shared in critical section of [`RWTicketLock`].
+    pub fn cs_shared<R, F: FnOnce(&T) -> R>(&self, cb: F) -> R {
+        let guard = self.lock_shared();
+        cb(&*guard)
     }
 }
 
