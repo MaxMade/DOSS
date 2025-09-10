@@ -32,6 +32,7 @@ use crate::jit::callbacks::Callbacks;
 use crate::jit::gfp::Entry as GFPEntry;
 use crate::jit::gfp::State as GFPState;
 use crate::utils::addr::Address;
+use crate::utils::ticketlock::RWTicketLock;
 use crate::utils::ticketlock::TicketLock;
 
 /// Errors related to JIT-in-Time compiling.
@@ -79,7 +80,7 @@ pub struct JIT<CBs: Callbacks, Alloc: Allocator> {
     symbols: TicketLock<Symbols>,
 
     /// Global Symbol Table
-    symbol_table: TicketLock<BTreeMap<SymbolID, Address<c_void>>>,
+    symbol_table: RWTicketLock<BTreeMap<SymbolID, Address<c_void>>>,
 
     /// Global Function Pointer Table
     gfp: TicketLock<BTreeMap<SymbolID, GFPEntry>>,
@@ -407,7 +408,7 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
 
             let target = match relocation.get_ty() {
                 RelocationType::Symbol(symbol_id) => {
-                    *self.symbol_table.lock().get(symbol_id).unwrap()
+                    *self.symbol_table.lock_shared().get(symbol_id).unwrap()
                 }
                 RelocationType::Label(label) => {
                     let offset = state.label(label).unwrap();
@@ -516,7 +517,7 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
 
                 let prev = self
                     .symbol_table
-                    .cs(|symbol_table| symbol_table.insert(symbol.id(), addr.into()));
+                    .cs_exclusive(|symbol_table| symbol_table.insert(symbol.id(), addr.into()));
                 assert!(prev.is_none());
             }
         }
@@ -601,7 +602,7 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
         };
 
         // Add symbol
-        jit.symbol_table.cs(|symbols| {
+        jit.symbol_table.cs_exclusive(|symbols| {
             symbols.insert(target, buffer.get_start().into());
         });
 
@@ -676,7 +677,7 @@ pub mod userspace {
                 return Err(error);
             }
         };
-        let main_ptr = *jit.symbol_table.lock().get(&main.id()).unwrap();
+        let main_ptr = *jit.symbol_table.lock_shared().get(&main.id()).unwrap();
         let main: fn(core::ffi::c_int, *mut c_void) -> core::ffi::c_int =
             unsafe { core::mem::transmute(main_ptr.as_ptr()) };
 
@@ -729,7 +730,7 @@ pub mod userspace {
                     compiler,
                     allocator,
                     symbols: TicketLock::new(Symbols::new()),
-                    symbol_table: TicketLock::new(BTreeMap::new()),
+                    symbol_table: RWTicketLock::new(BTreeMap::new()),
                     gfp: TicketLock::new(BTreeMap::new()),
                     global_symbols: TicketLock::new(BTreeMap::new()),
                     const_global_symbols: TicketLock::new(BTreeMap::new()),
@@ -773,7 +774,7 @@ pub mod userspace {
             compiler,
             allocator,
             symbols: TicketLock::new(Symbols::new()),
-            symbol_table: TicketLock::new(BTreeMap::new()),
+            symbol_table: RWTicketLock::new(BTreeMap::new()),
             gfp: TicketLock::new(BTreeMap::new()),
             global_symbols: TicketLock::new(BTreeMap::new()),
             const_global_symbols: TicketLock::new(BTreeMap::new()),
