@@ -36,6 +36,10 @@ impl Pass for DCEPass {
         &[PassIdentifier::CFG]
     }
 
+    fn invalidate_state(&self, state: &mut CompilerState) {
+        let _ = state.invalidate_cfg();
+    }
+
     fn run_pass(
         &self,
         target: SymbolID,

@@ -39,6 +39,14 @@ pub trait Pass {
     /// re-run.
     fn invalidated_passes(&self) -> &[PassIdentifier];
 
+    /// Invalidate stale [`CompilerState`].
+    ///
+    /// [Transformations](crate::passes::transformations) will inevitably change the internal state
+    /// of the intermediate code. Thus, previous analysis results may be become invalid and must be
+    /// repeated. The [`invalidate_state`](crate::passes::pass::Pass::invalidate_state)
+    /// function will remove stale state that may be re-computed.
+    fn invalidate_state(&self, state: &mut CompilerState);
+
     /// Run transformation pass on [`SymbolID`].
     fn run_pass(
         &self,
