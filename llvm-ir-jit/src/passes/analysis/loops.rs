@@ -173,6 +173,10 @@ impl Pass for LoopsPass {
         // Nothing to do here!
     }
 
+    fn cleanup_state(&self, state: &mut CompilerState) {
+        state.invalidate_loops();
+    }
+
     fn run_pass(
         &self,
         target: SymbolID,

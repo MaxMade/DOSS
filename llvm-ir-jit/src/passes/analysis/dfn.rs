@@ -92,6 +92,10 @@ impl Pass for DFNPass {
         // Nothing to do here!
     }
 
+    fn cleanup_state(&self, state: &mut CompilerState) {
+        state.invalidate_dfn();
+    }
+
     fn run_pass(
         &self,
         target: SymbolID,

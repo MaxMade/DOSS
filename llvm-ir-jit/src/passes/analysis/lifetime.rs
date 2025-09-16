@@ -437,6 +437,10 @@ impl Pass for LifetimePass {
         // Nothing to do here!
     }
 
+    fn cleanup_state(&self, state: &mut CompilerState) {
+        state.invalidate_lifetimes();
+    }
+
     fn run_pass(
         &self,
         target: SymbolID,

@@ -130,6 +130,10 @@ impl Pass for CFGPass {
         // Nothing to do here!
     }
 
+    fn cleanup_state(&self, state: &mut CompilerState) {
+        state.invalidate_cfg();
+    }
+
     fn run_pass(
         &self,
         target: SymbolID,

@@ -467,6 +467,10 @@ impl Pass for StaticCallPass {
         // Nothing to do here!
     }
 
+    fn cleanup_state(&self, _: &mut CompilerState) {
+        // XXX: Nothing to do here CURRENTLY as the bitcode is CURRENTLY immutable!
+    }
+
     fn run_pass(
         &self,
         target: SymbolID,
