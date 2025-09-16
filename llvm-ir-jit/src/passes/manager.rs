@@ -183,6 +183,11 @@ impl PassManager {
         let mut target = target;
         let mut cached_targets = Vec::new();
 
+        // Invalidate all volatile state of previous runs
+        for pass in self.passes.iter() {
+            pass.cleanup_state(compiler_state);
+        }
+
         let num_passes = self.passes.len();
         for i in 0..num_passes {
             cached_targets.push(target.clone());

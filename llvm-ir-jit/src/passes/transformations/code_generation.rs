@@ -762,6 +762,10 @@ impl Pass for CodeGenerationPass {
         // Nothing to do here!
     }
 
+    fn cleanup_state(&self, state: &mut CompilerState) {
+        state.invalidate_assembly_function();
+    }
+
     fn run_pass(
         &self,
         target: SymbolID,

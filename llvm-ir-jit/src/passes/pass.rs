@@ -47,6 +47,11 @@ pub trait Pass {
     /// function will remove stale state that may be re-computed.
     fn invalidate_state(&self, state: &mut CompilerState);
 
+    /// Cleanup volatile [`CompilerState`].
+    ///
+    /// Before re-running the compiler passes, every [`Pass`] must remove its own volatile state.
+    fn cleanup_state(&self, state: &mut CompilerState);
+
     /// Run transformation pass on [`SymbolID`].
     fn run_pass(
         &self,
