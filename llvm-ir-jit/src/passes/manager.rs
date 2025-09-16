@@ -203,6 +203,9 @@ impl PassManager {
                 }
             };
 
+            // Invalidate state
+            pass.invalidate_state(compiler_state);
+
             // Re-run invalidated passes.
             let invalidated_passes = pass.invalidated_passes();
             for (i, pass) in first.iter().enumerate() {
@@ -211,6 +214,7 @@ impl PassManager {
                         .iter()
                         .any(|invalidated_pass| pass == invalidated_pass)
                 }) {
+                    log::debug!("Re-run invalidated pass(es) {:?}", pass.pass_identifiers());
                     match pass.run_pass(cached_targets[i].clone(), compiler, compiler_state) {
                         Ok(target) => target,
                         Err(error) => {

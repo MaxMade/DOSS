@@ -148,7 +148,7 @@ impl CompilerState {
         self.lowered_function = Some(lowered_function);
     }
 
-    /// Get [`LirFunction].
+    /// Get [`LirFunction`].
     /// # Panics
     ///
     /// This function will panic, if no [`LirFunction`] is currently set.
@@ -156,12 +156,17 @@ impl CompilerState {
         self.lowered_function.as_ref().unwrap()
     }
 
-    /// Take [`LirFunction].
+    /// Take [`LirFunction`].
     /// # Panics
     ///
     /// This function will panic, if no [`LirFunction`] is currently set.
     pub fn take_lowered_function(&mut self) -> LirFunction {
         self.lowered_function.take().unwrap()
+    }
+
+    /// Invalidate [`LirFunction`].
+    pub fn invalidate_lowered_function(&mut self) {
+        self.lowered_function = None;
     }
 
     /// Set [`StaticCallInfo`].
@@ -177,7 +182,7 @@ impl CompilerState {
         self.static_call_info = Some(static_call);
     }
 
-    /// Get [`StaticCallInfo].
+    /// Get [`StaticCallInfo`].
     /// # Panics
     ///
     /// This function will panic, if no [`StaticCallInfo`] is currently set.
@@ -185,9 +190,14 @@ impl CompilerState {
         self.static_call_info.as_ref().unwrap()
     }
 
-    /// Take [`StaticCallInfo].
+    /// Take [`StaticCallInfo`].
     pub fn take_static_call_info(&mut self) -> Option<StaticCallInfo> {
         self.static_call_info.take()
+    }
+
+    /// Invalidate [`StaticCallInfo`].
+    pub fn invalidate_static_call_info(&mut self) {
+        self.static_call_info = None;
     }
 
     /// Set [`StaticCallResults`].
@@ -203,12 +213,12 @@ impl CompilerState {
         self.static_call_results = Some(static_call);
     }
 
-    /// Get [`StaticCallResults].
+    /// Get [`StaticCallResults`].
     pub fn static_call_results(&self) -> Option<&StaticCallResults> {
         self.static_call_results.as_ref()
     }
 
-    /// Take [`StaticCallResults].
+    /// Take [`StaticCallResults`].
     /// # Panics
     ///
     /// This function will panic, if no [`StaticCallResults`] is currently set.
@@ -216,12 +226,17 @@ impl CompilerState {
         self.static_call_results.take().unwrap()
     }
 
+    /// Invalidate [`StaticCallResults`].
+    pub fn invalidate_static_call_results(&mut self) {
+        self.static_call_results = None;
+    }
+
     /// Set [`DefinitionUses`].
     pub fn set_def_uses(&mut self, def_uses: DefinitionUses) {
         self.def_uses = Some(def_uses);
     }
 
-    /// Get [`DefinitionUses].
+    /// Get [`DefinitionUses`].
     /// # Panics
     ///
     /// This function will panic, if no [`DefinitionUses`] is currently set.
@@ -229,7 +244,7 @@ impl CompilerState {
         self.def_uses.as_ref().unwrap()
     }
 
-    /// Take [`DefinitionUses].
+    /// Take [`DefinitionUses`].
     /// # Panics
     ///
     /// This function will panic, if no [`DefinitionUses`] is currently set.
@@ -237,12 +252,17 @@ impl CompilerState {
         self.def_uses.take().unwrap()
     }
 
+    /// Invalidate [`DefinitionUses`].
+    pub fn invalidate_def_uses(&mut self) {
+        self.def_uses = None;
+    }
+
     /// Set [`CFG`].
     pub fn set_cfg(&mut self, cfg: CFG) {
         self.cfg = Some(cfg);
     }
 
-    /// Get [`CFG].
+    /// Get [`CFG`].
     /// # Panics
     ///
     /// This function will panic, if no [`CFG`] is currently set.
@@ -250,7 +270,7 @@ impl CompilerState {
         self.cfg.as_ref().unwrap()
     }
 
-    /// Take [`CFG].
+    /// Take [`CFG`].
     /// # Panics
     ///
     /// This function will panic, if no [`CFG`] is currently set.
@@ -258,22 +278,32 @@ impl CompilerState {
         self.cfg.take().unwrap()
     }
 
+    /// Invalidate [`CFG`].
+    pub fn invalidate_cfg(&mut self) {
+        self.cfg = None;
+    }
+
     /// Set [`DFN`].
     pub fn set_dfn(&mut self, dfn: DFN) {
         self.dfn = Some(dfn);
     }
 
-    /// Get [`DFN].
+    /// Get [`DFN`].
     pub fn dfn(&self) -> &DFN {
         self.dfn.as_ref().unwrap()
     }
 
-    /// Take [`DFN].
+    /// Take [`DFN`].
     /// # Panics
     ///
     /// This function will panic, if no [`DFN`] is currently set.
     pub fn take_dfn(&mut self) -> DFN {
         self.dfn.take().unwrap()
+    }
+
+    /// Invalidate [`DFN`].
+    pub fn invalidate_dfn(&mut self) {
+        self.dfn = None;
     }
 
     /// Set [`DomTree`].
@@ -285,7 +315,7 @@ impl CompilerState {
         self.dom = Some(dom);
     }
 
-    /// Get [`DomTree].
+    /// Get [`DomTree`].
     /// # Panics
     ///
     /// This function will panic, if no [`DomTree`] is currently set.
@@ -293,7 +323,7 @@ impl CompilerState {
         self.dom.as_ref().unwrap()
     }
 
-    /// Take [`DomTree].
+    /// Take [`DomTree`].
     /// # Panics
     ///
     /// This function will panic, if no [`DomTree`] is currently set.
@@ -301,12 +331,17 @@ impl CompilerState {
         self.dom.take().unwrap()
     }
 
+    /// Invalidate [`DomTree`].
+    pub fn invalidate_dom(&mut self) {
+        self.dom = None;
+    }
+
     /// Set [`Loops`].
     pub fn set_loops(&mut self, loops: Loops) {
         self.loops = Some(loops);
     }
 
-    /// Get [`Loops].
+    /// Get [`Loops`].
     /// # Panics
     ///
     /// This function will panic, if no [`Loops`] is currently set.
@@ -314,7 +349,7 @@ impl CompilerState {
         self.loops.as_ref().unwrap()
     }
 
-    /// Take [`Loops].
+    /// Take [`Loops`].
     /// # Panics
     ///
     /// This function will panic, if no [`Loops`] is currently set.
@@ -322,12 +357,17 @@ impl CompilerState {
         self.loops.take().unwrap()
     }
 
+    /// Invalidate [`Loops`].
+    pub fn invalidate_loops(&mut self) {
+        self.loops = None;
+    }
+
     /// Set [`Lifetimes`].
     pub fn set_lifetimes(&mut self, lifetimes: Lifetimes) {
         self.lifetimes = Some(lifetimes);
     }
 
-    /// Get [`Lifetimes].
+    /// Get [`Lifetimes`].
     /// # Panics
     ///
     /// This function will panic, if no [`Lifetimes`] is currently set.
@@ -335,12 +375,17 @@ impl CompilerState {
         self.lifetimes.as_ref().unwrap()
     }
 
-    /// Take [`Lifetimes].
+    /// Take [`Lifetimes`].
     /// # Panics
     ///
     /// This function will panic, if no [`Lifetimes`] is currently set.
     pub fn take_lifetimes(&mut self) -> Lifetimes {
         self.lifetimes.take().unwrap()
+    }
+
+    /// Invalidate [`Lifetimes`].
+    pub fn invalidate_lifetimes(&mut self) {
+        self.lifetimes = None;
     }
 
     /// Set [`AsmFunction`].
@@ -352,7 +397,7 @@ impl CompilerState {
         self.assembly_function = Some(assembly_function);
     }
 
-    /// Get [`AsmFunction].
+    /// Get [`AsmFunction`].
     /// # Panics
     ///
     /// This function will panic, if no [`AsmFunction`] is currently set.
@@ -360,12 +405,17 @@ impl CompilerState {
         self.assembly_function.as_ref().unwrap()
     }
 
-    /// Take [`AsmFunction].
+    /// Take [`AsmFunction`].
     /// # Panics
     ///
     /// This function will panic, if no [`AsmFunction`] is currently set.
     pub fn take_assembly_function(&mut self) -> AsmFunction {
         self.assembly_function.take().unwrap()
+    }
+
+    /// Invalidate [`AsmFunction`].
+    pub fn invalidate_assembly_function(&mut self) {
+        self.assembly_function = None;
     }
 }
 

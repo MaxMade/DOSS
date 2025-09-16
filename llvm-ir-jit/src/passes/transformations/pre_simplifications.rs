@@ -192,6 +192,10 @@ impl Pass for PreSimplificationPass {
         &[PassIdentifier::DefUses]
     }
 
+    fn invalidate_state(&self, state: &mut CompilerState) {
+        let _ = state.invalidate_def_uses();
+    }
+
     fn run_pass(
         &self,
         target: SymbolID,

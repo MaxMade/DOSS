@@ -2005,6 +2005,10 @@ impl Pass for LinearScanPass {
         &[]
     }
 
+    fn invalidate_state(&self, _: &mut CompilerState) {
+        // Nothing to do here!
+    }
+
     fn run_pass(
         &self,
         target: SymbolID,
