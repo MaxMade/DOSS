@@ -3,12 +3,12 @@
 use core::alloc::Layout;
 use core::error::Error;
 use core::ffi::c_void;
-use core::marker::PhantomData;
 use core::sync::atomic::Ordering as AtomicOrdering;
 
 use alloc::collections::btree_map::BTreeMap;
 use alloc::fmt;
 use alloc::format;
+use alloc::slice;
 use alloc::string::String;
 
 use crate::arch::arch;
@@ -29,11 +29,14 @@ use crate::jit::allocator::ExecutableBuffer;
 use crate::jit::allocator::ReadOnlyBuffer;
 use crate::jit::allocator::WritableBuffer;
 use crate::jit::callbacks::Callbacks;
+use crate::jit::callbacks::TID;
 use crate::jit::gfp::Entry as GFPEntry;
 use crate::jit::gfp::State as GFPState;
+use crate::jit::interpreter::interpreter::interpret;
+use crate::jit::ticketlock::RWTicketLock;
+use crate::jit::ticketlock::TicketLock;
 use crate::utils::addr::Address;
-use crate::utils::ticketlock::RWTicketLock;
-use crate::utils::ticketlock::TicketLock;
+use crate::utils::bump_allocator::BumpAllocatorFactory;
 
 /// Errors related to JIT-in-Time compiling.
 #[derive(Debug)]
@@ -68,6 +71,82 @@ impl Error for JITError {
     }
 }
 
+/// Saved register state by GFP table.
+#[derive(Debug)]
+pub struct JITRegisterState<'a>(&'a mut [u64]);
+
+impl<'a> JITRegisterState<'a> {
+    /// Get `RAX` register.
+    pub fn rax(&self) -> &u64 {
+        &self.0[0]
+    }
+
+    /// Get `RAX` register.
+    pub fn rax_mut(&mut self) -> &mut u64 {
+        &mut self.0[0]
+    }
+
+    /// Get `RDI` register.
+    pub fn rdi(&self) -> &u64 {
+        &self.0[1]
+    }
+
+    /// Get `RDI` register.
+    pub fn rdi_mut(&mut self) -> &mut u64 {
+        &mut self.0[1]
+    }
+
+    /// Get `RSI` register.
+    pub fn rsi(&self) -> &u64 {
+        &self.0[2]
+    }
+
+    /// Get `RSI` register.
+    pub fn rsi_mut(&mut self) -> &mut u64 {
+        &mut self.0[2]
+    }
+
+    /// Get `RDX` register.
+    pub fn rdx(&self) -> &u64 {
+        &self.0[3]
+    }
+
+    /// Get `RDX` register.
+    pub fn rdx_mut(&mut self) -> &mut u64 {
+        &mut self.0[3]
+    }
+
+    /// Get `RCX` register.
+    pub fn rcx(&self) -> &u64 {
+        &self.0[4]
+    }
+
+    /// Get `RCX` register.
+    pub fn rcx_mut(&mut self) -> &mut u64 {
+        &mut self.0[4]
+    }
+
+    /// Get `R8` register.
+    pub fn r8(&self) -> &u64 {
+        &self.0[5]
+    }
+
+    /// Get `R8` register.
+    pub fn r8_mut(&mut self) -> &mut u64 {
+        &mut self.0[5]
+    }
+
+    /// Get `R9` register.
+    pub fn r9(&self) -> &u64 {
+        &self.0[6]
+    }
+
+    /// Get `R9` register.
+    pub fn r9_mut(&mut self) -> &mut u64 {
+        &mut self.0[6]
+    }
+}
+
 /// Just-in-Time Variant of [`Compiler`].
 pub struct JIT<CBs: Callbacks, Alloc: Allocator> {
     /// Underlying compiler
@@ -77,24 +156,23 @@ pub struct JIT<CBs: Callbacks, Alloc: Allocator> {
     allocator: Alloc,
 
     /// JIT-specific symbols (e.g., instrumentation results)
-    symbols: TicketLock<Symbols>,
+    symbols: TicketLock<Symbols, CBs>,
 
     /// Global Symbol Table
-    symbol_table: RWTicketLock<BTreeMap<SymbolID, Address<c_void>>>,
+    symbol_table: RWTicketLock<BTreeMap<SymbolID, Address<c_void>>, CBs>,
 
-    /// Global Function Pointer Table
-    gfp: TicketLock<BTreeMap<SymbolID, GFPEntry>>,
+    stacks: BTreeMap<TID, BumpAllocatorFactory<CBs>>,
+
+    gfp: TicketLock<BTreeMap<SymbolID, GFPEntry>, CBs>,
 
     /// `Buffer` for Global Sybmols
-    global_symbols: TicketLock<BTreeMap<SymbolID, WritableBuffer>>,
+    global_symbols: TicketLock<BTreeMap<SymbolID, WritableBuffer>, CBs>,
 
     /// `Buffer` for Constant Global Sybmols
-    const_global_symbols: TicketLock<BTreeMap<SymbolID, ReadOnlyBuffer>>,
+    const_global_symbols: TicketLock<BTreeMap<SymbolID, ReadOnlyBuffer>, CBs>,
 
     /// GDB Interface
-    gdb_interface: TicketLock<GDBInterface>,
-
-    phantom: PhantomData<CBs>,
+    gdb_interface: TicketLock<GDBInterface, CBs>,
 }
 
 impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
@@ -103,9 +181,7 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
         if cfg!(feature = "std") {
             for (identifier, addr) in crate::env::libc::SYMBOLS.iter() {
                 if let Some(symbol) = self.compiler.symbols.get_by_identifier(identifier) {
-                    self.symbol_table
-                        .get_mut()
-                        .insert(symbol.id(), Address::new(*addr as *mut c_void));
+                    self.symbol_table.get_mut().insert(symbol.id(), *addr);
                 }
             }
         }
@@ -137,7 +213,7 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
             let entry = self.gfp.get_mut().get_mut(&symbol.id()).unwrap();
 
             // Allocate trampoline
-            const TRAMPOLINE_SIZE: usize = 0x70;
+            const TRAMPOLINE_SIZE: usize = 0x80;
             let layout = Layout::from_size_align(
                 TRAMPOLINE_SIZE,
                 usize::max(symbol.alignment(), arch::FUNCTION_ALIGNMENT),
@@ -154,44 +230,53 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
 
             let raw_symbol_id = symbol.id().raw();
             // 0000000000000000 <entry>:
-            //    0:	49 ba 88 99 aa bb cc 	movabs $0xffeeddccbbaa9988,%r10 # entry.destination (1)
+            //    0:	49 ba 88 99 aa bb cc 	movabs $0xffeeddccbbaa9988,%r10 // entry.destination (1)
             //    7:	dd ee ff
             //    a:	41 ff 22             	jmp    *(%r10)
+            //
             // 000000000000000d <L0>:
             //    d:	55                   	push   %rbp
             //    e:	48 89 e5             	mov    %rsp,%rbp
-            //   11:	48 83 ec 30          	sub    $0x30,%rsp
-            //   15:	48 89 7d d0          	mov    %rdi,-0x30(%rbp)
-            //   19:	48 89 75 d8          	mov    %rsi,-0x28(%rbp)
-            //   1d:	48 89 55 e0          	mov    %rdx,-0x20(%rbp)
-            //   21:	48 89 4d e8          	mov    %rcx,-0x18(%rbp)
-            //   25:	4c 89 45 f0          	mov    %r8,-0x10(%rbp)
-            //   29:	4c 89 4d f8          	mov    %r9,-0x8(%rbp)
-            //   2d:	48 b8 88 99 aa bb cc 	movabs $0xffeeddccbbaa9988,%rax # entry.destination (1)
-            //   34:	dd ee ff
-            //   37:	48 bf 00 11 22 33 44 	movabs $0x7766554433221100,%rdi # raw_symbol_id (3)
-            //   3e:	55 66 77
-            //   41:	48 be 88 99 aa bb cc 	movabs $0xffeeddccbbaa9988,%rsi # raw_jit_ptr (4)
-            //   48:	dd ee ff
-            //   4b:	ff d0                	call   *%rax
-            //   4d:	48 8b 7d d0          	mov    -0x30(%rbp),%rdi
-            //   51:	48 8b 75 d8          	mov    -0x28(%rbp),%rsi
-            //   55:	48 8b 55 e0          	mov    -0x20(%rbp),%rdx
-            //   59:	48 8b 4d e8          	mov    -0x18(%rbp),%rcx
-            //   5d:	4c 8b 45 f0          	mov    -0x10(%rbp),%r8
-            //   61:	4c 8b 4d f8          	mov    -0x8(%rbp),%r9
-            //   65:	48 89 ec             	mov    %rbp,%rsp
-            //   68:	5d                   	pop    %rbp
-            //   69:	eb 95                	jmp    0 <entry>
+            //   11:	48 83 ec 40          	sub    $0x40,%rsp
+            //   15:	48 89 45 c8          	mov    %rax,-0x38(%rbp)
+            //   19:	48 89 7d d0          	mov    %rdi,-0x30(%rbp)
+            //   1d:	48 89 75 d8          	mov    %rsi,-0x28(%rbp)
+            //   21:	48 89 55 e0          	mov    %rdx,-0x20(%rbp)
+            //   25:	48 89 4d e8          	mov    %rcx,-0x18(%rbp)
+            //   29:	4c 89 45 f0          	mov    %r8,-0x10(%rbp)
+            //   2d:	4c 89 4d f8          	mov    %r9,-0x8(%rbp)
+            //   31:	48 b8 88 99 aa bb cc 	movabs $0xffeeddccbbaa9988,%rax // entry.destination (1)
+            //   38:	dd ee ff
+            //   3b:	48 bf 00 11 22 33 44 	movabs $0x7766554433221100,%rdi // raw_symbol_id (3)
+            //   42:	55 66 77
+            //   45:	48 be 88 99 aa bb cc 	movabs $0xffeeddccbbaa9988,%rsi // raw_jit_ptr (4)
+            //   4c:	dd ee ff
+            //   4f:	48 8d 55 c8          	lea    -0x38(%rbp),%rdx
+            //   53:	48 8d 4d 10          	lea    0x10(%rbp),%rcx
+            //   57:	ff d0                	call   *%rax
+            //   59:	48 85 c0             	test   %rax,%rax
+            //   5c:	48 8b 45 c8          	mov    -0x38(%rbp),%rax
+            //   60:	48 8b 7d d0          	mov    -0x30(%rbp),%rdi
+            //   64:	48 8b 75 d8          	mov    -0x28(%rbp),%rsi
+            //   68:	48 8b 55 e0          	mov    -0x20(%rbp),%rdx
+            //   6c:	48 8b 4d e8          	mov    -0x18(%rbp),%rcx
+            //   70:	4c 8b 45 f0          	mov    -0x10(%rbp),%r8
+            //   74:	4c 8b 4d f8          	mov    -0x8(%rbp),%r9
+            //   78:	48 89 ec             	mov    %rbp,%rsp
+            //   7b:	5d                   	pop    %rbp
+            //   7c:	74 82                	je     0 <entry>
+            //   7e:	c3                   	ret
             let code: [u8; TRAMPOLINE_SIZE] = [
                 0x49, 0xba, 0x88, 0x99, 0xaa, 0xbb, 0xcc, 0xdd, 0xee, 0xff, 0x41, 0xff, 0x22, 0x55,
-                0x48, 0x89, 0xe5, 0x48, 0x83, 0xec, 0x30, 0x48, 0x89, 0x7d, 0xd0, 0x48, 0x89, 0x75,
-                0xd8, 0x48, 0x89, 0x55, 0xe0, 0x48, 0x89, 0x4d, 0xe8, 0x4c, 0x89, 0x45, 0xf0, 0x4c,
-                0x89, 0x4d, 0xf8, 0x48, 0xb8, 0x88, 0x99, 0xaa, 0xbb, 0xcc, 0xdd, 0xee, 0xff, 0x48,
-                0xbf, 0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x48, 0xbe, 0x88, 0x99, 0xaa,
-                0xbb, 0xcc, 0xdd, 0xee, 0xff, 0xff, 0xd0, 0x48, 0x8b, 0x7d, 0xd0, 0x48, 0x8b, 0x75,
-                0xd8, 0x48, 0x8b, 0x55, 0xe0, 0x48, 0x8b, 0x4d, 0xe8, 0x4c, 0x8b, 0x45, 0xf0, 0x4c,
-                0x8b, 0x4d, 0xf8, 0x48, 0x89, 0xec, 0x5d, 0xeb, 0x95, 0xcc, 0xcc, 0xcc, 0xcc, 0xcc,
+                0x48, 0x89, 0xe5, 0x48, 0x83, 0xec, 0x40, 0x48, 0x89, 0x45, 0xc8, 0x48, 0x89, 0x7d,
+                0xd0, 0x48, 0x89, 0x75, 0xd8, 0x48, 0x89, 0x55, 0xe0, 0x48, 0x89, 0x4d, 0xe8, 0x4c,
+                0x89, 0x45, 0xf0, 0x4c, 0x89, 0x4d, 0xf8, 0x48, 0xb8, 0x88, 0x99, 0xaa, 0xbb, 0xcc,
+                0xdd, 0xee, 0xff, 0x48, 0xbf, 0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x48,
+                0xbe, 0x88, 0x99, 0xaa, 0xbb, 0xcc, 0xdd, 0xee, 0xff, 0x48, 0x8d, 0x55, 0xc8, 0x48,
+                0x8d, 0x4d, 0x10, 0xff, 0xd0, 0x48, 0x85, 0xc0, 0x48, 0x8b, 0x45, 0xc8, 0x48, 0x8b,
+                0x7d, 0xd0, 0x48, 0x8b, 0x75, 0xd8, 0x48, 0x8b, 0x55, 0xe0, 0x48, 0x8b, 0x4d, 0xe8,
+                0x4c, 0x8b, 0x45, 0xf0, 0x4c, 0x8b, 0x4d, 0xf8, 0x48, 0x89, 0xec, 0x5d, 0x74, 0x82,
+                0xc3, 0xcc,
             ];
             let raw_entry_destination_ptr = entry.destination().as_ptr();
 
@@ -214,17 +299,17 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
             trampoline.write_bytes(&(raw_entry_destination_ptr as u64).to_le_bytes());
 
             // Relocate JIT::complile (2)
-            let offset = 0x2f;
+            let offset = 0x33;
             trampoline.set_cursor_position(offset);
             trampoline.write_bytes(&(raw_jit_compile_ptr as u64).to_le_bytes());
 
             // Relocate raw_symbol_id (3)
-            let offset = 0x39;
+            let offset = 0x3d;
             trampoline.set_cursor_position(offset);
             trampoline.write_bytes(&(raw_symbol_id as u64).to_le_bytes());
 
             // Relocate raw_jit_ptr (4)
-            let offset = 0x43;
+            let offset = 0x47;
             trampoline.set_cursor_position(offset);
             trampoline.write_bytes(&(raw_jit_ptr as u64).to_le_bytes());
 
@@ -525,7 +610,42 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
         Ok(())
     }
 
+    /// Try to lookup [`Address`] for identifier.
+    pub fn address(&self, identifier: &str) -> Option<Address<c_void>> {
+        let symbol = self.compiler.symbols.get_by_identifier(identifier)?;
+
+        let blocked = CBs::mask_preemption(true);
+        let address = self
+            .symbol_table
+            .cs_shared(|symbol_table| symbol_table.get(&symbol.id()).cloned());
+        CBs::mask_preemption(blocked);
+
+        address
+    }
+
+    /// Get underlying [`Compiler`] instance.
+    pub fn compiler(&self) -> &Compiler {
+        &self.compiler
+    }
+
+    /// Get associated [`BumpAllocatorFactory`].
+    pub fn stack(&self) -> &BumpAllocatorFactory<CBs> {
+        self.stacks.get(&CBs::get_tid()).unwrap()
+    }
+
+    /// Dump [`GFPState`] of each [`GFPEntry`].
+    fn dump_gfp<F: Fn(&str, GFPState)>(&self, f: F) {
+        let blocked = CBs::mask_preemption(true);
+        for (symbol_id, entry) in self.gfp.lock().iter() {
+            let symbol = self.compiler().symbols.get_by_id(*symbol_id);
+            f(symbol.identifier(), entry.state());
+        }
+        CBs::mask_preemption(blocked);
+    }
+
     /// Low-level wrapper for [`compile`] routine of [`JIT`].
+    ///
+    /// Returns `0` upon sucessfull compilation; in case of interpretation, returns `-1`.
     ///
     /// # Safety
     /// This function will be directly called from the *global function pointer* table (*GFP*) which
@@ -534,16 +654,55 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
     /// The embedded code does not/can not known the restrictions imposed by the Rust's safety
     /// guarantees. Thus, it is the responsibility of the programmer to enforce these, e.g. to ensure
     /// that, there is only valid `id`s are passed
-    unsafe extern "C" fn handler(id: u64, jit: *const Self) {
+    unsafe extern "C" fn handler(
+        id: u64,
+        jit: *const Self,
+        reg_state: *mut c_void,
+        param_save_space: *mut c_void,
+    ) -> isize {
         // Convert raw values to Rust types
         let jit = &*jit;
         let target = SymbolID::from_raw(usize::try_from(id).unwrap());
+        let mut reg_state = JITRegisterState(slice::from_raw_parts_mut(reg_state as *mut u64, 7));
+
+        let blocked = CBs::mask_preemption(true);
+
+        let symbol = jit.compiler.symbols.get_by_id(target);
+
+        if jit.compiler().is_interpreter_only_enabled() {
+            // Run in interpreter only mode
+            CBs::mask_preemption(blocked);
+            interpret(&symbol, jit, &mut reg_state, param_save_space);
+            return -1;
+        }
 
         // Get request GFP entry
         let request = jit.gfp.cs(|gfp| {
             let entry = gfp.get_mut(&target).unwrap();
-            entry.try_compiling::<CBs>()
+            match blocked {
+                true => {
+                    log::info!(
+                        "Interpreting function \"{}\" (TID: {:#x})",
+                        symbol.identifier(),
+                        CBs::get_tid()
+                    );
+                    entry.request_compiling();
+                    None
+                }
+                false => Some(entry.try_compiling::<CBs>()),
+            }
         });
+        CBs::mask_preemption(blocked);
+
+        let request = match request {
+            // Symbol should be compiled
+            Some(request) => request,
+            // Symbol should be interpreted
+            None => {
+                interpret(&symbol, jit, &mut reg_state, param_save_space);
+                return -1;
+            }
+        };
 
         let cap_compile = match request {
             Ok(cap_compile) => cap_compile,
@@ -552,27 +711,36 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
                     core::hint::spin_loop();
                 }
 
-                return;
+                return 0;
             }
             Err((GFPState::Finshied, _)) => {
-                return;
+                return 0;
             }
             Err((GFPState::CycleDetected, _)) => {
-                todo!();
+                todo!(
+                    "Resolve cycle around {} (TID: {:#x})",
+                    symbol.identifier(),
+                    CBs::get_tid()
+                );
             }
             Err((GFPState::Unused, _)) => {
                 panic!();
             }
         };
 
-        let symbol = jit.compiler.symbols.get_by_id(target);
-        log::info!("Compiling function \"{}\"", symbol.identifier());
+        log::info!(
+            "Compiling function \"{}\" (TID: {:#x})",
+            symbol.identifier(),
+            CBs::get_tid()
+        );
 
         // Get (or create) compiler state from GFP
+        let blocked = CBs::mask_preemption(true);
         let state = jit.gfp.cs(|gfp| {
             let entry = gfp.get_mut(&target).unwrap();
             entry.take_compiler_state()
         });
+        CBs::mask_preemption(blocked);
         let mut state = state.unwrap_or(CompilerState::new());
 
         // Run compiler passes
@@ -623,6 +791,22 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
         // For more details, see `8.1.3 Handling Self- and Cross-Modifying Code` of `Intel® 64 and
         // IA-32 Architectures Software Developer’s Manual Volume 3`
         arch::serialize();
+
+        return 0;
+    }
+
+    /// Prepare **GFP** for alternative version of functions.
+    pub fn alternative(&self) {
+        let masked = CBs::mask_preemption(true);
+
+        self.gfp.cs(|gfp| {
+            for (_, entry) in gfp.iter_mut() {
+                entry.alterantive();
+                entry.reset_state(0xd);
+            }
+        });
+
+        CBs::mask_preemption(masked);
     }
 }
 
@@ -645,11 +829,15 @@ impl<CBs: Callbacks, Alloc: Allocator> Drop for JIT<CBs, Alloc> {
             if let Some(function) = entry.take_function() {
                 self.allocator.deallocate_executable_buffer(function);
             }
+
+            if let Some(function) = entry.take_alternative() {
+                self.allocator.deallocate_executable_buffer(function);
+            }
         }
     }
 }
 
-/// Userspace implementation of [`JIT`].
+/// Userspace implementation of [`struct@JIT`].
 #[cfg(feature = "std")]
 pub mod userspace {
     use core::slice;
@@ -661,13 +849,16 @@ pub mod userspace {
     use llvm_ir_parser::bitcode::bitcode::Bitcode;
 
     use super::*;
+    use crate::compiler::compiler::CompilerConfiguration;
     use crate::jit::user_allocator::DefaultUserspaceAllocator;
     use crate::jit::user_callbacks::UserspaceCallbacks;
+    use crate::utils::bump_allocator::BumpAllocatorFactory;
     use crate::utils::initcell::InitCell;
 
     type UserspaceJIT = JIT<UserspaceCallbacks, DefaultUserspaceAllocator>;
 
-    static JIT: InitCell<UserspaceJIT> = InitCell::new();
+    /// Global [`static@JIT`] instance.
+    pub static JIT: InitCell<UserspaceJIT> = InitCell::new();
 
     fn run<'c, S: AsRef<str>>(
         jit: &UserspaceJIT,
@@ -722,12 +913,13 @@ pub mod userspace {
     pub fn execute<'c, S: AsRef<str>>(
         bitcode: Bitcode,
         args: &[S],
+        compiler_config: &CompilerConfiguration,
     ) -> Result<core::ffi::c_int, JITError> {
         //
         // Initialize JIT compiler
         //
         let allocator = DefaultUserspaceAllocator::new().expect("Unable to initialize allocator");
-        let compiler = Compiler::new(bitcode);
+        let compiler = Compiler::new(bitcode, compiler_config);
         unsafe {
             JIT.initialize_from_fn(|jit| {
                 let jit = jit.write(JIT {
@@ -735,11 +927,11 @@ pub mod userspace {
                     allocator,
                     symbols: TicketLock::new(Symbols::new()),
                     symbol_table: RWTicketLock::new(BTreeMap::new()),
+                    stacks: BTreeMap::new(),
                     gfp: TicketLock::new(BTreeMap::new()),
                     global_symbols: TicketLock::new(BTreeMap::new()),
                     const_global_symbols: TicketLock::new(BTreeMap::new()),
                     gdb_interface: TicketLock::new(GDBInterface::new()),
-                    phantom: PhantomData,
                 });
 
                 if let Err(error) = jit.initialize_gfp() {
@@ -752,6 +944,19 @@ pub mod userspace {
                 if let Err(error) = jit.initialize_symbols() {
                     panic!("Unable to initialize symbols: {}", error);
                 };
+
+                for tid in UserspaceCallbacks::tid_range() {
+                    let layout = Layout::from_size_align(16 * 4096, 16).unwrap();
+                    let memory = alloc::alloc::alloc(layout);
+                    if memory.is_null() {
+                        panic!("Unable to allocate interpreter stacks");
+                    }
+
+                    let mut stack = BumpAllocatorFactory::new();
+                    stack.initialize(memory.cast(), layout.size());
+
+                    jit.stacks.insert(tid, stack);
+                }
             })
         };
 
@@ -767,23 +972,24 @@ pub mod userspace {
     pub fn test_execute<'c, S: AsRef<str>>(
         bitcode: Bitcode,
         args: &[S],
+        compiler_config: &CompilerConfiguration,
     ) -> Result<core::ffi::c_int, JITError> {
         //
         // Initialize JIT compiler
         //
         let allocator = DefaultUserspaceAllocator::new().expect("Unable to initialize allocator");
-        let compiler = Compiler::new(bitcode);
+        let compiler = Compiler::new(bitcode, &compiler_config);
 
         let mut jit = UserspaceJIT {
             compiler,
             allocator,
             symbols: TicketLock::new(Symbols::new()),
             symbol_table: RWTicketLock::new(BTreeMap::new()),
+            stacks: BTreeMap::new(),
             gfp: TicketLock::new(BTreeMap::new()),
             global_symbols: TicketLock::new(BTreeMap::new()),
             const_global_symbols: TicketLock::new(BTreeMap::new()),
             gdb_interface: TicketLock::new(GDBInterface::new()),
-            phantom: PhantomData,
         };
 
         if let Err(error) = jit.initialize_gfp() {
@@ -797,10 +1003,58 @@ pub mod userspace {
             panic!("Unable to initialize symbols: {}", error);
         };
 
+        for tid in UserspaceCallbacks::tid_range() {
+            let layout = Layout::from_size_align(16 * 4096, 16).unwrap();
+            let memory = unsafe { alloc::alloc::alloc(layout) };
+            if memory.is_null() {
+                panic!("Unable to allocate interpreter stacks");
+            }
+
+            let mut stack = BumpAllocatorFactory::new();
+            stack.initialize(memory.cast(), layout.size());
+
+            jit.stacks.insert(tid, stack);
+        }
+
         //
         // Run main function
         //
         log::info!("Run main function");
         run(&jit, args)
     }
+}
+
+#[cfg(feature = "std")]
+pub use userspace::JIT;
+
+/// Dump [`GFPState`] of each [`GFPEntry`].
+#[cfg(feature = "std")]
+#[no_mangle]
+pub extern "C" fn dump_gfp() {
+    JIT.dump_gfp(|identifier, state| log::info!("{};{}", identifier, state));
+}
+
+/// Enable/disable [`SpectreV1MitigationPass`](crate::passes::transformations::spectrev1_mitigation::SpectreV1MitigationPass).
+#[cfg(feature = "std")]
+#[no_mangle]
+pub extern "C" fn set_spectrev1_mitigation_enabled(enabled: bool) -> bool {
+    let enabled = JIT.compiler.set_spectrev1_mitigation_enabled(enabled);
+
+    // TODO: use stop-the-world / epoch-based approach
+    JIT.alternative();
+
+    enabled
+}
+
+/// Enable/disable [`StaticCallPass (Analysis)`](crate::passes::analysis::static_call::StaticCallPass))
+/// and [`StaticCallPass (Transformations)`](crate::passes::transformations::static_call::StaticCallPass)).
+#[cfg(feature = "std")]
+#[no_mangle]
+pub extern "C" fn set_static_call_enabled(enabled: bool) -> bool {
+    let enabled = JIT.compiler.set_static_call_enabled(enabled);
+
+    // TODO: use stop-the-world / epoch-based approach
+    JIT.alternative();
+
+    enabled
 }

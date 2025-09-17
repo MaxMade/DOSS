@@ -7,9 +7,11 @@
 pub mod allocator;
 pub mod callbacks;
 pub mod gfp;
+pub mod interpreter;
 pub mod jit;
 pub mod operand;
 pub mod prefix;
+pub mod ticketlock;
 
 #[cfg(feature = "std")]
 pub mod user_allocator;

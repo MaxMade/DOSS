@@ -25,6 +25,7 @@ use crate::passes::transformations::linear_scan::LinearScanPass;
 use crate::passes::transformations::lowering::LoweringPass;
 use crate::passes::transformations::post_simplifications::PostSimplificationPass;
 use crate::passes::transformations::pre_simplifications::PreSimplificationPass;
+use crate::passes::transformations::spectrev1_mitigation::SpectreV1MitigationPass;
 use crate::passes::transformations::static_call::StaticCallPass as StaticCallPostPass;
 
 /// [`Pass`] manager.
@@ -155,6 +156,9 @@ impl PassManager {
 
         let code_generation = CodeGenerationPass::new();
         pass_manager.register_pass(code_generation);
+
+        let spectrev1_mitigation = SpectreV1MitigationPass::new();
+        pass_manager.register_pass(spectrev1_mitigation);
 
         let post_simplification_pass = PostSimplificationPass::new();
         pass_manager.register_pass(post_simplification_pass);

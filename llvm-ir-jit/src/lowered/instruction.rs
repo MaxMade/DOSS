@@ -8,6 +8,7 @@ use crate::lowered::and::And;
 use crate::lowered::atomics::CompareExchange as AtomicCompareExchange;
 use crate::lowered::atomics::Exchange as AtomicExchange;
 use crate::lowered::atomics::ExchangeAdd as AtomicExchangeAdd;
+use crate::lowered::atomics::ExchangeAnd as AtomicExchangeAnd;
 use crate::lowered::atomics::ExchangeOr as AtomicExchangeOr;
 use crate::lowered::atomics::ExchangeSub as AtomicExchangeSub;
 use crate::lowered::atomics::Fence as AtomicFence;
@@ -55,6 +56,8 @@ pub enum Instruction {
     AtomicExchangeSub(AtomicExchangeSub),
     /// `ATOMIC EXCHANGE OR` instruction
     AtomicExchangeOr(AtomicExchangeOr),
+    /// `ATOMIC EXCHANGE AND` instruction
+    AtomicExchangeAnd(AtomicExchangeAnd),
     /// `ATOMIC LOAD` instruction
     AtomicLoad(AtomicLoad),
     /// `ATOMIC STORE` instruction
@@ -110,6 +113,7 @@ impl Display for Instruction {
             Instruction::AtomicExchangeAdd(instruction) => write!(f, "{}", instruction),
             Instruction::AtomicExchangeSub(instruction) => write!(f, "{}", instruction),
             Instruction::AtomicExchangeOr(instruction) => write!(f, "{}", instruction),
+            Instruction::AtomicExchangeAnd(instruction) => write!(f, "{}", instruction),
             Instruction::AtomicLoad(instruction) => write!(f, "{}", instruction),
             Instruction::AtomicStore(instruction) => write!(f, "{}", instruction),
             Instruction::UDiv(instruction) => write!(f, "{}", instruction),
@@ -316,6 +320,7 @@ impl LoweredInstruction for Instruction {
             Instruction::AtomicExchangeAdd(instruction) => instruction.is_terminator(),
             Instruction::AtomicExchangeSub(instruction) => instruction.is_terminator(),
             Instruction::AtomicExchangeOr(instruction) => instruction.is_terminator(),
+            Instruction::AtomicExchangeAnd(instruction) => instruction.is_terminator(),
             Instruction::AtomicLoad(instruction) => instruction.is_terminator(),
             Instruction::AtomicStore(instruction) => instruction.is_terminator(),
             Instruction::UDiv(instruction) => instruction.is_terminator(),
@@ -350,6 +355,7 @@ impl LoweredInstruction for Instruction {
             Instruction::AtomicExchangeAdd(instruction) => instruction.get_idx(),
             Instruction::AtomicExchangeSub(instruction) => instruction.get_idx(),
             Instruction::AtomicExchangeOr(instruction) => instruction.get_idx(),
+            Instruction::AtomicExchangeAnd(instruction) => instruction.get_idx(),
             Instruction::AtomicLoad(instruction) => instruction.get_idx(),
             Instruction::AtomicStore(instruction) => instruction.get_idx(),
             Instruction::UDiv(instruction) => instruction.get_idx(),
@@ -384,6 +390,7 @@ impl LoweredInstruction for Instruction {
             Instruction::AtomicExchangeAdd(instruction) => instruction.set_idx(idx),
             Instruction::AtomicExchangeSub(instruction) => instruction.set_idx(idx),
             Instruction::AtomicExchangeOr(instruction) => instruction.set_idx(idx),
+            Instruction::AtomicExchangeAnd(instruction) => instruction.set_idx(idx),
             Instruction::AtomicLoad(instruction) => instruction.set_idx(idx),
             Instruction::AtomicStore(instruction) => instruction.set_idx(idx),
             Instruction::UDiv(instruction) => instruction.set_idx(idx),
@@ -418,6 +425,7 @@ impl LoweredInstruction for Instruction {
             Instruction::AtomicExchangeAdd(instruction) => instruction.get_debug_loc(),
             Instruction::AtomicExchangeSub(instruction) => instruction.get_debug_loc(),
             Instruction::AtomicExchangeOr(instruction) => instruction.get_debug_loc(),
+            Instruction::AtomicExchangeAnd(instruction) => instruction.get_debug_loc(),
             Instruction::AtomicLoad(instruction) => instruction.get_debug_loc(),
             Instruction::AtomicStore(instruction) => instruction.get_debug_loc(),
             Instruction::UDiv(instruction) => instruction.get_debug_loc(),
@@ -452,6 +460,7 @@ impl LoweredInstruction for Instruction {
             Instruction::AtomicExchangeAdd(instruction) => instruction.set_debug_loc(debug_loc),
             Instruction::AtomicExchangeSub(instruction) => instruction.set_debug_loc(debug_loc),
             Instruction::AtomicExchangeOr(instruction) => instruction.set_debug_loc(debug_loc),
+            Instruction::AtomicExchangeAnd(instruction) => instruction.set_debug_loc(debug_loc),
             Instruction::AtomicLoad(instruction) => instruction.set_debug_loc(debug_loc),
             Instruction::AtomicStore(instruction) => instruction.set_debug_loc(debug_loc),
             Instruction::UDiv(instruction) => instruction.set_debug_loc(debug_loc),
@@ -486,6 +495,7 @@ impl LoweredInstruction for Instruction {
             Instruction::AtomicExchangeAdd(instruction) => instruction.for_each_input_operand(f),
             Instruction::AtomicExchangeSub(instruction) => instruction.for_each_input_operand(f),
             Instruction::AtomicExchangeOr(instruction) => instruction.for_each_input_operand(f),
+            Instruction::AtomicExchangeAnd(instruction) => instruction.for_each_input_operand(f),
             Instruction::AtomicLoad(instruction) => instruction.for_each_input_operand(f),
             Instruction::AtomicStore(instruction) => instruction.for_each_input_operand(f),
             Instruction::UDiv(instruction) => instruction.for_each_input_operand(f),
@@ -522,6 +532,7 @@ impl LoweredInstruction for Instruction {
             Instruction::AtomicExchangeAdd(instruction) => instruction.for_each_output_operand(f),
             Instruction::AtomicExchangeSub(instruction) => instruction.for_each_output_operand(f),
             Instruction::AtomicExchangeOr(instruction) => instruction.for_each_output_operand(f),
+            Instruction::AtomicExchangeAnd(instruction) => instruction.for_each_output_operand(f),
             Instruction::AtomicLoad(instruction) => instruction.for_each_output_operand(f),
             Instruction::AtomicStore(instruction) => instruction.for_each_output_operand(f),
             Instruction::UDiv(instruction) => instruction.for_each_output_operand(f),
@@ -562,6 +573,9 @@ impl LoweredInstruction for Instruction {
                 instruction.for_each_input_operand_mut(f)
             }
             Instruction::AtomicExchangeOr(instruction) => instruction.for_each_input_operand_mut(f),
+            Instruction::AtomicExchangeAnd(instruction) => {
+                instruction.for_each_input_operand_mut(f)
+            }
             Instruction::AtomicLoad(instruction) => instruction.for_each_input_operand_mut(f),
             Instruction::AtomicStore(instruction) => instruction.for_each_input_operand_mut(f),
             Instruction::UDiv(instruction) => instruction.for_each_input_operand_mut(f),
@@ -602,6 +616,9 @@ impl LoweredInstruction for Instruction {
                 instruction.for_each_output_operand_mut(f)
             }
             Instruction::AtomicExchangeOr(instruction) => {
+                instruction.for_each_output_operand_mut(f)
+            }
+            Instruction::AtomicExchangeAnd(instruction) => {
                 instruction.for_each_output_operand_mut(f)
             }
             Instruction::AtomicLoad(instruction) => instruction.for_each_output_operand_mut(f),

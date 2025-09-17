@@ -265,6 +265,13 @@ where
             }
             _ => panic!(),
         },
+        Instruction::AtomicExchangeAnd(exchange_and) => match exchange_and.get_dst() {
+            Operand::VirtualRegister(virt_reg) => {
+                let phys_reg = PhysicalRegister::RAX.resize(virt_reg.size());
+                callback(virt_reg, &phys_reg);
+            }
+            _ => panic!(),
+        },
     }
 }
 

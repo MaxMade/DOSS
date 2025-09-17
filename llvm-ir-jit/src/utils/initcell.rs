@@ -7,6 +7,8 @@ use core::ops::DerefMut;
 use core::sync::atomic::AtomicU8;
 use core::sync::atomic::Ordering as AtomicOrdering;
 
+use alloc::alloc::Allocator;
+
 /// Specialized [`UnsafeCell`] for delayed initialization.
 pub struct InitCell<T> {
     state: AtomicU8,
@@ -103,6 +105,47 @@ impl<T> DerefMut for InitCell<T> {
         }
 
         unsafe { self.data.get().as_mut().unwrap().assume_init_mut() }
+    }
+}
+
+impl<T> AsRef<T> for InitCell<T> {
+    fn as_ref(&self) -> &T {
+        if self.state.load(AtomicOrdering::Relaxed) != Self::INIT_IN_FINISHED {
+            panic!();
+        }
+
+        unsafe { self.data.get().as_ref().unwrap().assume_init_ref() }
+    }
+}
+
+impl<T> AsMut<T> for InitCell<T> {
+    fn as_mut(&mut self) -> &mut T {
+        if self.state.load(AtomicOrdering::Relaxed) != Self::INIT_IN_FINISHED {
+            panic!();
+        }
+
+        unsafe { self.data.get().as_mut().unwrap().assume_init_mut() }
+    }
+}
+
+impl<T: Clone> Clone for InitCell<T> {
+    fn clone(&self) -> Self {
+        todo!();
+    }
+}
+
+unsafe impl<T: Allocator> Allocator for InitCell<T> {
+    fn allocate(
+        &self,
+        layout: core::alloc::Layout,
+    ) -> Result<core::ptr::NonNull<[u8]>, alloc::alloc::AllocError> {
+        let inner = self.as_ref();
+        inner.allocate(layout)
+    }
+
+    unsafe fn deallocate(&self, ptr: core::ptr::NonNull<u8>, layout: core::alloc::Layout) {
+        let inner = self.as_ref();
+        inner.deallocate(ptr, layout)
     }
 }
 

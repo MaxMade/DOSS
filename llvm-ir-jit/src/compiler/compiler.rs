@@ -8,6 +8,7 @@ use std::{fs::File, io::Error as IOError, io::Write as IOWrite};
 
 #[cfg(feature = "std")]
 use crate::assembler::gnu::GNUAssembler;
+use crate::passes::transformations::code_generation::LabelMapping;
 
 use core::error::Error;
 
@@ -15,6 +16,8 @@ use alloc::boxed::Box;
 use alloc::collections::BTreeSet;
 use alloc::fmt;
 use alloc::string::ToString;
+use alloc::vec;
+use core::sync::atomic::{AtomicBool, Ordering as AtomicOrdering};
 
 use crate::assembler::assembler::AssemblerError;
 use crate::assembly::function::Function as AsmFunction;
@@ -42,7 +45,8 @@ use crate::passes::transformations::code_generation::CodeGenerationPass;
 use crate::passes::transformations::lowering::LoweringPass;
 use crate::passes::transformations::static_call::StaticCallResults;
 
-use llvm_ir_parser::bitcode::bitcode::Bitcode;
+use llvm_ir_parser::bitcode::instructions::instruction::Instruction;
+use llvm_ir_parser::bitcode::{bitcode::Bitcode, operand::Operand};
 
 /// Errors related to Ahead-of-Time compiling.
 #[derive(Debug)]
@@ -116,6 +120,20 @@ pub struct CompilerState {
 
     /// Assembly Function..
     assembly_function: Option<AsmFunction>,
+
+    /// Mapping between lowered [`Label`s](crate::lowered::label::Label) to assembly [`Label`s](crate::assembly::operand::Label).
+    label_mappings: Option<LabelMapping>,
+
+    /// Enable flag for
+    /// [`SpectreV1MitigationPass`](crate::passes::transformations::spectrev1_mitigation::SpectreV1MitigationPass).
+    spectrev1_mitigation: bool,
+
+    /// Enable flag for [`StaticCallPass (Analysis)`](crate::passes::analysis::static_call::StaticCallPass))
+    /// and [`StaticCallPass (Transformations)`](crate::passes::transformations::static_call::StaticCallPass)).
+    static_call: bool,
+
+    /// Interpreter-only mode.
+    interpreter_only: bool,
 }
 
 impl CompilerState {
@@ -132,6 +150,11 @@ impl CompilerState {
             assembly_function: None,
             static_call_info: None,
             static_call_results: None,
+            label_mappings: None,
+
+            spectrev1_mitigation: false,
+            static_call: false,
+            interpreter_only: false,
         }
     }
 
@@ -182,12 +205,9 @@ impl CompilerState {
         self.static_call_info = Some(static_call);
     }
 
-    /// Get [`StaticCallInfo`].
-    /// # Panics
-    ///
-    /// This function will panic, if no [`StaticCallInfo`] is currently set.
-    pub fn static_call_info(&self) -> &StaticCallInfo {
-        self.static_call_info.as_ref().unwrap()
+    /// Get [`StaticCallInfo].
+    pub fn static_call_info(&self) -> Option<&StaticCallInfo> {
+        self.static_call_info.as_ref()
     }
 
     /// Take [`StaticCallInfo`].
@@ -417,6 +437,89 @@ impl CompilerState {
     pub fn invalidate_assembly_function(&mut self) {
         self.assembly_function = None;
     }
+
+    /// Set [`LabelMapping`]s.
+    pub fn set_label_mappings(&mut self, label_mappings: LabelMapping) {
+        self.label_mappings = Some(label_mappings);
+    }
+
+    /// Get [`LabelMapping]s.
+    /// # Panics
+    ///
+    /// This function will panic, if no [`LabelMapping`] is currently set.
+    pub fn label_mappings(&self) -> &LabelMapping {
+        self.label_mappings.as_ref().unwrap()
+    }
+
+    /// Take [`LabelMapping]s.
+    /// # Panics
+    ///
+    /// This function will panic, if no [`LabelMapping`] is currently set.
+    pub fn take_label_mappings(&mut self) -> LabelMapping {
+        self.label_mappings.take().unwrap()
+    }
+
+    /// Invalidate [`LabelMapping]s.
+    pub fn invalidate_label_mappings(&mut self) {
+        self.label_mappings = None;
+    }
+
+    /// Enable/disable
+    /// [`SpectreV1MitigationPass`](crate::passes::transformations::spectrev1_mitigation::SpectreV1MitigationPass).
+    pub fn set_spectrev1_mitigation_enabled(&mut self, enabled: bool) -> bool {
+        let prev = self.spectrev1_mitigation;
+        self.spectrev1_mitigation = enabled;
+        prev
+    }
+
+    /// Check if
+    /// [`SpectreV1MitigationPass`](crate::passes::transformations::spectrev1_mitigation::SpectreV1MitigationPass)
+    /// is enabled
+    pub fn is_spectrev1_mitigation_enabled(&self) -> bool {
+        self.spectrev1_mitigation
+    }
+
+    /// Enable/disable
+    /// [`StaticCallPass (Analysis)`](crate::passes::analysis::static_call::StaticCallPass))
+    /// and [`StaticCallPass (Transformations)`](crate::passes::transformations::static_call::StaticCallPass))
+    pub fn set_static_call_enabled(&mut self, enabled: bool) -> bool {
+        let prev = self.static_call;
+        self.static_call = enabled;
+        prev
+    }
+
+    /// Check if
+    /// [`StaticCallPass (Analysis)`](crate::passes::analysis::static_call::StaticCallPass))
+    /// and [`StaticCallPass (Transformations)`](crate::passes::transformations::static_call::StaticCallPass))
+    /// is enabled
+    pub fn is_static_call_enabled(&self) -> bool {
+        self.static_call
+    }
+
+    /// Enable/disable interpreter-only mode.
+    pub fn set_interpreter_only_enabled(&mut self, enabled: bool) -> bool {
+        let prev = self.interpreter_only;
+        self.interpreter_only = enabled;
+        prev
+    }
+
+    /// Check if interpreter_only mode is enabled
+    pub fn is_interpreter_only_enabled(&self) -> bool {
+        self.interpreter_only
+    }
+}
+
+/// [`Compiler`] Configuration options.
+#[derive(Debug, Clone, Default)]
+pub struct CompilerConfiguration {
+    /// Mitigate SpectreV1 CPU bug(s).
+    pub spectrev1_mitigation: bool,
+
+    /// Static-Call optimisation.
+    pub static_call: bool,
+
+    /// Static-Call optimisation.
+    pub interpreter_only: bool,
 }
 
 /// Ahead-Of-Time Compiler Interface.
@@ -438,19 +541,26 @@ pub struct Compiler {
 
     /// Seed for deriving shared debug information.
     pub(crate) debug_info_seed: DebugInfoSeed,
+
+    spectrev1_mitigation: AtomicBool,
+    static_call: AtomicBool,
+    interpreter_only: AtomicBool,
 }
 
 impl Compiler {
     /// Compile file and ouput GNU assembly.
     #[cfg(feature = "std")]
-    pub fn asm(bitcode: Bitcode, output: File) -> Result<(), CompilerError> {
+    pub fn asm(
+        bitcode: Bitcode,
+        output: File,
+        config: &CompilerConfiguration,
+    ) -> Result<(), CompilerError> {
         //
         // Create Compiler
         //
-
         use alloc::vec::Vec;
         let pass_manager = PassManager::default();
-        let mut compiler = Self::raw(bitcode, pass_manager);
+        let mut compiler = Self::raw(bitcode, pass_manager, config);
         let mut assembler = GNUAssembler::new(output);
 
         //
@@ -545,7 +655,11 @@ impl Compiler {
 
     /// Compile file and ouput relocatable object file.
     #[cfg(feature = "std")]
-    pub fn obj(bitcode: Bitcode, file: File) -> Result<(), CompilerError> {
+    pub fn obj(
+        bitcode: Bitcode,
+        file: File,
+        config: &CompilerConfiguration,
+    ) -> Result<(), CompilerError> {
         let mut file = file;
 
         //
@@ -557,7 +671,7 @@ impl Compiler {
         use crate::assembler::assembler::ObjAssembler;
 
         let pass_manager = PassManager::default();
-        let mut compiler = Self::raw(bitcode, pass_manager);
+        let mut compiler = Self::raw(bitcode, pass_manager, config);
 
         let mut assembler = ObjAssembler::new();
 
@@ -635,13 +749,14 @@ impl Compiler {
     }
 
     /// Create a default [`Compiler`] instance.
-    pub fn new(bitcode: Bitcode) -> Self {
+    pub fn new(bitcode: Bitcode, config: &CompilerConfiguration) -> Self {
         let pass_manager = PassManager::default();
-        Self::raw(bitcode, pass_manager)
+        Self::raw(bitcode, pass_manager, config)
     }
 
     /// Create a new [`Compiler`] instance.
-    fn raw(bitcode: Bitcode, pass_manager: PassManager) -> Self {
+    #[allow(unused_variables)]
+    fn raw(bitcode: Bitcode, pass_manager: PassManager, config: &CompilerConfiguration) -> Self {
         // Initialize symbol map
         let mut symbols = Symbols::new();
         for global_var in bitcode.global_variables.iter().cloned() {
@@ -659,6 +774,10 @@ impl Compiler {
             symbols,
             pass_manager,
             debug_info_seed: DebugInfoSeed::new(),
+
+            spectrev1_mitigation: AtomicBool::new(config.spectrev1_mitigation),
+            static_call: AtomicBool::new(config.static_call),
+            interpreter_only: AtomicBool::new(config.interpreter_only),
         };
 
         // Lower Global Variables
@@ -719,6 +838,10 @@ impl Compiler {
         symbol: SymbolID,
         compiler_state: &mut CompilerState,
     ) -> Result<(), CompilerError> {
+        // Copy state of compiler configuration
+        compiler_state.spectrev1_mitigation = self.is_spectrev1_mitigation_enabled();
+        compiler_state.static_call = self.is_static_call_enabled();
+
         match self.pass_manager.run_passes(symbol, self, compiler_state) {
             Ok(_) => Ok(()),
             Err(error) => Err(CompilerError::PassError(error)),
@@ -738,5 +861,168 @@ impl Compiler {
         }
 
         return true;
+    }
+
+    /// Execute `f` for every from `symbol` reachable function.
+    ///
+    /// Call `f` with the [`SymbolID`] of every from `symbol` reachable function symbol along with
+    /// a boolean flag whether symbol was reached indirectly.
+    pub fn for_each_reachable_function_symbol_id<
+        Callback: FnMut(SymbolID, bool),
+        Filter: FnMut(SymbolID, bool) -> bool,
+    >(
+        &self,
+        symbol: SymbolID,
+        callback: Callback,
+        filter: Filter,
+    ) {
+        let mut callback = callback;
+        let mut filter = filter;
+        let caller_symbol_id = symbol;
+
+        let mut reachable = BTreeSet::new();
+        let mut indirect_reachable = BTreeSet::new();
+
+        reachable.insert(caller_symbol_id);
+        callback(caller_symbol_id, false);
+
+        let mut working_set = vec![caller_symbol_id];
+
+        while let Some(caller_symbol_id) = working_set.pop() {
+            let indirect = indirect_reachable.contains(&caller_symbol_id);
+
+            // Get symbol
+            let caller_symbol = self.symbols.get_by_id(caller_symbol_id);
+
+            // Try to find associated function (if declaration, skip entry)
+            let function = match self
+                .bitcode
+                .functions
+                .iter()
+                .find(|function| function.identifier == caller_symbol.identifier())
+            {
+                Some(function) => function,
+                None => continue,
+            };
+
+            for basic_blocks in function.basic_blocks.iter() {
+                for instruction in basic_blocks.instructions.iter() {
+                    if let Instruction::Call(call) = &**instruction {
+                        match &call.func {
+                            Operand::Function(weak_reference) => {
+                                let callee = weak_reference.upgrade().unwrap();
+                                let callee_symbol =
+                                    match self.symbols.get_by_identifier(&callee.identifier) {
+                                        Some(callee_symbol) => callee_symbol,
+                                        None => continue,
+                                    };
+                                let callee_symbol_id = callee_symbol.id();
+
+                                if filter(callee_symbol_id, indirect) {
+                                    continue;
+                                }
+
+                                let unprocessed = match indirect {
+                                    true => {
+                                        if !reachable.contains(&callee_symbol_id) {
+                                            indirect_reachable.insert(callee_symbol_id)
+                                        } else {
+                                            false
+                                        }
+                                    }
+                                    false => {
+                                        if !indirect_reachable.contains(&callee_symbol_id) {
+                                            reachable.insert(callee_symbol_id)
+                                        } else {
+                                            false
+                                        }
+                                    }
+                                };
+
+                                if unprocessed {
+                                    callback(callee_symbol_id, indirect);
+                                    working_set.push(callee_symbol_id);
+                                }
+                            }
+                            Operand::LocalVariable(_) | Operand::GlobalVariable(_) => {
+                                for callee in self.bitcode.functions.iter() {
+                                    if callee.fn_ty != call.ty {
+                                        continue;
+                                    }
+
+                                    let callee_symbol =
+                                        match self.symbols.get_by_identifier(&callee.identifier) {
+                                            Some(callee_symbol) => callee_symbol,
+                                            None => continue,
+                                        };
+                                    let callee_symbol_id = callee_symbol.id();
+
+                                    if filter(callee_symbol_id, true) {
+                                        continue;
+                                    }
+
+                                    let unprocessed = match reachable.contains(&callee_symbol_id) {
+                                        true => false,
+                                        false => indirect_reachable.insert(callee_symbol_id),
+                                    };
+
+                                    if unprocessed {
+                                        callback(callee_symbol_id, true);
+                                        working_set.push(callee_symbol_id);
+                                    }
+                                }
+                            }
+                            Operand::Constant(_) => {
+                                // Nothing to do here!
+                            }
+                            Operand::Metadata(_) => {
+                                // Nothing to do here!
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        assert!(reachable.is_disjoint(&indirect_reachable));
+    }
+
+    /// Enable/disable
+    /// [`SpectreV1MitigationPass`](crate::passes::transformations::spectrev1_mitigation::SpectreV1MitigationPass).
+    pub fn set_spectrev1_mitigation_enabled(&self, enabled: bool) -> bool {
+        self.spectrev1_mitigation
+            .swap(enabled, AtomicOrdering::Relaxed)
+    }
+
+    /// Check if
+    /// [`SpectreV1MitigationPass`](crate::passes::transformations::spectrev1_mitigation::SpectreV1MitigationPass)
+    /// is enabled
+    pub fn is_spectrev1_mitigation_enabled(&self) -> bool {
+        self.spectrev1_mitigation.load(AtomicOrdering::Relaxed)
+    }
+
+    /// Enable/disable
+    /// [`StaticCallPass (Analysis)`](crate::passes::analysis::static_call::StaticCallPass))
+    /// and [`StaticCallPass (Transformations)`](crate::passes::transformations::static_call::StaticCallPass)) is enabled.
+    pub fn set_static_call_enabled(&self, enabled: bool) -> bool {
+        self.static_call.swap(enabled, AtomicOrdering::Relaxed)
+    }
+
+    /// Check if [`StaticCallPass
+    /// (Analysis)`](crate::passes::analysis::static_call::StaticCallPass)) and [`StaticCallPass
+    /// (Transformations)`](crate::passes::transformations::static_call::StaticCallPass)) is
+    /// enabled.
+    pub fn is_static_call_enabled(&self) -> bool {
+        self.static_call.load(AtomicOrdering::Relaxed)
+    }
+
+    /// Enable/disable interpreter-only mode.
+    pub fn set_interpreter_only_enabled(&self, enabled: bool) -> bool {
+        self.interpreter_only.swap(enabled, AtomicOrdering::Relaxed)
+    }
+
+    /// Check if interpreter-only mode is enabled.
+    pub fn is_interpreter_only_enabled(&self) -> bool {
+        self.interpreter_only.load(AtomicOrdering::Relaxed)
     }
 }

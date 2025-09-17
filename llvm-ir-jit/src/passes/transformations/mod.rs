@@ -7,4 +7,5 @@ pub mod linear_scan;
 pub mod lowering;
 pub mod post_simplifications;
 pub mod pre_simplifications;
+pub mod spectrev1_mitigation;
 pub mod static_call;
