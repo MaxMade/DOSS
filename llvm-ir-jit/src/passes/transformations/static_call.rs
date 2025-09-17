@@ -341,6 +341,11 @@ impl Pass for StaticCallPass {
         compiler: &Compiler,
         compiler_state: &mut CompilerState,
     ) -> Result<SymbolID, PassError> {
+        // Check if option is active
+        if !compiler_state.is_static_call_enabled() {
+            return Ok(target);
+        }
+
         // Find function associated with target
         let symbol = compiler.symbols.get_by_id(target);
 

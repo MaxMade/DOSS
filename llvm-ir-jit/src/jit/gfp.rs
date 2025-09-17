@@ -18,7 +18,7 @@ use crate::jit::callbacks::TID;
 #[derive(Debug)]
 pub struct CompilingCapability(PhantomData<()>);
 
-/// Current [`State`] of GFP [`Entry`] from the perspektive of the [`JIT`](crate::jit::jit::JIT).
+/// Current [`State`] of GFP [`Entry`] from the perspektive of the [`JIT`](struct@crate::jit::jit::JIT).
 #[derive(Debug, PartialEq, Eq)]
 #[repr(u8)]
 pub enum State {
@@ -80,6 +80,7 @@ pub struct Entry {
     trampoline: Option<ExecutableBuffer>,
     function: Option<ExecutableBuffer>,
     compiler_state: Option<CompilerState>,
+    alternative: Option<ExecutableBuffer>,
 }
 
 impl Display for Entry {
@@ -101,10 +102,18 @@ impl Drop for Entry {
                 trampoline
             );
         }
+
         if let Some(function) = &self.function {
             panic!(
                 "An in-use active executable buffer {} (function) must never be dropped!",
                 function
+            );
+        }
+
+        if let Some(alternative) = &self.function {
+            panic!(
+                "An in-use active executable buffer {} (function) must never be dropped!",
+                alternative
             );
         }
     }
@@ -120,6 +129,7 @@ impl Entry {
             trampoline: None,
             function: None,
             compiler_state: None,
+            alternative: None,
         }
     }
 
@@ -152,7 +162,7 @@ impl Entry {
                         Ok(CompilingCapability(PhantomData))
                     }
                     Some(old) => {
-                        if old == new {
+                        if new == old {
                             Err((State::CycleDetected, Handle(self.state.clone())))
                         } else {
                             Err((State::Pending, Handle(self.state.clone())))
@@ -230,6 +240,23 @@ impl Entry {
         self.trampoline.take()
     }
 
+    /// Prepare potential alternative for existing function.
+    ///
+    /// # Panics
+    /// This function will panic, if an existing alternative will be overwritten.
+    pub fn alterantive(&mut self) {
+        if self.alternative.is_some() {
+            panic!("Existing alterantive must not be overwritten!");
+        }
+
+        self.alternative = self.function.take();
+    }
+
+    /// Take alternative underlying [`ExecutableBuffer`] from function.
+    pub fn take_alternative(&mut self) -> Option<ExecutableBuffer> {
+        self.alternative.take()
+    }
+
     /// Set function associated with GFP entry.
     ///
     /// # Panics
@@ -247,10 +274,35 @@ impl Entry {
         self.function.take()
     }
 
+    /// Get [`State`].
+    pub fn state(&self) -> State {
+        let value = self.state.load(AtomicOrdering::Relaxed);
+        if value == State::UNUSED as u8 {
+            return State::Unused;
+        }
+        if value == State::Pending as u8 {
+            return State::Pending;
+        }
+        if value == State::Finshied as u8 {
+            return State::Finshied;
+        }
+        if value == State::CycleDetected as u8 {
+            return State::CycleDetected;
+        }
+
+        panic!("Unexpected state of Entry: {:#4x}", value);
+    }
+
     /// Reset internal [`State`].
-    pub fn reset_state(&mut self) {
+    pub fn reset_state(&mut self, offset: usize) {
         self.state.store(State::UNUSED, AtomicOrdering::Relaxed);
         self.tid = None;
+        if let Some(trampoline) = &self.trampoline {
+            self.destination.store(
+                trampoline.get_start().as_ptr() as u64 + offset as u64,
+                AtomicOrdering::Release,
+            );
+        }
     }
 
     /// Set [`CompilerState`] associated with GFP entry.

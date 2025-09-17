@@ -105,6 +105,24 @@ impl State {
     }
 }
 
+/// Mapping between lowered [`Label`s](crate::lowered::label::Label) to assembly [`Label`s](crate::assembly::operand::Label).
+#[derive(Debug)]
+pub struct LabelMapping {
+    lir_to_asm: BTreeMap<LirLabel, AsmLabel>,
+    asm_to_lir: BTreeMap<AsmLabel, LirLabel>,
+}
+impl LabelMapping {
+    /// Get mapping from lowered [`Label`](crate::lowered::label::Label) to assembly [`Label`](crate::assembly::operand::Label).
+    pub fn lir_to_asm(&self, label: &LirLabel) -> Option<&AsmLabel> {
+        self.lir_to_asm.get(label)
+    }
+
+    /// Get mapping from lowered [`Label`](crate::lowered::label::Label) to assembly [`Label`](crate::assembly::operand::Label).
+    pub fn asm_to_lir(&self, label: &AsmLabel) -> Option<&LirLabel> {
+        self.asm_to_lir.get(label)
+    }
+}
+
 /// Lower LLVM IR to low-level x86_64 intermediate representation.
 #[derive(Debug)]
 pub struct CodeGenerationPass {}
@@ -858,6 +876,14 @@ impl Pass for CodeGenerationPass {
         }
 
         //
+        // Prepare "analysis" state
+        //
+        let mut label_mappings = LabelMapping {
+            lir_to_asm: BTreeMap::new(),
+            asm_to_lir: BTreeMap::new(),
+        };
+
+        //
         // Allocate a fresh label per basic block
         //
         for lir_basic_block in lir_function.basic_blocks() {
@@ -1030,9 +1056,15 @@ impl Pass for CodeGenerationPass {
             let mut asm_basic_block = AsmBasicBlock::new();
 
             // Insert assembly label
-            asm_basic_block.append_instruction(AsmInstruction::Label(
-                *state.labels.get(lir_basic_block.label()).unwrap(),
-            ));
+            let asm_label = *state.labels.get(lir_basic_block.label()).unwrap();
+            asm_basic_block.append_instruction(AsmInstruction::Label(asm_label));
+
+            // Update mapping
+            let lir_label = *lir_basic_block.label();
+            let prev = label_mappings.lir_to_asm.insert(lir_label, asm_label);
+            assert!(prev.is_none());
+            let prev = label_mappings.asm_to_lir.insert(asm_label, lir_label);
+            assert!(prev.is_none());
 
             // Generate assemly sequence for each instruction
             for lir_instruction in lir_basic_block.instructions_mut() {
@@ -2044,6 +2076,164 @@ impl Pass for CodeGenerationPass {
                             _ => { /* Nothing to do here! */ }
                         }
                     }
+                    crate::lowered::instruction::Instruction::AtomicExchangeAnd(exchange_and) => {
+                        // %rax = exchange or %regA, (%regB)
+                        //
+                        // CAUTION: %regA == %rax is possible
+                        //
+                        // push %regTMP0
+                        // push %regTMP1
+                        // mov %regA, %regTMP0
+                        // mov (%regB), %rax
+                        // 1:
+                        // mov %regTMP0, %regTMP1
+                        // and %rax, %regTMP1
+                        // lock cmpxchg (%regB), %regTMP1
+                        // jne 1b
+                        // 2:
+                        // push %regTMP1
+                        // pop %regTMP0
+
+                        let mut tmp_regs = [
+                            (LirPhysRegister::R8, true),
+                            (LirPhysRegister::R9, true),
+                            (LirPhysRegister::R10, true),
+                            (LirPhysRegister::R11, true),
+                            (LirPhysRegister::R12, true),
+                            (LirPhysRegister::R13, true),
+                            (LirPhysRegister::R14, true),
+                            (LirPhysRegister::R15, true),
+                            (LirPhysRegister::RDI, true),
+                            (LirPhysRegister::RSI, true),
+                            (LirPhysRegister::RBX, true),
+                            (LirPhysRegister::RCX, true),
+                            (LirPhysRegister::RDX, true),
+                        ];
+
+                        let target = exchange_and.get_target();
+                        match target {
+                            LirOperand::Immediate(_) => { /* Nothing to do here! */ }
+                            LirOperand::PhysicalRegister(phys_reg) => {
+                                if let Some((_, in_use)) = tmp_regs
+                                    .iter_mut()
+                                    .find(|(other, _)| LirPhysRegister::in_group(*phys_reg, *other))
+                                {
+                                    *in_use = false;
+                                }
+                            }
+                            _ => panic!(),
+                        }
+
+                        let src = exchange_and.get_src();
+                        match src {
+                            LirOperand::PhysicalRegisterIndirect(LirPhysRegisterIndirect {
+                                phys_reg,
+                                ..
+                            }) => {
+                                if let Some((_, in_use)) = tmp_regs
+                                    .iter_mut()
+                                    .find(|(other, _)| LirPhysRegister::in_group(*phys_reg, *other))
+                                {
+                                    *in_use = false;
+                                }
+                            }
+                            _ => panic!(),
+                        }
+
+                        let dst = exchange_and.get_dst();
+                        assert!(
+                            matches!(dst, LirOperand::PhysicalRegister(reg) if LirPhysRegister::in_group(*reg, LirPhysRegister::RAX))
+                        );
+
+                        let size = src.try_size().unwrap();
+                        let (tmp_reg_0, in_use) =
+                            tmp_regs.iter_mut().find(|(_, in_use)| *in_use).unwrap();
+                        *in_use = false;
+                        let tmp_reg_0 = tmp_reg_0.resize(size);
+
+                        let (tmp_reg_1, in_use) =
+                            tmp_regs.iter_mut().find(|(_, in_use)| *in_use).unwrap();
+                        *in_use = false;
+                        let tmp_reg_1 = tmp_reg_1.resize(size);
+
+                        let target = Self::assemble_lir_operand(&mut state, compiler_state, target);
+                        let src = Self::assemble_lir_operand(&mut state, compiler_state, src);
+                        let dst = Self::assemble_lir_operand(&mut state, compiler_state, dst);
+                        let tmp_reg_0 = Self::assemble_static_lir_phys_reg(&tmp_reg_0);
+                        let tmp_reg_1 = Self::assemble_static_lir_phys_reg(&tmp_reg_1);
+                        let tmp_0 = AsmOperand::Register(tmp_reg_0);
+                        let tmp_1 = AsmOperand::Register(tmp_reg_1);
+
+                        // push %regTMP0
+                        let asm_push = AsmInstruction::Push(AsmPush::new(AsmOperand::Register(
+                            tmp_reg_0.resize(arch::WORD_SIZE),
+                        )));
+                        asm_basic_block.append_instruction(asm_push);
+
+                        // push %regTMP1
+                        let asm_push = AsmInstruction::Push(AsmPush::new(AsmOperand::Register(
+                            tmp_reg_1.resize(arch::WORD_SIZE),
+                        )));
+                        asm_basic_block.append_instruction(asm_push);
+
+                        // mov %regA, %regTMP
+                        let asm_mov = AsmInstruction::Mov(AsmMov::new(target, tmp_0.clone()));
+                        asm_basic_block.append_instruction(asm_mov);
+
+                        // mov (%regB), %rax
+                        let asm_mov = AsmInstruction::Mov(AsmMov::new(src.clone(), dst.clone()));
+                        asm_basic_block.append_instruction(asm_mov);
+
+                        // 1:
+                        let mut old_asm_basic_block = AsmBasicBlock::new();
+                        mem::swap(&mut asm_basic_block, &mut old_asm_basic_block);
+                        asm_function.append_basic_block(old_asm_basic_block);
+                        let label = Self::allocate_label();
+                        asm_basic_block.append_instruction(AsmInstruction::Label(label.clone()));
+
+                        // mov %regTMP0, %regTMP1
+                        let asm_mov =
+                            AsmInstruction::Mov(AsmMov::new(tmp_0.clone(), tmp_1.clone()));
+                        asm_basic_block.append_instruction(asm_mov);
+
+                        // and %rax, %regTMP1
+                        let asm_and = AsmInstruction::And(AsmAnd::new(dst.clone(), tmp_1.clone()));
+                        asm_basic_block.append_instruction(asm_and);
+
+                        // lock cmpxchg (%regB), %regTMP1
+                        let asm_cmpxchg = AsmInstruction::CmpXChg(AsmCmpXchg::new_with_prefix(
+                            src,
+                            tmp_1,
+                            AsmPrefix::Lock,
+                        ));
+                        asm_basic_block.append_instruction(asm_cmpxchg);
+
+                        // jne 1b
+                        let asm_jmp = AsmInstruction::Jmp(AsmJmp::new(
+                            AsmOperand::Label(label),
+                            Some(AsmCondition::NE),
+                        ));
+                        asm_basic_block.append_instruction(asm_jmp);
+
+                        // 2:
+                        let mut old_asm_basic_block = AsmBasicBlock::new();
+                        mem::swap(&mut asm_basic_block, &mut old_asm_basic_block);
+                        asm_function.append_basic_block(old_asm_basic_block);
+                        let label = Self::allocate_label();
+                        asm_basic_block.append_instruction(AsmInstruction::Label(label.clone()));
+
+                        // pop %regTMP1
+                        let asm_pop = AsmInstruction::Pop(AsmPop::new(AsmOperand::Register(
+                            tmp_reg_1.resize(arch::WORD_SIZE),
+                        )));
+                        asm_basic_block.append_instruction(asm_pop);
+
+                        // pop %regTMP0
+                        let asm_pop = AsmInstruction::Pop(AsmPop::new(AsmOperand::Register(
+                            tmp_reg_0.resize(arch::WORD_SIZE),
+                        )));
+                        asm_basic_block.append_instruction(asm_pop);
+                    }
                     crate::lowered::instruction::Instruction::AtomicExchangeOr(exchange_or) => {
                         // %rax = exchange or %regA, (%regB)
                         //
@@ -2218,6 +2408,7 @@ impl Pass for CodeGenerationPass {
         // Mark functions as processed
         compiler_state.set_lowered_function(lir_function);
         compiler_state.set_assembly_function(asm_function);
+        compiler_state.set_label_mappings(label_mappings);
 
         Ok(target)
     }

@@ -444,7 +444,10 @@ impl<
         return buffer;
     }
 
-    fn demote_from_executable(&self, buffer: ExecutableBuffer) -> WritableBuffer {
+    fn demote_from_executable(
+        &self,
+        buffer: ExecutableBuffer,
+    ) -> Result<WritableBuffer, AssemblerError> {
         let (ptr, layout) = unsafe { buffer.destroy() };
 
         let virt_ptr = unsafe {
@@ -465,10 +468,13 @@ impl<
         };
         log::trace!("Converted {}", buffer);
 
-        buffer
+        Ok(buffer)
     }
 
-    fn demote_from_read_only(&self, buffer: ReadOnlyBuffer) -> WritableBuffer {
+    fn demote_from_read_only(
+        &self,
+        buffer: ReadOnlyBuffer,
+    ) -> Result<WritableBuffer, AssemblerError> {
         let (ptr, layout) = unsafe { buffer.destroy() };
 
         let virt_ptr = unsafe {
@@ -489,7 +495,7 @@ impl<
         };
         log::trace!("Converted {}", buffer);
 
-        buffer
+        Ok(buffer)
     }
 }
 

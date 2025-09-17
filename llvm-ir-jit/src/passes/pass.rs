@@ -102,6 +102,8 @@ pub enum PassIdentifier {
     CallingConvention,
     /// Transformation pass to cenerate x86_64 assembly code
     CodeGeneration,
+    /// Transformation pass to mitigate SpectreV1
+    SpectreV1Mitigation,
     /// Transformation pass to write GNU assembly to output file
     Assembly,
 }
@@ -125,6 +127,7 @@ impl Display for PassIdentifier {
             PassIdentifier::SSADeconstruction => write!(f, "SSA Deconstruction"),
             PassIdentifier::CallingConvention => write!(f, "Calling Convention"),
             PassIdentifier::CodeGeneration => write!(f, "Code Generation"),
+            PassIdentifier::SpectreV1Mitigation => write!(f, "SpectreV1 Mitigation"),
             PassIdentifier::Assembly => write!(f, "Assembly"),
         }
     }

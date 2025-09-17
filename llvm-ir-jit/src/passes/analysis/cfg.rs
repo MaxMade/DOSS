@@ -3,6 +3,7 @@
 //! Based on `8.4.3 Flow Graphs` of `Compilers: Principles, Techniques, and Tools`.
 
 use alloc::collections;
+use alloc::collections::btree_set::Iter;
 use alloc::collections::BTreeMap;
 use core::fmt;
 
@@ -78,10 +79,7 @@ impl CFG {
     }
 
     /// Get an iterator to `successors` for provided basic block.
-    pub fn get_successors(
-        &self,
-        basic_block: BasicBlockID,
-    ) -> collections::btree_set::Iter<'_, BasicBlockID> {
+    pub fn get_successors(&self, basic_block: BasicBlockID) -> Iter<'_, BasicBlockID> {
         if let Some(successors) = self.successors.get(&basic_block) {
             return successors.iter();
         }
@@ -90,15 +88,20 @@ impl CFG {
     }
 
     /// Get an iterator to `predecessors` for provided basic block.
-    pub fn get_predecessors(
-        &self,
-        basic_block: BasicBlockID,
-    ) -> collections::btree_set::Iter<'_, BasicBlockID> {
+    pub fn get_predecessors(&self, basic_block: BasicBlockID) -> Iter<'_, BasicBlockID> {
         if let Some(predecessors) = self.predecessors.get(&basic_block) {
             return predecessors.iter();
         }
 
         return self.empty_set.iter();
+    }
+
+    /// Execute closoure `f` for each `predecessor` and `successors` combination.
+    pub fn for_sucessors<F: FnMut(&BasicBlockID, Iter<'_, BasicBlockID>)>(&self, f: F) {
+        let mut f = f;
+        for (predecessor, successors) in self.successors.iter() {
+            f(predecessor, successors.iter());
+        }
     }
 }
 

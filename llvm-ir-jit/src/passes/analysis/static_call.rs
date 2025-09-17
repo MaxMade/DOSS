@@ -2,6 +2,7 @@
 
 use core::fmt::Display;
 
+use crate::arch::arch;
 use crate::compiler::compiler::Compiler;
 use crate::compiler::compiler::CompilerState;
 use crate::compiler::symbol::SymbolID;
@@ -141,30 +142,32 @@ impl StaticCall {
     }
 
     fn cfg_add_edge(&mut self, from: BasicBlockID, to: BasicBlockID) {
-        match self.predecessors.get_mut(&to) {
-            Some(predecessors) => {
-                predecessors.insert(from);
-            }
-            None => {
-                let mut predecessors = BTreeSet::new();
-                predecessors.insert(from);
-                self.predecessors.insert(to, predecessors);
-            }
-        };
+        let predecessors = self.predecessors.get_mut(&to).unwrap();
+        predecessors.insert(from);
 
-        match self.successors.get_mut(&from) {
-            Some(successors) => {
-                successors.insert(to);
-            }
-            None => {
-                let mut successors = BTreeSet::new();
-                successors.insert(to);
-                self.successors.insert(from, successors);
-            }
-        };
+        let successors = self.successors.get_mut(&from).unwrap();
+        successors.insert(to);
     }
 
     fn cfg(&mut self, function: &FunctionRef) {
+        // initialize sets
+        for basic_block in function.basic_blocks.iter() {
+            self.predecessors
+                .insert(basic_block.get_id(), BTreeSet::new());
+            self.successors
+                .insert(basic_block.get_id(), BTreeSet::new());
+        }
+
+        self.predecessors
+            .insert(Self::ENTRY_BASIC_BLOCK_ID, BTreeSet::new());
+        self.successors
+            .insert(Self::ENTRY_BASIC_BLOCK_ID, BTreeSet::new());
+
+        self.predecessors
+            .insert(Self::EXIT_BASIC_BLOCK_ID, BTreeSet::new());
+        self.successors
+            .insert(Self::EXIT_BASIC_BLOCK_ID, BTreeSet::new());
+
         // Add ENTRY -> EXIT
         self.cfg_add_edge(Self::ENTRY_BASIC_BLOCK_ID, Self::EXIT_BASIC_BLOCK_ID);
 
@@ -191,9 +194,6 @@ impl StaticCall {
                         self.cfg_add_edge(from, to);
                     } else {
                         let to = br.dst_label.unwrap();
-                        self.cfg_add_edge(from, to);
-
-                        let to = basic_blocks.peek().unwrap().get_id();
                         self.cfg_add_edge(from, to);
                     }
                 }
@@ -284,7 +284,7 @@ impl StaticCall {
         offset: &mut usize,
         callback_offset: &mut Option<usize>,
         instructions: Iter,
-    ) -> bool {
+    ) -> Result<bool, ()> {
         let mut updated = false;
 
         for instruction in instructions {
@@ -323,9 +323,9 @@ impl StaticCall {
                             Operand::Constant(constant) => match constant.as_ref() {
                                 Constant::Null { .. } => 0,
                                 Constant::Integer { value, .. } => *value as usize,
-                                _ => panic!(),
+                                _ => return Err(()),
                             },
-                            _ => panic!(),
+                            _ => return Err(()),
                         };
 
                         match ty.as_ref() {
@@ -435,7 +435,7 @@ impl StaticCall {
             updated = true;
         }
 
-        updated
+        Ok(updated)
     }
 }
 
@@ -477,6 +477,11 @@ impl Pass for StaticCallPass {
         compiler: &Compiler,
         compiler_state: &mut CompilerState,
     ) -> Result<SymbolID, PassError> {
+        // Check if option is active
+        if !compiler_state.is_static_call_enabled() {
+            return Ok(target);
+        }
+
         // Find function associated with target
         let symbol = compiler.symbols.get_by_id(target);
 
@@ -499,13 +504,18 @@ impl Pass for StaticCallPass {
             .find(|function| function.identifier == symbol.identifier())
             .unwrap();
 
+        // XXX: Handle more than 6 parameters
+        if function.parameters.len() > arch::NUM_PARAM_REGS {
+            return Ok(target);
+        }
+
         // Create function state
         let mut state = StaticCall::new();
 
         // Iterate over instructions
         for basic_block in function.basic_blocks.iter() {
             let mut i = 0;
-            'outer_instructions: while i < basic_block.instructions.len() {
+            'next_instruction: while i < basic_block.instructions.len() {
                 let instruction = &basic_block.instructions[i];
 
                 //
@@ -516,7 +526,7 @@ impl Pass for StaticCallPass {
                     _ => {
                         // Nothing to do here!
                         i += 1;
-                        continue 'outer_instructions;
+                        continue 'next_instruction;
                     }
                 };
 
@@ -528,7 +538,7 @@ impl Pass for StaticCallPass {
                     _ => {
                         // Nothing to do here!
                         i += 1;
-                        continue 'outer_instructions;
+                        continue 'next_instruction;
                     }
                 };
 
@@ -557,12 +567,16 @@ impl Pass for StaticCallPass {
 
                 // Step 1: Examine remaining basic block
                 let prev_instructions = basic_block.instructions[0..i].iter().rev();
-                state.def_use(
+                if let Err(_) = state.def_use(
                     &mut target,
                     &mut offset,
                     &mut callback_offset,
                     prev_instructions,
-                );
+                ) {
+                    // Unable to proceed with analysis
+                    i += 1;
+                    continue 'next_instruction;
+                }
 
                 // Step 2: Iterate over predecessors
                 let mut visited = BTreeSet::new();
@@ -587,18 +601,28 @@ impl Pass for StaticCallPass {
 
                 // Step 2: Examine predecessors
                 while let Some(prev_basic_block_id) = working_queue.pop_front() {
+                    // Mark as visisted
+                    visited.insert(prev_basic_block_id);
+
                     let prev_basic_block = function
                         .basic_blocks
                         .iter()
                         .find(|basic_block| basic_block.get_id() == prev_basic_block_id)
                         .unwrap();
 
-                    let updated = state.def_use(
+                    let updated = match state.def_use(
                         &mut target,
                         &mut offset,
                         &mut callback_offset,
                         prev_basic_block.instructions.iter().rev(),
-                    );
+                    ) {
+                        Ok(updated) => updated,
+                        Err(_) => {
+                            // Unable to proceed with analysis
+                            i += 1;
+                            continue 'next_instruction;
+                        }
+                    };
 
                     if updated {
                         // Check whether prev_basic_block dominates basic_block... Othewise
@@ -606,7 +630,7 @@ impl Pass for StaticCallPass {
                         if !dominators.contains(&prev_basic_block_id) {
                             // Nothing to do here!
                             i += 1;
-                            continue 'outer_instructions;
+                            continue 'next_instruction;
                         }
                     }
 
@@ -629,13 +653,13 @@ impl Pass for StaticCallPass {
                     _ => {
                         // Nothing to do here!
                         i += 1;
-                        continue 'outer_instructions;
+                        continue 'next_instruction;
                     }
                 };
                 if !function.parameters.contains(&target) {
                     // Nothing to do here!
                     i += 1;
-                    continue 'outer_instructions;
+                    continue 'next_instruction;
                 }
 
                 let callback_offset = callback_offset.unwrap_or(0);

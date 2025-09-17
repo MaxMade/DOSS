@@ -125,7 +125,7 @@ impl<T> RWTicketLock<T> {
     }
 
     /// Lock [`RWTicketLock`] for reading.
-    pub fn lock_shared(&self) -> RLockGuard<'_, T> {
+    pub fn lock_shared(&self) -> RTicketLockGuard<'_, T> {
         // Fetch ticket
         let ticket = self.ticket.fetch_add(1, AtomicOrdering::Relaxed);
 
@@ -146,7 +146,7 @@ impl<T> RWTicketLock<T> {
         self.serving.fetch_add(1, AtomicOrdering::Release);
 
         unsafe {
-            RLockGuard {
+            RTicketLockGuard {
                 active_readers: &self.active_readers,
                 value: self.value.get().as_ref().unwrap(),
             }
@@ -154,7 +154,7 @@ impl<T> RWTicketLock<T> {
     }
 
     /// Lock [`RWTicketLock`] for writing.
-    pub fn lock_exclusive(&self) -> RWLockGuard<'_, T> {
+    pub fn lock_exclusive(&self) -> RWTicketLockGuard<'_, T> {
         // Fetch ticket
         let ticket = self.ticket.fetch_add(1, AtomicOrdering::Relaxed);
 
@@ -172,7 +172,7 @@ impl<T> RWTicketLock<T> {
         }
 
         unsafe {
-            RWLockGuard {
+            RWTicketLockGuard {
                 active_writer: &self.active_writer,
                 serving: &self.serving,
                 value: self.value.get().as_mut().unwrap(),
@@ -197,12 +197,12 @@ unsafe impl<T: Send> Send for RWTicketLock<T> {}
 unsafe impl<T: Send> Sync for RWTicketLock<T> {}
 
 /// Guard for shared locked [`RWTicketLock`].
-pub struct RLockGuard<'a, T> {
+pub struct RTicketLockGuard<'a, T> {
     active_readers: &'a AtomicUsize,
     value: &'a T,
 }
 
-impl<'a, T> Deref for RLockGuard<'a, T> {
+impl<'a, T> Deref for RTicketLockGuard<'a, T> {
     type Target = T;
 
     fn deref(&self) -> &Self::Target {
@@ -210,32 +210,32 @@ impl<'a, T> Deref for RLockGuard<'a, T> {
     }
 }
 
-impl<'a, T> AsRef<T> for RLockGuard<'a, T> {
+impl<'a, T> AsRef<T> for RTicketLockGuard<'a, T> {
     fn as_ref(&self) -> &T {
         self.value
     }
 }
 
-impl<'a, T> Borrow<T> for RLockGuard<'a, T> {
+impl<'a, T> Borrow<T> for RTicketLockGuard<'a, T> {
     fn borrow(&self) -> &T {
         self.value
     }
 }
 
-impl<'a, T> Drop for RLockGuard<'a, T> {
+impl<'a, T> Drop for RTicketLockGuard<'a, T> {
     fn drop(&mut self) {
         self.active_readers.fetch_sub(1, AtomicOrdering::Release);
     }
 }
 
 /// Guard for exclusively locked [`RWTicketLock`].
-pub struct RWLockGuard<'a, T> {
+pub struct RWTicketLockGuard<'a, T> {
     active_writer: &'a AtomicBool,
     serving: &'a AtomicUsize,
     value: &'a mut T,
 }
 
-impl<'a, T> Deref for RWLockGuard<'a, T> {
+impl<'a, T> Deref for RWTicketLockGuard<'a, T> {
     type Target = T;
 
     fn deref(&self) -> &Self::Target {
@@ -243,37 +243,37 @@ impl<'a, T> Deref for RWLockGuard<'a, T> {
     }
 }
 
-impl<'a, T> AsRef<T> for RWLockGuard<'a, T> {
+impl<'a, T> AsRef<T> for RWTicketLockGuard<'a, T> {
     fn as_ref(&self) -> &T {
         self.value
     }
 }
 
-impl<'a, T> Borrow<T> for RWLockGuard<'a, T> {
+impl<'a, T> Borrow<T> for RWTicketLockGuard<'a, T> {
     fn borrow(&self) -> &T {
         self.value
     }
 }
 
-impl<'a, T> DerefMut for RWLockGuard<'a, T> {
+impl<'a, T> DerefMut for RWTicketLockGuard<'a, T> {
     fn deref_mut(&mut self) -> &mut Self::Target {
         self.value
     }
 }
 
-impl<'a, T> AsMut<T> for RWLockGuard<'a, T> {
+impl<'a, T> AsMut<T> for RWTicketLockGuard<'a, T> {
     fn as_mut(&mut self) -> &mut T {
         self.value
     }
 }
 
-impl<'a, T> BorrowMut<T> for RWLockGuard<'a, T> {
+impl<'a, T> BorrowMut<T> for RWTicketLockGuard<'a, T> {
     fn borrow_mut(&mut self) -> &mut T {
         self.value
     }
 }
 
-impl<'a, T> Drop for RWLockGuard<'a, T> {
+impl<'a, T> Drop for RWTicketLockGuard<'a, T> {
     fn drop(&mut self) {
         self.active_writer.store(false, AtomicOrdering::Release);
         self.serving.fetch_add(1, AtomicOrdering::Release);
