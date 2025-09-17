@@ -5,7 +5,6 @@ use core::sync::atomic::AtomicUsize;
 use core::sync::atomic::Ordering as AtomicOrdering;
 
 use alloc::collections::btree_map::BTreeMap;
-use alloc::rc::Rc;
 use alloc::string::String;
 use alloc::sync::Arc;
 
@@ -51,8 +50,8 @@ impl Seed {
 #[derive(Debug, Clone)]
 pub struct State {
     seed: Seed,
-    name_to_file_no: BTreeMap<Rc<String>, FileNo>,
-    file_no_to_name: BTreeMap<FileNo, Rc<String>>,
+    name_to_file_no: BTreeMap<Arc<String>, FileNo>,
+    file_no_to_name: BTreeMap<FileNo, Arc<String>>,
 }
 
 impl State {
@@ -83,7 +82,7 @@ impl State {
         }
 
         // Otherwise: Create a new entry
-        let name = Rc::new(file_name);
+        let name = Arc::new(file_name);
         let file_no = self.seed.create();
 
         self.name_to_file_no.insert(name.clone(), file_no);
@@ -116,7 +115,7 @@ impl State {
     /// Get an [`Iterator`] over all file names and associated [`FileNo`]s.
     pub fn files(
         &self,
-    ) -> alloc::collections::btree_map::Iter<'_, Rc<alloc::string::String>, FileNo> {
+    ) -> alloc::collections::btree_map::Iter<'_, Arc<alloc::string::String>, FileNo> {
         self.name_to_file_no.iter()
     }
 }
