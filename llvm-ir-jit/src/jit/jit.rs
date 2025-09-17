@@ -677,7 +677,7 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
         }
 
         // Get request GFP entry
-        let request = jit.gfp.cs(|gfp| {
+        let (request, state) = jit.gfp.cs(|gfp| {
             let entry = gfp.get_mut(&target).unwrap();
             match blocked {
                 true => {
@@ -687,9 +687,15 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
                         CBs::get_tid()
                     );
                     entry.request_compiling();
-                    None
+                    let request = None;
+                    let state = entry.take_compiler_state();
+                    (request, state)
                 }
-                false => Some(entry.try_compiling::<CBs>()),
+                false => {
+                    let request = Some(entry.try_compiling::<CBs>());
+                    let state = entry.take_compiler_state();
+                    (request, state)
+                }
             }
         });
         CBs::mask_preemption(blocked);
@@ -735,12 +741,6 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
         );
 
         // Get (or create) compiler state from GFP
-        let blocked = CBs::mask_preemption(true);
-        let state = jit.gfp.cs(|gfp| {
-            let entry = gfp.get_mut(&target).unwrap();
-            entry.take_compiler_state()
-        });
-        CBs::mask_preemption(blocked);
         let mut state = state.unwrap_or(CompilerState::new());
 
         // Run compiler passes
