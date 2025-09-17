@@ -497,16 +497,14 @@ impl Compiler {
             }
 
             // Run passes
-            let state = match compiler.run_passes(symbol.id()) {
-                Ok(state) => state,
-                Err(error) => {
-                    log::error!(
-                        "Unable to execute passes on \"{}\": {}",
-                        symbol.identifier(),
-                        error
-                    );
-                    return Err(error);
-                }
+            let mut state = CompilerState::new();
+            if let Err(error) = compiler.run_passes(symbol.id(), &mut state) {
+                log::error!(
+                    "Unable to execute passes on \"{}\": {}",
+                    symbol.identifier(),
+                    error
+                );
+                return Err(error);
             };
 
             let function = state.assembly_function();
@@ -590,16 +588,14 @@ impl Compiler {
             }
 
             // Run passes
-            let state = match compiler.run_passes(symbol.id()) {
-                Ok(state) => state,
-                Err(error) => {
-                    log::error!(
-                        "Unable to execute passes on \"{}\": {}",
-                        symbol.identifier(),
-                        error
-                    );
-                    return Err(error);
-                }
+            let mut state = CompilerState::new();
+            if let Err(error) = compiler.run_passes(symbol.id(), &mut state) {
+                log::error!(
+                    "Unable to execute passes on \"{}\": {}",
+                    symbol.identifier(),
+                    error
+                );
+                return Err(error);
             };
 
             states.push(state);
@@ -718,13 +714,13 @@ impl Compiler {
     }
 
     /// Run all registered [`Pass`](crate::passes::pass::Pass) on [`SymbolID`].
-    pub fn run_passes(&self, symbol: SymbolID) -> Result<CompilerState, CompilerError> {
-        let mut compiler_state = CompilerState::new();
-        match self
-            .pass_manager
-            .run_passes(symbol, self, &mut compiler_state)
-        {
-            Ok(_) => Ok(compiler_state),
+    pub fn run_passes(
+        &self,
+        symbol: SymbolID,
+        compiler_state: &mut CompilerState,
+    ) -> Result<(), CompilerError> {
+        match self.pass_manager.run_passes(symbol, self, compiler_state) {
+            Ok(_) => Ok(()),
             Err(error) => Err(CompilerError::PassError(error)),
         }
     }

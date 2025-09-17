@@ -9,6 +9,7 @@ use core::sync::atomic::Ordering as AtomicOrdering;
 use alloc::boxed::Box;
 use alloc::sync::Arc;
 
+use crate::compiler::compiler::CompilerState;
 use crate::jit::allocator::ExecutableBuffer;
 use crate::jit::callbacks::Callbacks;
 use crate::jit::callbacks::TID;
@@ -78,6 +79,7 @@ pub struct Entry {
     destination: Box<AtomicU64>,
     trampoline: Option<ExecutableBuffer>,
     function: Option<ExecutableBuffer>,
+    compiler_state: Option<CompilerState>,
 }
 
 impl Display for Entry {
@@ -117,6 +119,7 @@ impl Entry {
             destination: Box::new(AtomicU64::new(0)),
             trampoline: None,
             function: None,
+            compiler_state: None,
         }
     }
 
@@ -248,5 +251,22 @@ impl Entry {
     pub fn reset_state(&mut self) {
         self.state.store(State::UNUSED, AtomicOrdering::Relaxed);
         self.tid = None;
+    }
+
+    /// Set [`CompilerState`] associated with GFP entry.
+    ///
+    /// # Panics
+    /// This function will panic, if an existing [`CompilerState`] will be overwritten.
+    pub fn set_compiler_state(&mut self, compiler_state: CompilerState) {
+        if self.compiler_state.is_some() {
+            panic!("Compiler State of GFP entry must not be overwritten!");
+        }
+
+        self.compiler_state = Some(compiler_state);
+    }
+
+    /// Take [`CompilerState`] from [`Entry`].
+    pub fn take_compiler_state(&mut self) -> Option<CompilerState> {
+        self.compiler_state.take()
     }
 }

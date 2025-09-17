@@ -568,16 +568,20 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
         let symbol = jit.compiler.symbols.get_by_id(target);
         log::info!("Compiling function \"{}\"", symbol.identifier());
 
+        // Get (or create) compiler state from GFP
+        let state = jit.gfp.cs(|gfp| {
+            let entry = gfp.get_mut(&target).unwrap();
+            entry.take_compiler_state()
+        });
+        let mut state = state.unwrap_or(CompilerState::new());
+
         // Run compiler passes
-        let state = match jit.compiler.run_passes(target) {
-            Ok(state) => state,
-            Err(error) => {
-                panic!(
-                    "Unable to compile function \"{}\": {}",
-                    symbol.identifier(),
-                    error
-                );
-            }
+        if let Err(error) = jit.compiler.run_passes(target, &mut state) {
+            panic!(
+                "Unable to compile function \"{}\": {}",
+                symbol.identifier(),
+                error
+            );
         };
 
         // Handle static call results
