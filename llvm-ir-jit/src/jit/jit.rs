@@ -773,6 +773,12 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
             }
         };
 
+        // Save analysis results
+        jit.gfp.cs(|gfp| {
+            let entry = gfp.get_mut(&target).unwrap();
+            entry.set_compiler_state(state);
+        });
+
         // Add symbol
         jit.symbol_table.cs_exclusive(|symbols| {
             symbols.insert(target, buffer.get_start().into());
