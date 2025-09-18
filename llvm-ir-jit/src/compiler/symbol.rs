@@ -392,6 +392,17 @@ impl Symbols {
         }
     }
 
+    /// Try to get [`Symbol`] by [`SymbolID`].
+    pub fn try_get_by_id(&self, symbol_id: SymbolID) -> Option<Symbol> {
+        match self
+            .symbols_by_id
+            .binary_search_by(|other| other.id().cmp(&symbol_id))
+        {
+            Ok(idx) => Some(self.symbols_by_id[idx].clone()),
+            Err(_) => None,
+        }
+    }
+
     /// Get an [`Iterator`] over all registered [`Symbol`]s.
     pub fn iter(&self) -> Iter<Symbol> {
         self.symbols_by_id.iter()
