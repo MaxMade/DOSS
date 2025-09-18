@@ -1,4 +1,5 @@
-/target
-/test_outputs
+test_outputs
+jit.h
+**/target
 *.o
 *.elf

@@ -662,7 +662,7 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
     }
 
     /// Dump [`GFPState`] of each [`GFPEntry`].
-    fn dump_gfp<F: Fn(&str, GFPState)>(&self, f: F) {
+    pub fn dump_gfp<F: Fn(&str, GFPState)>(&self, f: F) {
         let blocked = CBs::mask_preemption(true);
         for (symbol_id, entry) in self.gfp.lock().iter() {
             let symbol = self.compiler().symbols.get_by_id(*symbol_id);
@@ -827,20 +827,6 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
         arch::serialize();
 
         return 0;
-    }
-
-    /// Prepare **GFP** for alternative version of functions.
-    pub fn alternative(&self) {
-        let masked = CBs::mask_preemption(true);
-
-        self.gfp.cs(|gfp| {
-            for (_, entry) in gfp.iter_mut() {
-                entry.alterantive();
-                entry.reset_state(0xd);
-            }
-        });
-
-        CBs::mask_preemption(masked);
     }
 }
 
@@ -1060,35 +1046,3 @@ pub mod userspace {
 
 #[cfg(feature = "std")]
 pub use userspace::JIT;
-
-/// Dump [`GFPState`] of each [`GFPEntry`].
-#[cfg(feature = "std")]
-#[no_mangle]
-pub extern "C" fn dump_gfp() {
-    JIT.dump_gfp(|identifier, state| log::info!("{};{}", identifier, state));
-}
-
-/// Enable/disable [`SpectreV1MitigationPass`](crate::passes::transformations::spectrev1_mitigation::SpectreV1MitigationPass).
-#[cfg(feature = "std")]
-#[no_mangle]
-pub extern "C" fn set_spectrev1_mitigation_enabled(enabled: bool) -> bool {
-    let enabled = JIT.compiler.set_spectrev1_mitigation_enabled(enabled);
-
-    // TODO: use stop-the-world / epoch-based approach
-    JIT.alternative();
-
-    enabled
-}
-
-/// Enable/disable [`StaticCallPass (Analysis)`](crate::passes::analysis::static_call::StaticCallPass))
-/// and [`StaticCallPass (Transformations)`](crate::passes::transformations::static_call::StaticCallPass)).
-#[cfg(feature = "std")]
-#[no_mangle]
-pub extern "C" fn set_static_call_enabled(enabled: bool) -> bool {
-    let enabled = JIT.compiler.set_static_call_enabled(enabled);
-
-    // TODO: use stop-the-world / epoch-based approach
-    JIT.alternative();
-
-    enabled
-}
