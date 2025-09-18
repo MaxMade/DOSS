@@ -138,7 +138,6 @@ impl Pass for SpectreV1MitigationPass {
         &[]
     }
 
-
     fn invalidate_state(&self, _: &mut CompilerState) {
         // Nothing to do here!
     }

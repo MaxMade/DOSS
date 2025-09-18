@@ -633,6 +633,34 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
         self.stacks.get(&CBs::get_tid()).unwrap()
     }
 
+    /// Read value of `symbol`
+    pub fn read(&self, symbol: SymbolID) -> &[u8] {
+        let address = self
+            .symbol_table
+            .cs_shared(|symbol_table| symbol_table.get(&symbol).unwrap().as_ptr());
+
+        // Search temporary symbols
+        if let Some(size) = self
+            .symbols
+            .cs(|symbols| match symbols.try_get_by_id(symbol) {
+                Some(symbol) => Some(symbol.size()),
+                None => None,
+            })
+        {
+            let slice: &[u8] = unsafe { slice::from_raw_parts(address.cast(), size) };
+            return slice;
+        }
+
+        // Search for regular symbols
+        if let Some(symbol) = self.compiler.symbols.try_get_by_id(symbol) {
+            let size = symbol.size();
+            let slice: &[u8] = unsafe { slice::from_raw_parts(address.cast(), size) };
+            return slice;
+        }
+
+        panic!();
+    }
+
     /// Dump [`GFPState`] of each [`GFPEntry`].
     fn dump_gfp<F: Fn(&str, GFPState)>(&self, f: F) {
         let blocked = CBs::mask_preemption(true);

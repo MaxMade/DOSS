@@ -268,7 +268,8 @@ mod tests {
         for i in 0..ARRAY_LEN {
             array[i] = i;
         }
-        let array: Arc<RWTicketLock<[usize; ARRAY_LEN], UserspaceCallbacks>> = Arc::new(RWTicketLock::new(array));
+        let array: Arc<RWTicketLock<[usize; ARRAY_LEN], UserspaceCallbacks>> =
+            Arc::new(RWTicketLock::new(array));
 
         // Create poison pill
         let poison_pill = Arc::new(AtomicBool::new(false));
