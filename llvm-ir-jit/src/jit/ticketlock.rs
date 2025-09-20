@@ -138,12 +138,18 @@ impl<T, CBs: Callbacks> RWTicketLock<T, CBs> {
 
     /// Execute callback `cb` exclusively in critical section of [`RWTicketLock`].
     pub fn cs_exclusive<R, F: FnOnce(&mut T) -> R>(&self, cb: F) -> R {
-        self.inner.cs_exclusive(cb)
+        let mask = CBs::mask_preemption(true);
+        let ret = self.inner.cs_exclusive(cb);
+        CBs::mask_preemption(mask);
+        ret
     }
 
     /// Execute callback `cb` shared in critical section of [`RWTicketLock`].
     pub fn cs_shared<R, F: FnOnce(&T) -> R>(&self, cb: F) -> R {
-        self.inner.cs_shared(cb)
+        let mask = CBs::mask_preemption(true);
+        let ret = self.inner.cs_shared(cb);
+        CBs::mask_preemption(mask);
+        ret
     }
 }
 
