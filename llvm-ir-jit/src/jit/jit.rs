@@ -614,11 +614,9 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
     pub fn address(&self, identifier: &str) -> Option<Address<c_void>> {
         let symbol = self.compiler.symbols.get_by_identifier(identifier)?;
 
-        let blocked = CBs::mask_preemption(true);
         let address = self
             .symbol_table
             .cs_shared(|symbol_table| symbol_table.get(&symbol.id()).cloned());
-        CBs::mask_preemption(blocked);
 
         address
     }
@@ -663,12 +661,10 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
 
     /// Dump [`GFPState`] of each [`GFPEntry`].
     pub fn dump_gfp<F: Fn(&str, GFPState)>(&self, f: F) {
-        let blocked = CBs::mask_preemption(true);
         for (symbol_id, entry) in self.gfp.lock().iter() {
             let symbol = self.compiler().symbols.get_by_id(*symbol_id);
             f(symbol.identifier(), entry.state());
         }
-        CBs::mask_preemption(blocked);
     }
 
     /// Low-level wrapper for [`compile`] routine of [`JIT`].
