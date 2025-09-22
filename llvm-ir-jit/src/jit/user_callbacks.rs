@@ -6,6 +6,7 @@ use core::cell::RefCell;
 use core::mem::MaybeUninit;
 use core::ops::RangeInclusive;
 use core::ptr;
+use core::time::Duration;
 
 use crate::jit::callbacks::Callbacks;
 use crate::jit::callbacks::TID;
@@ -76,8 +77,12 @@ impl Callbacks for UserspaceCallbacks {
         tid..=tid
     }
 
-    fn create_thread(_: extern "C" fn()) {
-        todo!("Currently unused callback in userspace!");
+    fn create_thread(func: extern "C" fn()) {
+        // Create a detached thread
+        let _ = std::thread::spawn(move || loop {
+            func();
+            std::thread::sleep(Duration::from_secs(1));
+        });
     }
 
     fn putchar(_: char) {
