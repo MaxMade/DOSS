@@ -38,6 +38,8 @@ use crate::jit::ticketlock::TicketLock;
 use crate::utils::addr::Address;
 use crate::utils::bump_allocator::BumpAllocatorFactory;
 
+use crate::jit::interpreter::interpreter::INTERPRETER_REQUESTS;
+
 /// Errors related to JIT-in-Time compiling.
 #[derive(Debug)]
 pub enum JITError {
@@ -659,6 +661,83 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
         panic!();
     }
 
+    extern "C" fn daemon() {
+        while let Some(symbol_id) = INTERPRETER_REQUESTS.pop() {
+            let target = unsafe { SymbolID::from_raw(symbol_id) };
+
+            let blocked = CBs::mask_preemption(true);
+
+            let symbol = JIT.compiler.symbols.get_by_id(target);
+
+            // Get request GFP entry
+            let request = JIT.gfp.cs(|gfp| {
+                let entry = gfp.get_mut(&target).unwrap();
+                entry.try_compiling::<CBs>()
+            });
+            CBs::mask_preemption(blocked);
+
+            let cap_compile = match request {
+                Ok(cap_compile) => cap_compile,
+                _ => continue,
+            };
+
+            log::info!(
+                "Compiling requested function \"{}\" (TID: {:#x})",
+                symbol.identifier(),
+                CBs::get_tid()
+            );
+
+            // Get (or create) compiler state from GFP
+            let blocked = CBs::mask_preemption(true);
+            let state = JIT.gfp.cs(|gfp| {
+                let entry = gfp.get_mut(&target).unwrap();
+                entry.take_compiler_state()
+            });
+            CBs::mask_preemption(blocked);
+            let mut state = state.unwrap_or(CompilerState::new());
+
+            // Run compiler passes
+            if let Err(error) = JIT.compiler.run_passes(target, &mut state) {
+                panic!(
+                    "Unable to compile function \"{}\": {}",
+                    symbol.identifier(),
+                    error
+                );
+            };
+
+            // Assemble function
+            let buffer = match JIT.assemble(state.assembly_function()) {
+                Ok(addr) => addr,
+                Err(error) => {
+                    panic!(
+                        "Unable to generate machine code for function \"{}\": {}",
+                        symbol.identifier(),
+                        error
+                    );
+                }
+            };
+
+            // Save analysis results
+            JIT.gfp.cs(|gfp| {
+                let entry = gfp.get_mut(&target).unwrap();
+                entry.set_compiler_state(state);
+            });
+
+            // Add symbol
+            JIT.symbol_table.cs_exclusive(|symbol_table| {
+                symbol_table.insert(target, buffer.get_start().into());
+            });
+
+            // Signal finished compilation
+            if let Some(old_buffer) = JIT.gfp.cs(|gfp| {
+                let entry = gfp.get_mut(&target).unwrap();
+                entry.finished_compiling(cap_compile, buffer)
+            }) {
+                JIT.allocator.deallocate_executable_buffer(old_buffer);
+            }
+        }
+    }
+
     /// Dump [`GFPState`] of each [`GFPEntry`].
     pub fn dump_gfp<F: Fn(&str, GFPState)>(&self, f: F) {
         for (symbol_id, entry) in self.gfp.lock().iter() {
@@ -914,6 +993,12 @@ pub mod userspace {
             let argv_i = &mut arguments[i * arch::WORD_SIZE..(i + 1) * arch::WORD_SIZE];
             let offset = u64::from_le_bytes(argv_i.try_into().unwrap());
             argv_i.copy_from_slice(&(addr + offset).to_le_bytes());
+        }
+
+        // Create DOSS backround thread
+        #[cfg(not(test))]
+        {
+            UserspaceCallbacks::create_thread(UserspaceJIT::daemon);
         }
 
         let argc = args.len() as i32;
