@@ -36,7 +36,7 @@ fn __jit(
     let input_bc_str = std::format!("./test_inputs/{}/test{}.bc", test_name, suffix);
     let input_bc_path = Path::new(input_bc_str.as_str());
 
-    let output_txt_str = std::format!("./test_outputs/{}.txt", fn_name);
+    let output_txt_str = std::format!("./test_outputs/jit/{}.txt", fn_name);
     let output_txt_path = Path::new(output_txt_str.as_str());
 
     // Read input file
@@ -68,7 +68,7 @@ fn __jit(
     let mut compiler_config = CompilerConfiguration::default();
     compiler_config.interpreter_only = interpreter_only;
     compiler_config.static_call = static_call;
-    let result = jit::userspace::test_execute(bitcode, &args[..], &compiler_config);
+    let result = jit::userspace::execute(bitcode, &args[..], &compiler_config);
     match result {
         Ok(code) => assert!(code as u8 == exit_value as u8),
         Err(error) => panic!("Unable to execute JIT: {}", error),
