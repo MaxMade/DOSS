@@ -661,6 +661,7 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
         panic!();
     }
 
+    #[cfg(feature = "std")]
     extern "C" fn daemon() {
         while let Some(symbol_id) = INTERPRETER_REQUESTS.pop() {
             let target = unsafe { SymbolID::from_raw(symbol_id) };
@@ -996,7 +997,10 @@ pub mod userspace {
         }
 
         // Create DOSS backround thread
-        UserspaceCallbacks::create_thread(UserspaceJIT::daemon);
+        #[cfg(feature = "std")]
+        {
+            UserspaceCallbacks::create_thread(UserspaceJIT::daemon);
+        }
 
         let argc = args.len() as i32;
         let argv = ptr as *mut c_void;
