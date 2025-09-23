@@ -996,10 +996,7 @@ pub mod userspace {
         }
 
         // Create DOSS backround thread
-        #[cfg(not(test))]
-        {
-            UserspaceCallbacks::create_thread(UserspaceJIT::daemon);
-        }
+        UserspaceCallbacks::create_thread(UserspaceJIT::daemon);
 
         let argc = args.len() as i32;
         let argv = ptr as *mut c_void;
@@ -1066,62 +1063,6 @@ pub mod userspace {
         //
         log::info!("Run main function");
         run(&JIT, args)
-    }
-
-    #[cfg(test)]
-    /// Execute the `main` function with the specified `args` in `cfg(test)` setup.
-    pub fn test_execute<'c, S: AsRef<str>>(
-        bitcode: Bitcode,
-        args: &[S],
-        compiler_config: &CompilerConfiguration,
-    ) -> Result<core::ffi::c_int, JITError> {
-        //
-        // Initialize JIT compiler
-        //
-        let allocator = DefaultUserspaceAllocator::new().expect("Unable to initialize allocator");
-        let compiler = Compiler::new(bitcode, &compiler_config);
-
-        let mut jit = UserspaceJIT {
-            compiler,
-            allocator,
-            symbols: TicketLock::new(Symbols::new()),
-            symbol_table: RWTicketLock::new(BTreeMap::new()),
-            stacks: BTreeMap::new(),
-            gfp: TicketLock::new(BTreeMap::new()),
-            global_symbols: TicketLock::new(BTreeMap::new()),
-            const_global_symbols: TicketLock::new(BTreeMap::new()),
-            gdb_interface: TicketLock::new(GDBInterface::new()),
-        };
-
-        if let Err(error) = jit.initialize_gfp() {
-            panic!(
-                "Unable to initialize global function pointer table (GFP): {}",
-                error
-            );
-        };
-
-        if let Err(error) = jit.initialize_symbols() {
-            panic!("Unable to initialize symbols: {}", error);
-        };
-
-        for tid in UserspaceCallbacks::tid_range() {
-            let layout = Layout::from_size_align(16 * 4096, 16).unwrap();
-            let memory = unsafe { alloc::alloc::alloc(layout) };
-            if memory.is_null() {
-                panic!("Unable to allocate interpreter stacks");
-            }
-
-            let mut stack = BumpAllocatorFactory::new();
-            stack.initialize(memory.cast(), layout.size());
-
-            jit.stacks.insert(tid, stack);
-        }
-
-        //
-        // Run main function
-        //
-        log::info!("Run main function");
-        run(&jit, args)
     }
 }
 

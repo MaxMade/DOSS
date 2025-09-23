@@ -1,0 +1,117 @@
+[test-groups]
+serialized = { max-threads = 1 }
+
+[profile.ci.junit]
+path = "report.xml"
+
+[[profile.default.overrides]]
+filter = 'test(tests::compiler_test::asm::atoi)'
+test-group = 'serialized'
+
+[[profile.default.overrides]]
+filter = 'test(tests::compiler_test::asm::main_callbacks)'
+test-group = 'serialized'
+
+[[profile.default.overrides]]
+filter = 'test(tests::compiler_test::asm::main_if_else)'
+test-group = 'serialized'
+
+[[profile.default.overrides]]
+filter = 'test(tests::compiler_test::asm::main_return)'
+test-group = 'serialized'
+
+[[profile.default.overrides]]
+filter = 'test(tests::compiler_test::asm::main_return_argc)'
+test-group = 'serialized'
+
+[[profile.default.overrides]]
+filter = 'test(tests::compiler_test::asm::main_strcmp)'
+test-group = 'serialized'
+
+[[profile.default.overrides]]
+filter = 'test(tests::compiler_test::asm::main_switch)'
+test-group = 'serialized'
+
+[[profile.default.overrides]]
+filter = 'test(tests::compiler_test::asm::spectrev1_mitigation::atoi)'
+test-group = 'serialized'
+
+[[profile.default.overrides]]
+filter = 'test(tests::compiler_test::asm::spectrev1_mitigation::main_callbacks)'
+test-group = 'serialized'
+
+[[profile.default.overrides]]
+filter = 'test(tests::compiler_test::asm::spectrev1_mitigation::main_if_else)'
+test-group = 'serialized'
+
+[[profile.default.overrides]]
+filter = 'test(tests::compiler_test::asm::spectrev1_mitigation::main_return)'
+test-group = 'serialized'
+
+[[profile.default.overrides]]
+filter = 'test(tests::compiler_test::asm::spectrev1_mitigation::main_return_argc)'
+test-group = 'serialized'
+
+[[profile.default.overrides]]
+filter = 'test(tests::compiler_test::asm::spectrev1_mitigation::main_strcmp)'
+test-group = 'serialized'
+
+[[profile.default.overrides]]
+filter = 'test(tests::compiler_test::asm::spectrev1_mitigation::main_switch)'
+test-group = 'serialized'
+
+[[profile.default.overrides]]
+filter = 'test(tests::compiler_test::obj::atoi)'
+test-group = 'serialized'
+
+[[profile.default.overrides]]
+filter = 'test(tests::compiler_test::obj::main_callbacks)'
+test-group = 'serialized'
+
+[[profile.default.overrides]]
+filter = 'test(tests::compiler_test::obj::main_if_else)'
+test-group = 'serialized'
+
+[[profile.default.overrides]]
+filter = 'test(tests::compiler_test::obj::main_return)'
+test-group = 'serialized'
+
+[[profile.default.overrides]]
+filter = 'test(tests::compiler_test::obj::main_return_argc)'
+test-group = 'serialized'
+
+[[profile.default.overrides]]
+filter = 'test(tests::compiler_test::obj::main_strcmp)'
+test-group = 'serialized'
+
+[[profile.default.overrides]]
+filter = 'test(tests::compiler_test::obj::main_switch)'
+test-group = 'serialized'
+
+[[profile.default.overrides]]
+filter = 'test(tests::compiler_test::obj::spectrev1_mitigation::atoi)'
+test-group = 'serialized'
+
+[[profile.default.overrides]]
+filter = 'test(tests::compiler_test::obj::spectrev1_mitigation::main_callbacks)'
+test-group = 'serialized'
+
+[[profile.default.overrides]]
+filter = 'test(tests::compiler_test::obj::spectrev1_mitigation::main_if_else)'
+test-group = 'serialized'
+
+[[profile.default.overrides]]
+filter = 'test(tests::compiler_test::obj::spectrev1_mitigation::main_return)'
+test-group = 'serialized'
+
+[[profile.default.overrides]]
+filter = 'test(tests::compiler_test::obj::spectrev1_mitigation::main_return_argc)'
+test-group = 'serialized'
+
+[[profile.default.overrides]]
+filter = 'test(tests::compiler_test::obj::spectrev1_mitigation::main_strcmp)'
+test-group = 'serialized'
+
+[[profile.default.overrides]]
+filter = 'test(tests::compiler_test::obj::spectrev1_mitigation::main_switch)'
+test-group = 'serialized'
