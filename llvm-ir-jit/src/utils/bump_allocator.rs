@@ -10,18 +10,19 @@ use core::sync::atomic::AtomicUsize;
 use core::sync::atomic::Ordering as AtomicOrdering;
 
 use alloc::alloc::AllocError;
+use alloc::sync::Arc;
 
 use crate::jit::callbacks::Callbacks;
 
 /// Simple bump allocator.
 #[derive(Debug)]
-pub struct BumpAllocator<'a> {
+pub struct BumpAllocator {
     start: *mut c_void,
-    remaining: &'a AtomicUsize,
+    remaining: Arc<AtomicUsize>,
     saved: usize,
 }
 
-unsafe impl<'a> Allocator for BumpAllocator<'a> {
+unsafe impl Allocator for BumpAllocator {
     fn allocate(&self, layout: Layout) -> Result<NonNull<[u8]>, AllocError> {
         let size = layout.size();
         let align = layout.align();
@@ -69,9 +70,9 @@ unsafe impl<'a> Allocator for BumpAllocator<'a> {
     }
 }
 
-unsafe impl<'a> Sync for BumpAllocator<'a> {}
+unsafe impl Sync for BumpAllocator {}
 
-impl<'a> Drop for BumpAllocator<'a> {
+impl Drop for BumpAllocator {
     fn drop(&mut self) {
         self.remaining.store(self.saved, AtomicOrdering::Relaxed);
     }
@@ -81,16 +82,16 @@ impl<'a> Drop for BumpAllocator<'a> {
 #[derive(Debug)]
 pub struct BumpAllocatorFactory<CBs: Callbacks> {
     start: *mut c_void,
-    remaining: AtomicUsize,
+    remaining: Arc<AtomicUsize>,
     phantom: PhantomData<CBs>,
 }
 
 impl<CBs: Callbacks> BumpAllocatorFactory<CBs> {
     /// Create an new [`BumpAllocatorFactory`] instance.
-    pub const fn new() -> Self {
+    pub fn new() -> Self {
         Self {
             start: ptr::null_mut(),
-            remaining: AtomicUsize::new(0),
+            remaining: Arc::new(AtomicUsize::new(0)),
             phantom: PhantomData,
         }
     }
@@ -102,7 +103,7 @@ impl<CBs: Callbacks> BumpAllocatorFactory<CBs> {
         }
 
         self.start = mem;
-        *self.remaining.get_mut() = size;
+        *Arc::get_mut(&mut self.remaining).unwrap().get_mut() = size;
     }
 
     /// Get size of allocatable memory in bytes.
@@ -121,7 +122,7 @@ impl<CBs: Callbacks> BumpAllocatorFactory<CBs> {
         // Create new bump allocator
         let allocator = BumpAllocator {
             start: self.start,
-            remaining: &self.remaining,
+            remaining: self.remaining.clone(),
             saved,
         };
 
@@ -130,6 +131,7 @@ impl<CBs: Callbacks> BumpAllocatorFactory<CBs> {
 }
 
 unsafe impl<CBs: Callbacks> Sync for BumpAllocatorFactory<CBs> {}
+unsafe impl<CBs: Callbacks> Send for BumpAllocatorFactory<CBs> {}
 
 /// Token required by [`BumpAllocatorFactory::produce`].
 #[derive(Debug)]

@@ -163,7 +163,7 @@ pub struct JIT<CBs: Callbacks, Alloc: Allocator> {
     /// Global Symbol Table
     symbol_table: RWTicketLock<BTreeMap<SymbolID, Address<c_void>>, CBs>,
 
-    stacks: BTreeMap<TID, BumpAllocatorFactory<CBs>>,
+    stacks: TicketLock<BTreeMap<TID, BumpAllocatorFactory<CBs>>, CBs>,
 
     gfp: TicketLock<BTreeMap<SymbolID, GFPEntry>, CBs>,
 
@@ -621,9 +621,29 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
         &self.compiler
     }
 
-    /// Get associated [`BumpAllocatorFactory`].
-    pub fn stack(&self) -> &BumpAllocatorFactory<CBs> {
-        self.stacks.get(&CBs::get_tid()).unwrap()
+    /// Execute clousure `f` with [`BumpAllocatorFactory`].
+    pub fn stack_with<R, F: FnOnce(&BumpAllocatorFactory<CBs>) -> R>(&self, f: F) -> R {
+        self.stacks.cs(|stacks| {
+            let tid = CBs::get_tid();
+            let stack = match stacks.get(&tid) {
+                Some(stack) => stack,
+                None => {
+                    let layout = Layout::from_size_align(16 * 4096, 16).unwrap();
+                    let memory = unsafe { alloc::alloc::alloc(layout) };
+                    if memory.is_null() {
+                        panic!("Unable to allocate interpreter stacks");
+                    }
+
+                    let mut stack = BumpAllocatorFactory::new();
+                    stack.initialize(memory.cast(), layout.size());
+
+                    stacks.insert(tid, stack);
+                    stacks.get(&tid).unwrap()
+                }
+            };
+
+            f(stack)
+        })
     }
 
     /// Read value of `symbol`
@@ -1021,7 +1041,7 @@ pub mod userspace {
                     allocator,
                     symbols: TicketLock::new(Symbols::new()),
                     symbol_table: RWTicketLock::new(BTreeMap::new()),
-                    stacks: BTreeMap::new(),
+                    stacks: TicketLock::new(BTreeMap::new()),
                     gfp: TicketLock::new(BTreeMap::new()),
                     global_symbols: TicketLock::new(BTreeMap::new()),
                     const_global_symbols: TicketLock::new(BTreeMap::new()),
@@ -1049,7 +1069,7 @@ pub mod userspace {
                     let mut stack = BumpAllocatorFactory::new();
                     stack.initialize(memory.cast(), layout.size());
 
-                    jit.stacks.insert(tid, stack);
+                    jit.stacks.cs(|stacks| stacks.insert(tid, stack));
                 }
             })
         };
