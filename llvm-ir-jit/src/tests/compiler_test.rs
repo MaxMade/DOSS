@@ -5,10 +5,7 @@ extern crate std;
 use std::ffi::OsString;
 use std::fs;
 use std::fs::OpenOptions;
-use std::io;
-use std::io::BufRead;
 use std::io::Write;
-use std::path;
 use std::path::Path;
 use std::process::Command;
 use std::process::Stdio;
@@ -17,56 +14,10 @@ use std::string::String;
 use crate::compiler::compiler::Compiler;
 use crate::compiler::compiler::CompilerConfiguration;
 use crate::tests::common;
+use crate::tests::common::Version;
 
 use llvm_ir_parser::parser::bit_reader::BitReader;
 use llvm_ir_parser::parser::bitcode_reader::BitcodeReader;
-
-#[derive(Debug)]
-enum Version {
-    Default,
-    Debug,
-    Optimized,
-}
-
-fn compare_output(expected_output_file: &path::Path, got_output_file: &path::Path) {
-    let _ = std::fs::create_dir_all(expected_output_file.parent().unwrap());
-    let _ = std::fs::create_dir_all(got_output_file.parent().unwrap());
-
-    let expected_output_file = fs::OpenOptions::new()
-        .write(true)
-        .read(true)
-        .create(true)
-        .open(expected_output_file)
-        .unwrap();
-    let expected_output_file_reader = io::BufReader::new(expected_output_file);
-    let mut expected_output = expected_output_file_reader.lines().map(|l| l.unwrap());
-
-    let got_output_file = fs::OpenOptions::new()
-        .write(true)
-        .read(true)
-        .create(true)
-        .open(got_output_file)
-        .unwrap();
-    let got_output_file_reader = io::BufReader::new(got_output_file);
-    let mut got_output = got_output_file_reader.lines().map(|l| l.unwrap());
-
-    loop {
-        match (expected_output.next(), got_output.next()) {
-            (None, None) => break,
-            (None, Some(got_output)) => {
-                panic!("Output was too long! (Did not expect \"{}\")", got_output)
-            }
-            (Some(expected_output), None) => {
-                panic!("Output was too short! (Expected \"{}\")", expected_output)
-            }
-            (Some(expected_output), Some(got_output)) => assert_eq!(
-                expected_output, got_output,
-                "Output did not match: Expected \"{}\", Got \"{}\"!",
-                expected_output, got_output
-            ),
-        }
-    }
-}
 
 mod asm {
     use super::*;
@@ -216,7 +167,7 @@ mod asm {
         // Compare output
         let input_txt_str = std::format!("./test_inputs/{}/stdout.txt", test_name);
         let input_txt_path = Path::new(input_txt_str.as_str());
-        compare_output(output_txt_path, input_txt_path);
+        common::compare_output_files(output_txt_path, input_txt_path);
     }
 
     macro_rules! compile_asm {
@@ -4045,7 +3996,7 @@ mod obj {
         // Compare output
         let input_txt_str = std::format!("./test_inputs/{}/stdout.txt", test_name);
         let input_txt_path = Path::new(input_txt_str.as_str());
-        compare_output(output_txt_path, input_txt_path);
+        common::compare_output_files(output_txt_path, input_txt_path);
     }
 
     macro_rules! compile_obj {
