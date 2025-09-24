@@ -12,10 +12,8 @@ use core::ffi::c_void;
 /// Redirected output for `test`ing.
 #[cfg(all(test, feature = "std"))]
 pub mod test_output {
-    use core::{
-        ffi::{c_char, c_int, c_size_t, c_ssize_t, c_void, CStr},
-        slice,
-    };
+    use core:: ffi::{c_char, c_int, c_size_t, c_ssize_t, c_void, CStr};
+    use core::slice;
 
     use alloc::string::String;
 
@@ -78,12 +76,37 @@ lazy_static! {
     pub static ref SYMBOLS: [(&'static str, Address<c_void>); 19] = [
         ("atoi", Address::from(libc::atoi as *const c_void)),
         ("clock_gettime", Address::from(libc::clock_gettime as *const c_void)),
+
+        #[cfg(not(all(test, feature = "std")))]
         ("fprintf", Address::from(libc::fprintf as *const c_void)),
+        #[cfg(all(test, feature = "std"))]
+        ("fprintf", Address::from(test_output::__test_fprintf as *const c_void)),
+
+        #[cfg(not(all(test, feature = "std")))]
         ("printf", Address::from(libc::printf as *const c_void)),
+        #[cfg(all(test, feature = "std"))]
+        ("printf", Address::from(test_output::__test_printf as *const c_void)),
+
+        #[cfg(not(all(test, feature = "std")))]
         ("putchar", Address::from(libc::putchar as *const c_void)),
+        #[cfg(all(test, feature = "std"))]
+        ("putchar", Address::from(test_output::__test_putc as *const c_void)),
+
+        #[cfg(not(all(test, feature = "std")))]
         ("puts", Address::from(libc::puts as *const c_void)),
+        #[cfg(all(test, feature = "std"))]
+        ("puts", Address::from(test_output::__test_puts as *const c_void)),
+
+        #[cfg(not(all(test, feature = "std")))]
         ("stderr", Address::from(unsafe { libc::fdopen(libc::STDERR_FILENO, c"w".as_ptr()) } as *const c_void)),
+        #[cfg(all(test, feature = "std"))]
+        ("stderr", Address::from(core::ptr::null_mut())),
+
+        #[cfg(not(all(test, feature = "std")))]
         ("stdout", Address::from(unsafe { libc::fdopen(libc::STDOUT_FILENO, c"w".as_ptr()) } as *const c_void)),
+        #[cfg(all(test, feature = "std"))]
+        ("stdout", Address::from(core::ptr::null_mut())),
+
         ("malloc", Address::from(libc::malloc as *const c_void)),
         ("free", Address::from(libc::free as *const c_void)),
         ("strcmp", Address::from(libc::strcmp as *const c_void)),

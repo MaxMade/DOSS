@@ -3,21 +3,26 @@
 extern crate std;
 
 use std::fs;
+use std::io;
+use std::io::BufRead;
 use std::path::Path;
 use std::string::String;
 use std::vec::Vec;
 
 use crate::compiler::compiler::CompilerConfiguration;
+use crate::env::libc::test_output::TEST_OUTPUT;
 use crate::jit::jit;
 use crate::tests::common;
+use crate::tests::common::Version;
 
+use alloc::string::ToString;
 use llvm_ir_parser::parser::bit_reader::BitReader;
 use llvm_ir_parser::parser::bitcode_reader::BitcodeReader;
 
 fn __jit(
     fn_name: &'static str,
     test_name: &'static str,
-    version: Option<&'static str>,
+    version: Version,
     args: &[&'static str],
     exit_value: i32,
     interpreter_only: bool,
@@ -27,17 +32,18 @@ fn __jit(
     common::init();
 
     // Get suffix based on version (dbg/opt/...)
-    let suffix = match version {
-        Some(suffix) => std::format!("-{}", suffix),
-        None => String::new(),
+    let ignore_metadata = match version {
+        Version::Debug => false,
+        Version::Default | Version::Optimized => true,
     };
-    let ignore_metadata = version != Some("dbg");
+    let suffix = match version {
+        Version::Default => "",
+        Version::Debug => "-dbg",
+        Version::Optimized => "-opt",
+    };
 
     let input_bc_str = std::format!("./test_inputs/{}/test{}.bc", test_name, suffix);
     let input_bc_path = Path::new(input_bc_str.as_str());
-
-    let output_txt_str = std::format!("./test_outputs/jit/{}.txt", fn_name);
-    let output_txt_path = Path::new(output_txt_str.as_str());
 
     // Read input file
     log::info!("{}: Read input file {}", fn_name, input_bc_str);
@@ -54,14 +60,6 @@ fn __jit(
     assert!(bitcode.is_ok());
     let bitcode = bitcode.expect("Unable to process bitcode");
 
-    // Open output file
-    log::info!("{}: Open output file", fn_name);
-    let _ = fs::create_dir_all(
-        output_txt_path
-            .parent()
-            .expect("Unable to create output directory"),
-    );
-
     // Run JIT
     let mut args: Vec<&str> = Vec::from(args);
     args.insert(0, "test");
@@ -70,11 +68,32 @@ fn __jit(
     compiler_config.static_call = static_call;
     let result = jit::userspace::execute(bitcode, &args[..], &compiler_config);
     match result {
-        Ok(code) => assert!(code as u8 == exit_value as u8),
+        Ok(code) => assert_eq!(code as u8, exit_value as u8),
         Err(error) => panic!("Unable to execute JIT: {}", error),
     };
 
-    // TODO: Compare output
+    // Compare output
+    let got_output: Vec<String> = TEST_OUTPUT
+        .lock()
+        .split_inclusive('\n')
+        .map(|s| s.trim().to_string())
+        .collect();
+
+    let input_txt_str = std::format!("./test_inputs/{}/stdout.txt", test_name);
+    let input_txt_path = Path::new(input_txt_str.as_str());
+    let expected_output_file = fs::OpenOptions::new()
+        .write(true)
+        .read(true)
+        .create(true)
+        .open(input_txt_path)
+        .unwrap();
+    let expected_output_file_reader = io::BufReader::new(expected_output_file);
+    let expected_output: Vec<String> = expected_output_file_reader
+        .lines()
+        .map(|l| l.unwrap())
+        .collect();
+
+    common::compare_output_lines(expected_output.iter(), got_output.iter());
 }
 
 macro_rules! jit {
@@ -97,7 +116,7 @@ macro_rules! jit {
 jit!(
     main_return_42,
     "main_return_42",
-    None,
+    Version::Default,
     &[],
     42,
     false,
@@ -107,7 +126,7 @@ jit!(
 jit!(
     main_return_42_dbg,
     "main_return_42",
-    Some("dbg"),
+    Version::Debug,
     &[],
     42,
     false,
@@ -117,19 +136,27 @@ jit!(
 jit!(
     main_return_42_opt,
     "main_return_42",
-    Some("opt"),
+    Version::Optimized,
     &[],
     42,
     false,
     false
 );
 
-jit!(main_for_loop, "main_for_loop", None, &[], 8, false, false);
+jit!(
+    main_for_loop,
+    "main_for_loop",
+    Version::Default,
+    &[],
+    8,
+    false,
+    false
+);
 
 jit!(
     main_for_loop_dbg,
     "main_for_loop",
-    Some("dbg"),
+    Version::Debug,
     &[],
     8,
     false,
@@ -139,19 +166,27 @@ jit!(
 jit!(
     main_for_loop_opt,
     "main_for_loop",
-    Some("opt"),
+    Version::Optimized,
     &[],
     8,
     false,
     false
 );
 
-jit!(main_if_else_0, "main_if_else", None, &[], 1, false, false);
+jit!(
+    main_if_else_0,
+    "main_if_else",
+    Version::Default,
+    &[],
+    1,
+    false,
+    false
+);
 
 jit!(
     main_if_else_dbg_0,
     "main_if_else",
-    Some("dbg"),
+    Version::Debug,
     &[],
     1,
     false,
@@ -161,7 +196,7 @@ jit!(
 jit!(
     main_if_else_opt_0,
     "main_if_else",
-    Some("opt"),
+    Version::Optimized,
     &[],
     1,
     false,
@@ -171,7 +206,7 @@ jit!(
 jit!(
     main_if_else_1,
     "main_if_else",
-    None,
+    Version::Default,
     &["foo"],
     2,
     false,
@@ -181,7 +216,7 @@ jit!(
 jit!(
     main_if_else_dbg_1,
     "main_if_else",
-    Some("dbg"),
+    Version::Debug,
     &["foo"],
     2,
     false,
@@ -191,7 +226,7 @@ jit!(
 jit!(
     main_if_else_opt_1,
     "main_if_else",
-    Some("opt"),
+    Version::Optimized,
     &["foo"],
     2,
     false,
@@ -201,7 +236,7 @@ jit!(
 jit!(
     main_if_else_2,
     "main_if_else",
-    None,
+    Version::Default,
     &["foo", "bar"],
     2,
     false,
@@ -211,7 +246,7 @@ jit!(
 jit!(
     main_if_else_dbg_2,
     "main_if_else",
-    Some("dbg"),
+    Version::Debug,
     &["foo", "bar"],
     2,
     false,
@@ -221,19 +256,27 @@ jit!(
 jit!(
     main_if_else_opt_2,
     "main_if_else",
-    Some("opt"),
+    Version::Optimized,
     &["foo", "bar"],
     2,
     false,
     false
 );
 
-jit!(main_switch_0, "main_switch", None, &[], 42, false, false);
+jit!(
+    main_switch_0,
+    "main_switch",
+    Version::Default,
+    &[],
+    42,
+    false,
+    false
+);
 
 jit!(
     main_switch_dbg_0,
     "main_switch",
-    Some("dbg"),
+    Version::Debug,
     &[],
     42,
     false,
@@ -243,7 +286,7 @@ jit!(
 jit!(
     main_switch_opt_0,
     "main_switch",
-    Some("opt"),
+    Version::Optimized,
     &[],
     42,
     false,
@@ -253,7 +296,7 @@ jit!(
 jit!(
     main_switch_1,
     "main_switch",
-    None,
+    Version::Default,
     &["foo"],
     64,
     false,
@@ -263,7 +306,7 @@ jit!(
 jit!(
     main_switch_dbg_1,
     "main_switch",
-    Some("dbg"),
+    Version::Debug,
     &["foo"],
     64,
     false,
@@ -273,19 +316,27 @@ jit!(
 jit!(
     main_switch_opt_1,
     "main_switch",
-    Some("opt"),
+    Version::Optimized,
     &["foo"],
     64,
     false,
     false
 );
 
-jit!(main_call, "main_call", None, &[], 3, false, false);
+jit!(
+    main_call,
+    "main_call",
+    Version::Default,
+    &[],
+    3,
+    false,
+    false
+);
 
 jit!(
     main_call_dbg,
     "main_call",
-    Some("dbg"),
+    Version::Debug,
     &[],
     3,
     false,
@@ -295,7 +346,7 @@ jit!(
 jit!(
     main_call_opt,
     "main_call",
-    Some("opt"),
+    Version::Optimized,
     &[],
     3,
     false,
@@ -305,7 +356,7 @@ jit!(
 jit!(
     main_return_argc_0,
     "main_return_argc",
-    None,
+    Version::Default,
     &[],
     1,
     false,
@@ -315,7 +366,7 @@ jit!(
 jit!(
     main_return_argc_dbg_0,
     "main_return_argc",
-    Some("dbg"),
+    Version::Debug,
     &[],
     1,
     false,
@@ -325,7 +376,7 @@ jit!(
 jit!(
     main_return_argc_opt_0,
     "main_return_argc",
-    Some("opt"),
+    Version::Optimized,
     &[],
     1,
     false,
@@ -335,7 +386,7 @@ jit!(
 jit!(
     main_return_argc_1,
     "main_return_argc",
-    None,
+    Version::Default,
     &["foo", "bar"],
     3,
     false,
@@ -345,7 +396,7 @@ jit!(
 jit!(
     main_return_argc_dbg_1,
     "main_return_argc",
-    Some("dbg"),
+    Version::Debug,
     &["foo", "bar"],
     3,
     false,
@@ -355,19 +406,27 @@ jit!(
 jit!(
     main_return_argc_opt_1,
     "main_return_argc",
-    Some("opt"),
+    Version::Optimized,
     &["foo", "bar"],
     3,
     false,
     false
 );
 
-jit!(main_add, "main_add", None, &["foo", "bar"], 6, false, false);
+jit!(
+    main_add,
+    "main_add",
+    Version::Default,
+    &["foo", "bar"],
+    6,
+    false,
+    false
+);
 
 jit!(
     main_add_dbg,
     "main_add",
-    Some("dbg"),
+    Version::Debug,
     &["foo", "bar"],
     6,
     false,
@@ -377,7 +436,7 @@ jit!(
 jit!(
     main_add_opt,
     "main_add",
-    Some("opt"),
+    Version::Optimized,
     &["foo", "bar"],
     6,
     false,
@@ -387,7 +446,7 @@ jit!(
 jit!(
     main_sub,
     "main_sub",
-    None,
+    Version::Default,
     &["foo", "bar"],
     78,
     false,
@@ -397,7 +456,7 @@ jit!(
 jit!(
     main_sub_dbg,
     "main_sub",
-    Some("dbg"),
+    Version::Debug,
     &["foo", "bar"],
     78,
     false,
@@ -407,7 +466,7 @@ jit!(
 jit!(
     main_sub_opt,
     "main_sub",
-    Some("opt"),
+    Version::Optimized,
     &["foo", "bar"],
     78,
     false,
@@ -417,7 +476,7 @@ jit!(
 jit!(
     main_mul,
     "main_mul",
-    None,
+    Version::Default,
     &["foo", "bar"],
     189,
     false,
@@ -427,7 +486,7 @@ jit!(
 jit!(
     main_mul_dbg,
     "main_mul",
-    Some("dbg"),
+    Version::Debug,
     &["foo", "bar"],
     189,
     false,
@@ -437,19 +496,27 @@ jit!(
 jit!(
     main_mul_opt,
     "main_mul",
-    Some("opt"),
+    Version::Optimized,
     &["foo", "bar"],
     189,
     false,
     false
 );
 
-jit!(main_or, "main_or", None, &["foo"], 11, false, false);
+jit!(
+    main_or,
+    "main_or",
+    Version::Default,
+    &["foo"],
+    11,
+    false,
+    false
+);
 
 jit!(
     main_or_dbg,
     "main_or",
-    Some("dbg"),
+    Version::Debug,
     &["foo"],
     11,
     false,
@@ -459,19 +526,27 @@ jit!(
 jit!(
     main_or_opt,
     "main_or",
-    Some("opt"),
+    Version::Optimized,
     &["foo"],
     11,
     false,
     false
 );
 
-jit!(main_xor, "main_xor", None, &["foo"], 11, false, false);
+jit!(
+    main_xor,
+    "main_xor",
+    Version::Default,
+    &["foo"],
+    11,
+    false,
+    false
+);
 
 jit!(
     main_xor_dbg,
     "main_xor",
-    Some("dbg"),
+    Version::Debug,
     &["foo"],
     11,
     false,
@@ -481,19 +556,27 @@ jit!(
 jit!(
     main_xor_opt,
     "main_xor",
-    Some("opt"),
+    Version::Optimized,
     &["foo"],
     11,
     false,
     false
 );
 
-jit!(main_array, "main_array", None, &["foo"], 3, false, false);
+jit!(
+    main_array,
+    "main_array",
+    Version::Default,
+    &["foo"],
+    3,
+    false,
+    false
+);
 
 jit!(
     main_array_dbg,
     "main_array",
-    Some("dbg"),
+    Version::Debug,
     &["foo"],
     3,
     false,
@@ -503,19 +586,27 @@ jit!(
 jit!(
     main_array_opt,
     "main_array",
-    Some("opt"),
+    Version::Optimized,
     &["foo"],
     3,
     false,
     false
 );
 
-jit!(main_struct, "main_struct", None, &["foo"], 74, false, false);
+jit!(
+    main_struct,
+    "main_struct",
+    Version::Default,
+    &["foo"],
+    74,
+    false,
+    false
+);
 
 jit!(
     main_struct_dbg,
     "main_struct",
-    Some("dbg"),
+    Version::Debug,
     &["foo"],
     74,
     false,
@@ -525,19 +616,27 @@ jit!(
 jit!(
     main_struct_opt,
     "main_struct",
-    Some("opt"),
+    Version::Optimized,
     &["foo"],
     74,
     false,
     false
 );
 
-jit!(main_trunc, "main_trunc", None, &["foo"], 0xc2, false, false);
+jit!(
+    main_trunc,
+    "main_trunc",
+    Version::Default,
+    &["foo"],
+    0xc2,
+    false,
+    false
+);
 
 jit!(
     main_trunc_dbg,
     "main_trunc",
-    Some("dbg"),
+    Version::Debug,
     &["foo"],
     0xc2,
     false,
@@ -547,7 +646,7 @@ jit!(
 jit!(
     main_trunc_opt,
     "main_trunc",
-    Some("opt"),
+    Version::Optimized,
     &["foo"],
     0xc2,
     false,
@@ -557,7 +656,7 @@ jit!(
 jit!(
     main_fibonacci,
     "main_fibonacci",
-    None,
+    Version::Default,
     &["foo"],
     55,
     false,
@@ -567,7 +666,7 @@ jit!(
 jit!(
     main_fibonacci_dbg,
     "main_fibonacci",
-    Some("dbg"),
+    Version::Debug,
     &["foo"],
     55,
     false,
@@ -577,7 +676,7 @@ jit!(
 jit!(
     main_fibonacci_opt,
     "main_fibonacci",
-    Some("opt"),
+    Version::Optimized,
     &["foo"],
     55,
     false,
@@ -587,7 +686,7 @@ jit!(
 jit!(
     main_global_var,
     "main_global_var",
-    None,
+    Version::Default,
     &["foo"],
     42,
     false,
@@ -597,7 +696,7 @@ jit!(
 jit!(
     main_global_var_dbg,
     "main_global_var",
-    Some("dbg"),
+    Version::Debug,
     &["foo"],
     42,
     false,
@@ -607,7 +706,7 @@ jit!(
 jit!(
     main_global_var_opt,
     "main_global_var",
-    Some("opt"),
+    Version::Optimized,
     &["foo"],
     42,
     false,
@@ -617,7 +716,7 @@ jit!(
 jit!(
     main_global_var_array,
     "main_global_var_array",
-    None,
+    Version::Default,
     &["foo"],
     3,
     false,
@@ -627,7 +726,7 @@ jit!(
 jit!(
     main_global_var_array_dbg,
     "main_global_var_array",
-    Some("dbg"),
+    Version::Debug,
     &["foo"],
     3,
     false,
@@ -637,7 +736,7 @@ jit!(
 jit!(
     main_global_var_array_opt,
     "main_global_var_array",
-    Some("opt"),
+    Version::Optimized,
     &["foo"],
     3,
     false,
@@ -647,7 +746,7 @@ jit!(
 jit!(
     main_global_var_struct,
     "main_global_var_struct",
-    None,
+    Version::Default,
     &["foo"],
     6,
     false,
@@ -657,7 +756,7 @@ jit!(
 jit!(
     main_global_var_struct_dbg,
     "main_global_var_struct",
-    Some("dbg"),
+    Version::Debug,
     &["foo"],
     6,
     false,
@@ -667,19 +766,27 @@ jit!(
 jit!(
     main_global_var_struct_opt,
     "main_global_var_struct",
-    Some("opt"),
+    Version::Optimized,
     &["foo"],
     6,
     false,
     false
 );
 
-jit!(main_fn_ptr, "main_fn_ptr", None, &["foo"], 42, false, false);
+jit!(
+    main_fn_ptr,
+    "main_fn_ptr",
+    Version::Default,
+    &["foo"],
+    42,
+    false,
+    false
+);
 
 jit!(
     main_fn_ptr_dbg,
     "main_fn_ptr",
-    Some("dbg"),
+    Version::Debug,
     &["foo"],
     42,
     false,
@@ -689,7 +796,7 @@ jit!(
 jit!(
     main_fn_ptr_opt,
     "main_fn_ptr",
-    Some("opt"),
+    Version::Optimized,
     &["foo"],
     42,
     false,
@@ -699,7 +806,7 @@ jit!(
 jit!(
     intrinsic_memcpy,
     "intrinsic_memcpy",
-    None,
+    Version::Default,
     &["foo"],
     55,
     false,
@@ -709,7 +816,7 @@ jit!(
 jit!(
     intrinsic_memcpy_dbg,
     "intrinsic_memcpy",
-    Some("dbg"),
+    Version::Debug,
     &["foo"],
     55,
     false,
@@ -719,7 +826,7 @@ jit!(
 jit!(
     intrinsic_memcpy_opt,
     "intrinsic_memcpy",
-    Some("opt"),
+    Version::Optimized,
     &["foo"],
     55,
     false,
@@ -729,7 +836,7 @@ jit!(
 jit!(
     bubble_sort_generic,
     "bubble_sort_generic",
-    None,
+    Version::Default,
     &["foo"],
     3,
     false,
@@ -739,7 +846,7 @@ jit!(
 jit!(
     bubble_sort_generic_dbg,
     "bubble_sort_generic",
-    Some("dbg"),
+    Version::Debug,
     &["foo"],
     3,
     false,
@@ -749,19 +856,27 @@ jit!(
 jit!(
     bubble_sort_generic_opt,
     "bubble_sort_generic",
-    Some("opt"),
+    Version::Optimized,
     &["foo"],
     3,
     false,
     false
 );
 
-jit!(main_strlen, "main_strlen", None, &["foo"], 3, false, false);
+jit!(
+    main_strlen,
+    "main_strlen",
+    Version::Default,
+    &["foo"],
+    3,
+    false,
+    false
+);
 
 jit!(
     main_strlen_dbg,
     "main_strlen",
-    Some("dbg"),
+    Version::Debug,
     &["foo"],
     3,
     false,
@@ -771,7 +886,7 @@ jit!(
 jit!(
     main_strlen_opt,
     "main_strlen",
-    Some("opt"),
+    Version::Optimized,
     &["foo"],
     3,
     false,
@@ -781,7 +896,7 @@ jit!(
 jit!(
     main_strlen_extended,
     "main_strlen_extended",
-    None,
+    Version::Default,
     &["foo", "bar", "baz"],
     9,
     false,
@@ -791,7 +906,7 @@ jit!(
 jit!(
     main_strlen_extended_dbg,
     "main_strlen_extended",
-    Some("dbg"),
+    Version::Debug,
     &["foo", "bar", "baz"],
     9,
     false,
@@ -801,19 +916,27 @@ jit!(
 jit!(
     main_strlen_extended_opt,
     "main_strlen_extended",
-    Some("opt"),
+    Version::Optimized,
     &["foo", "bar", "baz"],
     9,
     false,
     false
 );
 
-jit!(main_strcmp_0, "main_strcmp", None, &[], 254, false, false);
+jit!(
+    main_strcmp_0,
+    "main_strcmp",
+    Version::Default,
+    &[],
+    254,
+    false,
+    false
+);
 
 jit!(
     main_strcmp_0_dbg,
     "main_strcmp",
-    Some("dbg"),
+    Version::Debug,
     &[],
     254,
     false,
@@ -823,7 +946,7 @@ jit!(
 jit!(
     main_strcmp_0_opt,
     "main_strcmp",
-    Some("opt"),
+    Version::Optimized,
     &[],
     254,
     false,
@@ -833,7 +956,7 @@ jit!(
 jit!(
     main_strcmp_1,
     "main_strcmp",
-    None,
+    Version::Default,
     &["123", "321"],
     255,
     false,
@@ -843,7 +966,7 @@ jit!(
 jit!(
     main_strcmp_1_dbg,
     "main_strcmp",
-    Some("dbg"),
+    Version::Debug,
     &["123", "321"],
     255,
     false,
@@ -853,7 +976,7 @@ jit!(
 jit!(
     main_strcmp_1_opt,
     "main_strcmp",
-    Some("opt"),
+    Version::Optimized,
     &["123", "321"],
     255,
     false,
@@ -863,7 +986,7 @@ jit!(
 jit!(
     main_strcmp_2,
     "main_strcmp",
-    None,
+    Version::Default,
     &["321", "123"],
     1,
     false,
@@ -873,7 +996,7 @@ jit!(
 jit!(
     main_strcmp_2_dbg,
     "main_strcmp",
-    Some("dbg"),
+    Version::Debug,
     &["321", "123"],
     1,
     false,
@@ -883,7 +1006,7 @@ jit!(
 jit!(
     main_strcmp_2_opt,
     "main_strcmp",
-    Some("opt"),
+    Version::Optimized,
     &["321", "123"],
     1,
     false,
@@ -893,7 +1016,7 @@ jit!(
 jit!(
     main_strcmp_3,
     "main_strcmp",
-    None,
+    Version::Default,
     &["123", "123"],
     0,
     false,
@@ -903,7 +1026,7 @@ jit!(
 jit!(
     main_strcmp_3_dbg,
     "main_strcmp",
-    Some("dbg"),
+    Version::Debug,
     &["123", "123"],
     0,
     false,
@@ -913,35 +1036,75 @@ jit!(
 jit!(
     main_strcmp_3_opt,
     "main_strcmp",
-    Some("opt"),
+    Version::Optimized,
     &["123", "123"],
     0,
     false,
     false
 );
 
-jit!(atoi_0, "atoi", None, &["0"], 0, false, false);
+jit!(atoi_0, "atoi", Version::Default, &["0"], 0, false, false);
 
-jit!(atoi_0_dbg, "atoi", Some("dbg"), &["0"], 0, false, false);
+jit!(atoi_0_dbg, "atoi", Version::Debug, &["0"], 0, false, false);
 
-jit!(atoi_0_opt, "atoi", Some("opt"), &["0"], 0, false, false);
+jit!(
+    atoi_0_opt,
+    "atoi",
+    Version::Optimized,
+    &["0"],
+    0,
+    false,
+    false
+);
 
-jit!(atoi_1, "atoi", None, &["42"], 42, false, false);
+jit!(atoi_1, "atoi", Version::Default, &["42"], 42, false, false);
 
-jit!(atoi_1_dbg, "atoi", Some("dbg"), &["42"], 42, false, false);
+jit!(
+    atoi_1_dbg,
+    "atoi",
+    Version::Debug,
+    &["42"],
+    42,
+    false,
+    false
+);
 
-jit!(atoi_1_opt, "atoi", Some("opt"), &["42"], 42, false, false);
+jit!(
+    atoi_1_opt,
+    "atoi",
+    Version::Optimized,
+    &["42"],
+    42,
+    false,
+    false
+);
 
-jit!(atoi_2, "atoi", None, &["-2"], 254, false, false);
+jit!(atoi_2, "atoi", Version::Default, &["-2"], 254, false, false);
 
-jit!(atoi_2_dbg, "atoi", Some("dbg"), &["-2"], 254, false, false);
+jit!(
+    atoi_2_dbg,
+    "atoi",
+    Version::Debug,
+    &["-2"],
+    254,
+    false,
+    false
+);
 
-jit!(atoi_2_opt, "atoi", Some("opt"), &["-2"], 254, false, false);
+jit!(
+    atoi_2_opt,
+    "atoi",
+    Version::Optimized,
+    &["-2"],
+    254,
+    false,
+    false
+);
 
 jit!(
     main_div,
     "main_div",
-    None,
+    Version::Default,
     &["1", "2", "3",],
     8,
     false,
@@ -951,7 +1114,7 @@ jit!(
 jit!(
     main_div_dbg,
     "main_div",
-    Some("dbg"),
+    Version::Debug,
     &["1", "2", "3",],
     8,
     false,
@@ -961,7 +1124,7 @@ jit!(
 jit!(
     main_div_opt,
     "main_div",
-    Some("opt"),
+    Version::Optimized,
     &["1", "2", "3",],
     8,
     false,
@@ -971,7 +1134,7 @@ jit!(
 jit!(
     jitty_spinlock,
     "jitty_spinlock",
-    None,
+    Version::Default,
     &[],
     156,
     false,
@@ -981,7 +1144,7 @@ jit!(
 jit!(
     jitty_spinlock_dbg,
     "jitty_spinlock",
-    Some("dbg"),
+    Version::Debug,
     &[],
     156,
     false,
@@ -991,19 +1154,27 @@ jit!(
 jit!(
     jitty_spinlock_opt,
     "jitty_spinlock",
-    Some("opt"),
+    Version::Optimized,
     &[],
     156,
     false,
     false
 );
 
-jit!(main_spilling, "main_spilling", None, &[], 120, false, false);
+jit!(
+    main_spilling,
+    "main_spilling",
+    Version::Default,
+    &[],
+    120,
+    false,
+    false
+);
 
 jit!(
     parameter_on_stack,
     "parameter_on_stack",
-    None,
+    Version::Default,
     &[],
     36,
     false,
@@ -1013,7 +1184,7 @@ jit!(
 jit!(
     parameter_on_stack_dbg,
     "parameter_on_stack",
-    Some("dbg"),
+    Version::Debug,
     &[],
     36,
     false,
@@ -1023,25 +1194,41 @@ jit!(
 jit!(
     parameter_on_stack_opt,
     "parameter_on_stack",
-    Some("opt"),
+    Version::Optimized,
     &[],
     36,
     false,
     false
 );
 
-jit!(var_args, "var_args", None, &[], 36, false, false);
+jit!(
+    var_args,
+    "var_args",
+    Version::Default,
+    &[],
+    36,
+    false,
+    false
+);
 
-jit!(var_args_dbg, "var_args", Some("dbg"), &[], 36, false, false);
+jit!(
+    var_args_dbg,
+    "var_args",
+    Version::Debug,
+    &[],
+    36,
+    false,
+    false
+);
 
 // TODO: Error in Linear Scan
 //
-// jit!(var_args_opt, "var_args", Some("opt"), &[], 36, false, false);
+// jit!(var_args_opt, "var_args", Version::Optimized, &[], 36, false, false);
 
 jit!(
     jitty_ticketlock,
     "jitty_ticketlock",
-    None,
+    Version::Default,
     &[],
     156,
     false,
@@ -1051,7 +1238,7 @@ jit!(
 jit!(
     jitty_ticketlock_dbg,
     "jitty_ticketlock",
-    Some("dbg"),
+    Version::Debug,
     &[],
     156,
     false,
@@ -1061,7 +1248,7 @@ jit!(
 jit!(
     jitty_ticketlock_opt,
     "jitty_ticketlock",
-    Some("opt"),
+    Version::Optimized,
     &[],
     156,
     false,
@@ -1071,7 +1258,7 @@ jit!(
 jit!(
     var_args_stack_alignment,
     "var_args_stack_alignment",
-    None,
+    Version::Default,
     &[],
     0,
     false,
@@ -1081,7 +1268,7 @@ jit!(
 jit!(
     var_args_stack_alignment_dbg,
     "var_args_stack_alignment",
-    Some("dbg"),
+    Version::Debug,
     &[],
     0,
     false,
@@ -1091,19 +1278,158 @@ jit!(
 jit!(
     var_args_stack_alignment_opt,
     "var_args_stack_alignment",
-    Some("opt"),
+    Version::Optimized,
     &[],
     0,
     false,
     false
 );
 
-jit!(main_assert, "main_assert", None, &["42"], 42, false, false);
+jit!(
+    libc_printf,
+    "libc_printf",
+    Version::Default,
+    &[],
+    31,
+    false,
+    false
+);
+
+jit!(
+    libc_printf_dbg,
+    "libc_printf",
+    Version::Debug,
+    &[],
+    31,
+    false,
+    false
+);
+
+jit!(
+    libc_printf_opt,
+    "libc_printf",
+    Version::Optimized,
+    &[],
+    31,
+    false,
+    false
+);
+
+jit!(
+    list,
+    "list",
+    Version::Default,
+    &[
+        "f", "c", "a1", "f", "c", "b", "c", "a1", "b", "c", "e", "c", "a1", "e", "c", "s", "a1",
+        "s", "a2", "s", "a3", "s", "a4", "c", "a1", "f", "b", "a2", "f", "b", "a3", "f", "b", "c",
+        "p3", "f", "b", "p2", "f", "b", "p1", "f", "b", "c", "a1", "a2", "a3", "a4", "g0", "g1",
+        "g2", "g3", "c", "g0", "g1", "g2", "g3", "a1", "g1", "g2", "g3", "a2", "g2", "g3", "a3",
+        "g3", "c"
+    ],
+    0,
+    false,
+    false
+);
+
+jit!(
+    list_dbg,
+    "list",
+    Version::Debug,
+    &[
+        "f", "c", "a1", "f", "c", "b", "c", "a1", "b", "c", "e", "c", "a1", "e", "c", "s", "a1",
+        "s", "a2", "s", "a3", "s", "a4", "c", "a1", "f", "b", "a2", "f", "b", "a3", "f", "b", "c",
+        "p3", "f", "b", "p2", "f", "b", "p1", "f", "b", "c", "a1", "a2", "a3", "a4", "g0", "g1",
+        "g2", "g3", "c", "g0", "g1", "g2", "g3", "a1", "g1", "g2", "g3", "a2", "g2", "g3", "a3",
+        "g3", "c"
+    ],
+    0,
+    false,
+    false
+);
+
+jit!(
+    list_opt,
+    "list",
+    Version::Optimized,
+    &[
+        "f", "c", "a1", "f", "c", "b", "c", "a1", "b", "c", "e", "c", "a1", "e", "c", "s", "a1",
+        "s", "a2", "s", "a3", "s", "a4", "c", "a1", "f", "b", "a2", "f", "b", "a3", "f", "b", "c",
+        "p3", "f", "b", "p2", "f", "b", "p1", "f", "b", "c", "a1", "a2", "a3", "a4", "g0", "g1",
+        "g2", "g3", "c", "g0", "g1", "g2", "g3", "a1", "g1", "g2", "g3", "a2", "g2", "g3", "a3",
+        "g3", "c"
+    ],
+    0,
+    false,
+    false
+);
+
+jit!(
+    jitty_printf,
+    "jitty_printf",
+    Version::Default,
+    &[],
+    0,
+    false,
+    false
+);
+
+jit!(
+    jitty_printf_dbg,
+    "jitty_printf",
+    Version::Debug,
+    &[],
+    0,
+    false,
+    false
+);
+
+// TODO: Requires support for additional attributes in parser
+// compile_asm!(jitty_printf_opt, "jitty_printf", Version::Optimized, &[], 0, false);
+
+jit!(
+    libc_fprintf,
+    "libc_fprintf",
+    Version::Default,
+    &["foo", "bar"],
+    0,
+    false,
+    false
+);
+
+jit!(
+    libc_fprintf_dbg,
+    "libc_fprintf",
+    Version::Debug,
+    &["foo", "bar"],
+    0,
+    false,
+    false
+);
+
+jit!(
+    libc_fprintf_opt,
+    "libc_fprintf",
+    Version::Optimized,
+    &["foo", "bar"],
+    0,
+    false,
+    false
+);
+
+jit!(
+    main_assert,
+    "main_assert",
+    Version::Default,
+    &["42"],
+    42,
+    false,
+    false
+);
 
 jit!(
     main_assert_dbg,
     "main_assert",
-    Some("dbg"),
+    Version::Debug,
     &["42"],
     42,
     false,
@@ -1113,7 +1439,7 @@ jit!(
 jit!(
     main_assert_opt,
     "main_assert",
-    Some("opt"),
+    Version::Optimized,
     &["42"],
     42,
     false,
@@ -1123,7 +1449,7 @@ jit!(
 jit!(
     main_callbacks_0,
     "main_callbacks",
-    None,
+    Version::Default,
     &[],
     4,
     false,
@@ -1133,7 +1459,7 @@ jit!(
 jit!(
     main_callbacks_dbg_0,
     "main_callbacks",
-    Some("dbg"),
+    Version::Debug,
     &[],
     4,
     false,
@@ -1143,7 +1469,7 @@ jit!(
 jit!(
     main_callbacks_opt_0,
     "main_callbacks",
-    Some("opt"),
+    Version::Optimized,
     &[],
     4,
     false,
@@ -1153,7 +1479,7 @@ jit!(
 jit!(
     main_callbacks_1,
     "main_callbacks",
-    None,
+    Version::Default,
     &["foo"],
     9,
     false,
@@ -1163,7 +1489,7 @@ jit!(
 jit!(
     main_callbacks_dbg_1,
     "main_callbacks",
-    Some("dbg"),
+    Version::Debug,
     &["foo"],
     9,
     false,
@@ -1173,7 +1499,7 @@ jit!(
 jit!(
     main_callbacks_opt_1,
     "main_callbacks",
-    Some("opt"),
+    Version::Optimized,
     &["foo"],
     9,
     false,
@@ -1183,7 +1509,7 @@ jit!(
 jit!(
     main_128_byte_reg,
     "main_128_byte_reg",
-    None,
+    Version::Default,
     &[],
     66,
     false,
@@ -1193,7 +1519,7 @@ jit!(
 jit!(
     main_128_byte_reg_dbg,
     "main_128_byte_reg",
-    Some("dbg"),
+    Version::Debug,
     &[],
     66,
     false,
@@ -1202,12 +1528,12 @@ jit!(
 
 // TODO: Requires support for aggregated constants in parser
 //
-// jit!(main_128_byte_reg_opt, "main_128_byte_reg", Some("opt"), &[], 66, false, false);
+// jit!(main_128_byte_reg_opt, "main_128_byte_reg", Version::Optimized, &[], 66, false, false);
 
 jit!(
     intrinsic_memset,
     "intrinsic_memset",
-    None,
+    Version::Default,
     &["foo"],
     10,
     false,
@@ -1217,7 +1543,7 @@ jit!(
 jit!(
     intrinsic_memset_dbg,
     "intrinsic_memset",
-    Some("dbg"),
+    Version::Debug,
     &["foo"],
     10,
     false,
@@ -1227,7 +1553,7 @@ jit!(
 jit!(
     intrinsic_memset_opt,
     "intrinsic_memset",
-    Some("opt"),
+    Version::Optimized,
     &["foo"],
     10,
     false,
@@ -1236,18 +1562,18 @@ jit!(
 
 // TODO: Requires redirecting stdout/stderr
 //
-// jit!(atomic_fn, "atomic_fn", None, &["foo"], 0, false, false);
+// jit!(atomic_fn, "atomic_fn", Version::Default, &["foo"], 0, false, false);
 //
 //
-// jit!(atomic_fn_dbg, "atomic_fn", Some("dbg"), &["foo"], 0, false, false);
+// jit!(atomic_fn_dbg, "atomic_fn", Version::Debug, &["foo"], 0, false, false);
 //
 //
-// jit!(atomic_fn_opt, "atomic_fn", Some("opt"), &["foo"], 0, false, false);
+// jit!(atomic_fn_opt, "atomic_fn", Version::Optimized, &["foo"], 0, false, false);
 
 jit!(
     main_int_ptr_casts,
     "main_int_ptr_casts",
-    None,
+    Version::Default,
     &["42"],
     2,
     false,
@@ -1257,7 +1583,7 @@ jit!(
 jit!(
     main_int_ptr_casts_dbg,
     "main_int_ptr_casts",
-    Some("dbg"),
+    Version::Debug,
     &["42"],
     2,
     false,
@@ -1267,19 +1593,27 @@ jit!(
 jit!(
     main_int_ptr_casts_opt,
     "main_int_ptr_casts",
-    Some("opt"),
+    Version::Optimized,
     &["42"],
     2,
     false,
     false
 );
 
-jit!(atomic_add_sub, "atomic_add_sub", None, &[], 4, false, false);
+jit!(
+    atomic_add_sub,
+    "atomic_add_sub",
+    Version::Default,
+    &[],
+    4,
+    false,
+    false
+);
 
 jit!(
     atomic_add_sub_dbg,
     "atomic_add_sub",
-    Some("dbg"),
+    Version::Debug,
     &[],
     4,
     false,
@@ -1289,31 +1623,47 @@ jit!(
 jit!(
     atomic_add_sub_opt,
     "atomic_add_sub",
-    Some("opt"),
+    Version::Optimized,
     &[],
     4,
     false,
     false
 );
 
-jit!(atomic_or, "atomic_or", None, &[], 127, false, false);
-
 jit!(
-    atomic_or_dbg,
+    atomic_or,
     "atomic_or",
-    Some("dbg"),
+    Version::Default,
     &[],
     127,
     false,
     false
 );
 
-jit!(atomic_and, "atomic_and", None, &[], 128, false, false);
+jit!(
+    atomic_or_dbg,
+    "atomic_or",
+    Version::Debug,
+    &[],
+    127,
+    false,
+    false
+);
+
+jit!(
+    atomic_and,
+    "atomic_and",
+    Version::Default,
+    &[],
+    128,
+    false,
+    false
+);
 
 jit!(
     atomic_and_dbg,
     "atomic_and",
-    Some("dbg"),
+    Version::Debug,
     &[],
     128,
     false,
@@ -1323,7 +1673,7 @@ jit!(
 jit!(
     main_ptr_constants,
     "main_ptr_constants",
-    None,
+    Version::Default,
     &[],
     0,
     false,
@@ -1333,7 +1683,7 @@ jit!(
 jit!(
     main_ptr_constants_dbg,
     "main_ptr_constants",
-    Some("dbg"),
+    Version::Debug,
     &[],
     0,
     false,
@@ -1343,7 +1693,7 @@ jit!(
 jit!(
     main_ptr_constants_opt,
     "main_ptr_constants",
-    Some("opt"),
+    Version::Optimized,
     &[],
     0,
     false,
@@ -1353,7 +1703,7 @@ jit!(
 jit!(
     main_nested_call,
     "main_nested_call",
-    None::<&str>,
+    Version::Default,
     &[],
     5,
     false,
@@ -1363,7 +1713,7 @@ jit!(
 jit!(
     main_nested_call_dbg,
     "main_nested_call",
-    Some("dbg"),
+    Version::Debug,
     &[],
     5,
     false,
@@ -1373,7 +1723,7 @@ jit!(
 jit!(
     main_nested_call_opt,
     "main_nested_call",
-    Some("opt"),
+    Version::Optimized,
     &[],
     5,
     false,
@@ -1383,7 +1733,7 @@ jit!(
 jit!(
     jitty_struct_thread,
     "jitty_struct_thread",
-    None::<&str>,
+    Version::Default,
     &["foo"],
     0,
     false,
@@ -1393,7 +1743,7 @@ jit!(
 jit!(
     jitty_struct_thread_dbg,
     "jitty_struct_thread",
-    Some("dbg"),
+    Version::Debug,
     &["foo"],
     0,
     false,
@@ -1403,7 +1753,7 @@ jit!(
 jit!(
     jitty_struct_thread_opt,
     "jitty_struct_thread",
-    Some("opt"),
+    Version::Optimized,
     &["foo"],
     0,
     false,
@@ -1413,7 +1763,7 @@ jit!(
 jit!(
     jitty_proc_fs_lookup,
     "jitty_proc_fs_lookup",
-    None::<&str>,
+    Version::Default,
     &[],
     0,
     false,
@@ -1423,7 +1773,7 @@ jit!(
 jit!(
     jitty_proc_fs_lookup_dbg,
     "jitty_proc_fs_lookup",
-    Some("dbg"),
+    Version::Debug,
     &[],
     0,
     false,
@@ -1433,7 +1783,7 @@ jit!(
 jit!(
     jitty_proc_fs_lookup_opt,
     "jitty_proc_fs_lookup",
-    Some("opt"),
+    Version::Optimized,
     &[],
     0,
     false,
@@ -1443,7 +1793,7 @@ jit!(
 jit!(
     intrinsic_returnaddress,
     "intrinsic_returnaddress",
-    None::<&str>,
+    Version::Default,
     &[],
     0,
     false,
@@ -1453,7 +1803,7 @@ jit!(
 jit!(
     intrinsic_returnaddress_dbg,
     "intrinsic_returnaddress",
-    Some("dbg"),
+    Version::Debug,
     &[],
     0,
     false,
@@ -1463,7 +1813,7 @@ jit!(
 jit!(
     intrinsic_returnaddress_opt,
     "intrinsic_returnaddress",
-    Some("opt"),
+    Version::Optimized,
     &[],
     0,
     false,
@@ -1473,7 +1823,7 @@ jit!(
 jit!(
     intrinsic_clz,
     "intrinsic_clz",
-    None::<&str>,
+    Version::Default,
     &[],
     0,
     false,
@@ -1483,7 +1833,7 @@ jit!(
 jit!(
     intrinsic_clz_dbg,
     "intrinsic_clz",
-    Some("dbg"),
+    Version::Debug,
     &[],
     0,
     false,
@@ -1493,7 +1843,7 @@ jit!(
 jit!(
     intrinsic_clz_opt,
     "intrinsic_clz",
-    Some("opt"),
+    Version::Optimized,
     &[],
     0,
     false,
@@ -1503,7 +1853,7 @@ jit!(
 jit!(
     intrinsic_ffs,
     "intrinsic_ffs",
-    None::<&str>,
+    Version::Default,
     &[],
     0,
     false,
@@ -1513,7 +1863,7 @@ jit!(
 jit!(
     intrinsic_ffs_dbg,
     "intrinsic_ffs",
-    Some("dbg"),
+    Version::Debug,
     &[],
     0,
     false,
@@ -1523,7 +1873,7 @@ jit!(
 jit!(
     intrinsic_ffs_opt,
     "intrinsic_ffs",
-    Some("opt"),
+    Version::Optimized,
     &[],
     0,
     false,
@@ -1533,7 +1883,7 @@ jit!(
 jit!(
     atomic_fence,
     "atomic_fence",
-    None,
+    Version::Default,
     &["foo"],
     0,
     false,
@@ -1543,7 +1893,7 @@ jit!(
 jit!(
     atomic_fence_dbg,
     "atomic_fence",
-    Some("dbg"),
+    Version::Debug,
     &["foo"],
     0,
     false,
@@ -1553,7 +1903,7 @@ jit!(
 jit!(
     atomic_fence_opt,
     "atomic_fence",
-    Some("opt"),
+    Version::Optimized,
     &["foo"],
     0,
     false,
@@ -1563,7 +1913,7 @@ jit!(
 jit!(
     tacle_adpcm_dec,
     "tacle_adpcm_dec",
-    None::<&str>,
+    Version::Default,
     &[],
     0,
     false,
@@ -1573,7 +1923,7 @@ jit!(
 jit!(
     tacle_adpcm_enc,
     "tacle_adpcm_enc",
-    None::<&str>,
+    Version::Default,
     &[],
     0,
     false,
@@ -1583,7 +1933,7 @@ jit!(
 jit!(
     tacle_ammunition,
     "tacle_ammunition",
-    None::<&str>,
+    Version::Default,
     &[],
     0,
     false,
@@ -1593,7 +1943,7 @@ jit!(
 jit!(
     tacle_anagram,
     "tacle_anagram",
-    None::<&str>,
+    Version::Default,
     &[],
     0,
     false,
@@ -1603,7 +1953,7 @@ jit!(
 jit!(
     tacle_cjpeg_transupp,
     "tacle_cjpeg_transupp",
-    None::<&str>,
+    Version::Default,
     &[],
     0,
     false,
@@ -1613,7 +1963,7 @@ jit!(
 jit!(
     tacle_g723_enc,
     "tacle_g723_enc",
-    None::<&str>,
+    Version::Default,
     &[],
     0,
     false,
@@ -1623,7 +1973,7 @@ jit!(
 jit!(
     tacle_gsm_enc,
     "tacle_gsm_enc",
-    None::<&str>,
+    Version::Default,
     &[],
     0,
     false,
@@ -1633,7 +1983,7 @@ jit!(
 jit!(
     tacle_gsm_dec,
     "tacle_gsm_dec",
-    None::<&str>,
+    Version::Default,
     &[],
     0,
     false,
@@ -1643,7 +1993,7 @@ jit!(
 jit!(
     tacle_cjpeg_wrbmp,
     "tacle_cjpeg_wrbmp",
-    None::<&str>,
+    Version::Default,
     &[],
     0,
     false,
@@ -1653,7 +2003,7 @@ jit!(
 jit!(
     tacle_dijkstra,
     "tacle_dijkstra",
-    None::<&str>,
+    Version::Default,
     &[],
     0,
     false,
@@ -1663,7 +2013,7 @@ jit!(
 jit!(
     tacle_huff_dec,
     "tacle_huff_dec",
-    None::<&str>,
+    Version::Default,
     &[],
     0,
     false,
@@ -1673,7 +2023,7 @@ jit!(
 jit!(
     tacle_huff_enc,
     "tacle_huff_enc",
-    None::<&str>,
+    Version::Default,
     &[],
     0,
     false,
@@ -1683,7 +2033,7 @@ jit!(
 jit!(
     tacle_petrinet,
     "tacle_petrinet",
-    None::<&str>,
+    Version::Default,
     &[],
     0,
     false,
@@ -1693,7 +2043,7 @@ jit!(
 jit!(
     tacle_statemate,
     "tacle_statemate",
-    None::<&str>,
+    Version::Default,
     &[],
     0,
     false,
@@ -1701,17 +2051,25 @@ jit!(
 );
 
 // TODO: Requires redirecting stdout/stderr
-// jit!(static_call, "static_call", None::<&str>, &[], 0, false, false);
+// jit!(static_call, "static_call", Version::Default, &[], 0, false, false);
 
 mod interpreter_only {
     use super::*;
 
-    jit!(main_return_42, "main_return_42", None, &[], 42, true, false);
+    jit!(
+        main_return_42,
+        "main_return_42",
+        Version::Default,
+        &[],
+        42,
+        true,
+        false
+    );
 
     jit!(
         main_return_42_dbg,
         "main_return_42",
-        Some("dbg"),
+        Version::Debug,
         &[],
         42,
         true,
@@ -1721,19 +2079,27 @@ mod interpreter_only {
     jit!(
         main_return_42_opt,
         "main_return_42",
-        Some("opt"),
+        Version::Optimized,
         &[],
         42,
         true,
         false
     );
 
-    jit!(main_for_loop, "main_for_loop", None, &[], 8, true, false);
+    jit!(
+        main_for_loop,
+        "main_for_loop",
+        Version::Default,
+        &[],
+        8,
+        true,
+        false
+    );
 
     jit!(
         main_for_loop_dbg,
         "main_for_loop",
-        Some("dbg"),
+        Version::Debug,
         &[],
         8,
         true,
@@ -1743,19 +2109,27 @@ mod interpreter_only {
     jit!(
         main_for_loop_opt,
         "main_for_loop",
-        Some("opt"),
+        Version::Optimized,
         &[],
         8,
         true,
         false
     );
 
-    jit!(main_if_else_0, "main_if_else", None, &[], 1, true, false);
+    jit!(
+        main_if_else_0,
+        "main_if_else",
+        Version::Default,
+        &[],
+        1,
+        true,
+        false
+    );
 
     jit!(
         main_if_else_dbg_0,
         "main_if_else",
-        Some("dbg"),
+        Version::Debug,
         &[],
         1,
         true,
@@ -1765,7 +2139,7 @@ mod interpreter_only {
     jit!(
         main_if_else_opt_0,
         "main_if_else",
-        Some("opt"),
+        Version::Optimized,
         &[],
         1,
         true,
@@ -1775,7 +2149,7 @@ mod interpreter_only {
     jit!(
         main_if_else_1,
         "main_if_else",
-        None,
+        Version::Default,
         &["foo"],
         2,
         true,
@@ -1785,7 +2159,7 @@ mod interpreter_only {
     jit!(
         main_if_else_dbg_1,
         "main_if_else",
-        Some("dbg"),
+        Version::Debug,
         &["foo"],
         2,
         true,
@@ -1795,7 +2169,7 @@ mod interpreter_only {
     jit!(
         main_if_else_opt_1,
         "main_if_else",
-        Some("opt"),
+        Version::Optimized,
         &["foo"],
         2,
         true,
@@ -1805,7 +2179,7 @@ mod interpreter_only {
     jit!(
         main_if_else_2,
         "main_if_else",
-        None,
+        Version::Default,
         &["foo", "bar"],
         2,
         true,
@@ -1815,7 +2189,7 @@ mod interpreter_only {
     jit!(
         main_if_else_dbg_2,
         "main_if_else",
-        Some("dbg"),
+        Version::Debug,
         &["foo", "bar"],
         2,
         true,
@@ -1825,19 +2199,27 @@ mod interpreter_only {
     jit!(
         main_if_else_opt_2,
         "main_if_else",
-        Some("opt"),
+        Version::Optimized,
         &["foo", "bar"],
         2,
         true,
         false
     );
 
-    jit!(main_switch_0, "main_switch", None, &[], 42, true, false);
+    jit!(
+        main_switch_0,
+        "main_switch",
+        Version::Default,
+        &[],
+        42,
+        true,
+        false
+    );
 
     jit!(
         main_switch_dbg_0,
         "main_switch",
-        Some("dbg"),
+        Version::Debug,
         &[],
         42,
         true,
@@ -1847,7 +2229,7 @@ mod interpreter_only {
     jit!(
         main_switch_opt_0,
         "main_switch",
-        Some("opt"),
+        Version::Optimized,
         &[],
         42,
         true,
@@ -1857,7 +2239,7 @@ mod interpreter_only {
     jit!(
         main_switch_1,
         "main_switch",
-        None,
+        Version::Default,
         &["foo"],
         64,
         true,
@@ -1867,7 +2249,7 @@ mod interpreter_only {
     jit!(
         main_switch_dbg_1,
         "main_switch",
-        Some("dbg"),
+        Version::Debug,
         &["foo"],
         64,
         true,
@@ -1877,23 +2259,47 @@ mod interpreter_only {
     jit!(
         main_switch_opt_1,
         "main_switch",
-        Some("opt"),
+        Version::Optimized,
         &["foo"],
         64,
         true,
         false
     );
 
-    jit!(main_call, "main_call", None, &[], 3, true, false);
+    jit!(
+        main_call,
+        "main_call",
+        Version::Default,
+        &[],
+        3,
+        true,
+        false
+    );
 
-    jit!(main_call_dbg, "main_call", Some("dbg"), &[], 3, true, false);
+    jit!(
+        main_call_dbg,
+        "main_call",
+        Version::Debug,
+        &[],
+        3,
+        true,
+        false
+    );
 
-    jit!(main_call_opt, "main_call", Some("opt"), &[], 3, true, false);
+    jit!(
+        main_call_opt,
+        "main_call",
+        Version::Optimized,
+        &[],
+        3,
+        true,
+        false
+    );
 
     jit!(
         main_return_argc_0,
         "main_return_argc",
-        None,
+        Version::Default,
         &[],
         1,
         true,
@@ -1903,7 +2309,7 @@ mod interpreter_only {
     jit!(
         main_return_argc_dbg_0,
         "main_return_argc",
-        Some("dbg"),
+        Version::Debug,
         &[],
         1,
         true,
@@ -1913,7 +2319,7 @@ mod interpreter_only {
     jit!(
         main_return_argc_opt_0,
         "main_return_argc",
-        Some("opt"),
+        Version::Optimized,
         &[],
         1,
         true,
@@ -1923,7 +2329,7 @@ mod interpreter_only {
     jit!(
         main_return_argc_1,
         "main_return_argc",
-        None,
+        Version::Default,
         &["foo", "bar"],
         3,
         true,
@@ -1933,7 +2339,7 @@ mod interpreter_only {
     jit!(
         main_return_argc_dbg_1,
         "main_return_argc",
-        Some("dbg"),
+        Version::Debug,
         &["foo", "bar"],
         3,
         true,
@@ -1943,19 +2349,27 @@ mod interpreter_only {
     jit!(
         main_return_argc_opt_1,
         "main_return_argc",
-        Some("opt"),
+        Version::Optimized,
         &["foo", "bar"],
         3,
         true,
         false
     );
 
-    jit!(main_add, "main_add", None, &["foo", "bar"], 6, true, false);
+    jit!(
+        main_add,
+        "main_add",
+        Version::Default,
+        &["foo", "bar"],
+        6,
+        true,
+        false
+    );
 
     jit!(
         main_add_dbg,
         "main_add",
-        Some("dbg"),
+        Version::Debug,
         &["foo", "bar"],
         6,
         true,
@@ -1965,19 +2379,27 @@ mod interpreter_only {
     jit!(
         main_add_opt,
         "main_add",
-        Some("opt"),
+        Version::Optimized,
         &["foo", "bar"],
         6,
         true,
         false
     );
 
-    jit!(main_sub, "main_sub", None, &["foo", "bar"], 78, true, false);
+    jit!(
+        main_sub,
+        "main_sub",
+        Version::Default,
+        &["foo", "bar"],
+        78,
+        true,
+        false
+    );
 
     jit!(
         main_sub_dbg,
         "main_sub",
-        Some("dbg"),
+        Version::Debug,
         &["foo", "bar"],
         78,
         true,
@@ -1987,7 +2409,7 @@ mod interpreter_only {
     jit!(
         main_sub_opt,
         "main_sub",
-        Some("opt"),
+        Version::Optimized,
         &["foo", "bar"],
         78,
         true,
@@ -1997,7 +2419,7 @@ mod interpreter_only {
     jit!(
         main_mul,
         "main_mul",
-        None,
+        Version::Default,
         &["foo", "bar"],
         189,
         true,
@@ -2007,7 +2429,7 @@ mod interpreter_only {
     jit!(
         main_mul_dbg,
         "main_mul",
-        Some("dbg"),
+        Version::Debug,
         &["foo", "bar"],
         189,
         true,
@@ -2017,19 +2439,27 @@ mod interpreter_only {
     jit!(
         main_mul_opt,
         "main_mul",
-        Some("opt"),
+        Version::Optimized,
         &["foo", "bar"],
         189,
         true,
         false
     );
 
-    jit!(main_or, "main_or", None, &["foo"], 11, true, false);
+    jit!(
+        main_or,
+        "main_or",
+        Version::Default,
+        &["foo"],
+        11,
+        true,
+        false
+    );
 
     jit!(
         main_or_dbg,
         "main_or",
-        Some("dbg"),
+        Version::Debug,
         &["foo"],
         11,
         true,
@@ -2039,19 +2469,27 @@ mod interpreter_only {
     jit!(
         main_or_opt,
         "main_or",
-        Some("opt"),
+        Version::Optimized,
         &["foo"],
         11,
         true,
         false
     );
 
-    jit!(main_xor, "main_xor", None, &["foo"], 11, true, false);
+    jit!(
+        main_xor,
+        "main_xor",
+        Version::Default,
+        &["foo"],
+        11,
+        true,
+        false
+    );
 
     jit!(
         main_xor_dbg,
         "main_xor",
-        Some("dbg"),
+        Version::Debug,
         &["foo"],
         11,
         true,
@@ -2061,19 +2499,27 @@ mod interpreter_only {
     jit!(
         main_xor_opt,
         "main_xor",
-        Some("opt"),
+        Version::Optimized,
         &["foo"],
         11,
         true,
         false
     );
 
-    jit!(main_array, "main_array", None, &["foo"], 3, true, false);
+    jit!(
+        main_array,
+        "main_array",
+        Version::Default,
+        &["foo"],
+        3,
+        true,
+        false
+    );
 
     jit!(
         main_array_dbg,
         "main_array",
-        Some("dbg"),
+        Version::Debug,
         &["foo"],
         3,
         true,
@@ -2083,19 +2529,27 @@ mod interpreter_only {
     jit!(
         main_array_opt,
         "main_array",
-        Some("opt"),
+        Version::Optimized,
         &["foo"],
         3,
         true,
         false
     );
 
-    jit!(main_struct, "main_struct", None, &["foo"], 74, true, false);
+    jit!(
+        main_struct,
+        "main_struct",
+        Version::Default,
+        &["foo"],
+        74,
+        true,
+        false
+    );
 
     jit!(
         main_struct_dbg,
         "main_struct",
-        Some("dbg"),
+        Version::Debug,
         &["foo"],
         74,
         true,
@@ -2105,19 +2559,27 @@ mod interpreter_only {
     jit!(
         main_struct_opt,
         "main_struct",
-        Some("opt"),
+        Version::Optimized,
         &["foo"],
         74,
         true,
         false
     );
 
-    jit!(main_trunc, "main_trunc", None, &["foo"], 0xc2, true, false);
+    jit!(
+        main_trunc,
+        "main_trunc",
+        Version::Default,
+        &["foo"],
+        0xc2,
+        true,
+        false
+    );
 
     jit!(
         main_trunc_dbg,
         "main_trunc",
-        Some("dbg"),
+        Version::Debug,
         &["foo"],
         0xc2,
         true,
@@ -2127,7 +2589,7 @@ mod interpreter_only {
     jit!(
         main_trunc_opt,
         "main_trunc",
-        Some("opt"),
+        Version::Optimized,
         &["foo"],
         0xc2,
         true,
@@ -2137,7 +2599,7 @@ mod interpreter_only {
     jit!(
         main_fibonacci,
         "main_fibonacci",
-        None,
+        Version::Default,
         &["foo"],
         55,
         true,
@@ -2147,7 +2609,7 @@ mod interpreter_only {
     jit!(
         main_fibonacci_dbg,
         "main_fibonacci",
-        Some("dbg"),
+        Version::Debug,
         &["foo"],
         55,
         true,
@@ -2157,7 +2619,7 @@ mod interpreter_only {
     jit!(
         main_fibonacci_opt,
         "main_fibonacci",
-        Some("opt"),
+        Version::Optimized,
         &["foo"],
         55,
         true,
@@ -2167,7 +2629,7 @@ mod interpreter_only {
     jit!(
         main_global_var,
         "main_global_var",
-        None,
+        Version::Default,
         &["foo"],
         42,
         true,
@@ -2177,7 +2639,7 @@ mod interpreter_only {
     jit!(
         main_global_var_dbg,
         "main_global_var",
-        Some("dbg"),
+        Version::Debug,
         &["foo"],
         42,
         true,
@@ -2187,7 +2649,7 @@ mod interpreter_only {
     jit!(
         main_global_var_opt,
         "main_global_var",
-        Some("opt"),
+        Version::Optimized,
         &["foo"],
         42,
         true,
@@ -2197,7 +2659,7 @@ mod interpreter_only {
     jit!(
         main_global_var_array,
         "main_global_var_array",
-        None,
+        Version::Default,
         &["foo"],
         3,
         true,
@@ -2207,7 +2669,7 @@ mod interpreter_only {
     jit!(
         main_global_var_array_dbg,
         "main_global_var_array",
-        Some("dbg"),
+        Version::Debug,
         &["foo"],
         3,
         true,
@@ -2217,7 +2679,7 @@ mod interpreter_only {
     jit!(
         main_global_var_array_opt,
         "main_global_var_array",
-        Some("opt"),
+        Version::Optimized,
         &["foo"],
         3,
         true,
@@ -2227,7 +2689,7 @@ mod interpreter_only {
     jit!(
         main_global_var_struct,
         "main_global_var_struct",
-        None,
+        Version::Default,
         &["foo"],
         6,
         true,
@@ -2237,7 +2699,7 @@ mod interpreter_only {
     jit!(
         main_global_var_struct_dbg,
         "main_global_var_struct",
-        Some("dbg"),
+        Version::Debug,
         &["foo"],
         6,
         true,
@@ -2247,19 +2709,27 @@ mod interpreter_only {
     jit!(
         main_global_var_struct_opt,
         "main_global_var_struct",
-        Some("opt"),
+        Version::Optimized,
         &["foo"],
         6,
         true,
         false
     );
 
-    jit!(main_fn_ptr, "main_fn_ptr", None, &["foo"], 42, true, false);
+    jit!(
+        main_fn_ptr,
+        "main_fn_ptr",
+        Version::Default,
+        &["foo"],
+        42,
+        true,
+        false
+    );
 
     jit!(
         main_fn_ptr_dbg,
         "main_fn_ptr",
-        Some("dbg"),
+        Version::Debug,
         &["foo"],
         42,
         true,
@@ -2269,7 +2739,7 @@ mod interpreter_only {
     jit!(
         main_fn_ptr_opt,
         "main_fn_ptr",
-        Some("opt"),
+        Version::Optimized,
         &["foo"],
         42,
         true,
@@ -2279,7 +2749,7 @@ mod interpreter_only {
     jit!(
         intrinsic_memcpy,
         "intrinsic_memcpy",
-        None,
+        Version::Default,
         &["foo"],
         55,
         true,
@@ -2289,7 +2759,7 @@ mod interpreter_only {
     jit!(
         intrinsic_memcpy_dbg,
         "intrinsic_memcpy",
-        Some("dbg"),
+        Version::Debug,
         &["foo"],
         55,
         true,
@@ -2299,7 +2769,7 @@ mod interpreter_only {
     jit!(
         intrinsic_memcpy_opt,
         "intrinsic_memcpy",
-        Some("opt"),
+        Version::Optimized,
         &["foo"],
         55,
         true,
@@ -2309,7 +2779,7 @@ mod interpreter_only {
     jit!(
         bubble_sort_generic,
         "bubble_sort_generic",
-        None,
+        Version::Default,
         &["foo"],
         3,
         true,
@@ -2319,7 +2789,7 @@ mod interpreter_only {
     jit!(
         bubble_sort_generic_dbg,
         "bubble_sort_generic",
-        Some("dbg"),
+        Version::Debug,
         &["foo"],
         3,
         true,
@@ -2329,19 +2799,27 @@ mod interpreter_only {
     jit!(
         bubble_sort_generic_opt,
         "bubble_sort_generic",
-        Some("opt"),
+        Version::Optimized,
         &["foo"],
         3,
         true,
         false
     );
 
-    jit!(main_strlen, "main_strlen", None, &["foo"], 3, true, false);
+    jit!(
+        main_strlen,
+        "main_strlen",
+        Version::Default,
+        &["foo"],
+        3,
+        true,
+        false
+    );
 
     jit!(
         main_strlen_dbg,
         "main_strlen",
-        Some("dbg"),
+        Version::Debug,
         &["foo"],
         3,
         true,
@@ -2351,7 +2829,7 @@ mod interpreter_only {
     jit!(
         main_strlen_opt,
         "main_strlen",
-        Some("opt"),
+        Version::Optimized,
         &["foo"],
         3,
         true,
@@ -2361,7 +2839,7 @@ mod interpreter_only {
     jit!(
         main_strlen_extended,
         "main_strlen_extended",
-        None,
+        Version::Default,
         &["foo", "bar", "baz"],
         9,
         true,
@@ -2371,7 +2849,7 @@ mod interpreter_only {
     jit!(
         main_strlen_extended_dbg,
         "main_strlen_extended",
-        Some("dbg"),
+        Version::Debug,
         &["foo", "bar", "baz"],
         9,
         true,
@@ -2381,19 +2859,27 @@ mod interpreter_only {
     jit!(
         main_strlen_extended_opt,
         "main_strlen_extended",
-        Some("opt"),
+        Version::Optimized,
         &["foo", "bar", "baz"],
         9,
         true,
         false
     );
 
-    jit!(main_strcmp_0, "main_strcmp", None, &[], 254, true, false);
+    jit!(
+        main_strcmp_0,
+        "main_strcmp",
+        Version::Default,
+        &[],
+        254,
+        true,
+        false
+    );
 
     jit!(
         main_strcmp_0_dbg,
         "main_strcmp",
-        Some("dbg"),
+        Version::Debug,
         &[],
         254,
         true,
@@ -2403,7 +2889,7 @@ mod interpreter_only {
     jit!(
         main_strcmp_0_opt,
         "main_strcmp",
-        Some("opt"),
+        Version::Optimized,
         &[],
         254,
         true,
@@ -2413,7 +2899,7 @@ mod interpreter_only {
     jit!(
         main_strcmp_1,
         "main_strcmp",
-        None,
+        Version::Default,
         &["123", "321"],
         255,
         true,
@@ -2423,7 +2909,7 @@ mod interpreter_only {
     jit!(
         main_strcmp_1_dbg,
         "main_strcmp",
-        Some("dbg"),
+        Version::Debug,
         &["123", "321"],
         255,
         true,
@@ -2433,7 +2919,7 @@ mod interpreter_only {
     jit!(
         main_strcmp_1_opt,
         "main_strcmp",
-        Some("opt"),
+        Version::Optimized,
         &["123", "321"],
         255,
         true,
@@ -2443,7 +2929,7 @@ mod interpreter_only {
     jit!(
         main_strcmp_2,
         "main_strcmp",
-        None,
+        Version::Default,
         &["321", "123"],
         1,
         true,
@@ -2453,7 +2939,7 @@ mod interpreter_only {
     jit!(
         main_strcmp_2_dbg,
         "main_strcmp",
-        Some("dbg"),
+        Version::Debug,
         &["321", "123"],
         1,
         true,
@@ -2463,7 +2949,7 @@ mod interpreter_only {
     jit!(
         main_strcmp_2_opt,
         "main_strcmp",
-        Some("opt"),
+        Version::Optimized,
         &["321", "123"],
         1,
         true,
@@ -2473,7 +2959,7 @@ mod interpreter_only {
     jit!(
         main_strcmp_3,
         "main_strcmp",
-        None,
+        Version::Default,
         &["123", "123"],
         0,
         true,
@@ -2483,7 +2969,7 @@ mod interpreter_only {
     jit!(
         main_strcmp_3_dbg,
         "main_strcmp",
-        Some("dbg"),
+        Version::Debug,
         &["123", "123"],
         0,
         true,
@@ -2493,35 +2979,67 @@ mod interpreter_only {
     jit!(
         main_strcmp_3_opt,
         "main_strcmp",
-        Some("opt"),
+        Version::Optimized,
         &["123", "123"],
         0,
         true,
         false
     );
 
-    jit!(atoi_0, "atoi", None, &["0"], 0, true, false);
+    jit!(atoi_0, "atoi", Version::Default, &["0"], 0, true, false);
 
-    jit!(atoi_0_dbg, "atoi", Some("dbg"), &["0"], 0, true, false);
+    jit!(atoi_0_dbg, "atoi", Version::Debug, &["0"], 0, true, false);
 
-    jit!(atoi_0_opt, "atoi", Some("opt"), &["0"], 0, true, false);
+    jit!(
+        atoi_0_opt,
+        "atoi",
+        Version::Optimized,
+        &["0"],
+        0,
+        true,
+        false
+    );
 
-    jit!(atoi_1, "atoi", None, &["42"], 42, true, false);
+    jit!(atoi_1, "atoi", Version::Default, &["42"], 42, true, false);
 
-    jit!(atoi_1_dbg, "atoi", Some("dbg"), &["42"], 42, true, false);
+    jit!(atoi_1_dbg, "atoi", Version::Debug, &["42"], 42, true, false);
 
-    jit!(atoi_1_opt, "atoi", Some("opt"), &["42"], 42, true, false);
+    jit!(
+        atoi_1_opt,
+        "atoi",
+        Version::Optimized,
+        &["42"],
+        42,
+        true,
+        false
+    );
 
-    jit!(atoi_2, "atoi", None, &["-2"], 254, true, false);
+    jit!(atoi_2, "atoi", Version::Default, &["-2"], 254, true, false);
 
-    jit!(atoi_2_dbg, "atoi", Some("dbg"), &["-2"], 254, true, false);
+    jit!(
+        atoi_2_dbg,
+        "atoi",
+        Version::Debug,
+        &["-2"],
+        254,
+        true,
+        false
+    );
 
-    jit!(atoi_2_opt, "atoi", Some("opt"), &["-2"], 254, true, false);
+    jit!(
+        atoi_2_opt,
+        "atoi",
+        Version::Optimized,
+        &["-2"],
+        254,
+        true,
+        false
+    );
 
     jit!(
         main_div,
         "main_div",
-        None,
+        Version::Default,
         &["1", "2", "3",],
         8,
         true,
@@ -2531,7 +3049,7 @@ mod interpreter_only {
     jit!(
         main_div_dbg,
         "main_div",
-        Some("dbg"),
+        Version::Debug,
         &["1", "2", "3",],
         8,
         true,
@@ -2541,7 +3059,7 @@ mod interpreter_only {
     jit!(
         main_div_opt,
         "main_div",
-        Some("opt"),
+        Version::Optimized,
         &["1", "2", "3",],
         8,
         true,
@@ -2551,7 +3069,7 @@ mod interpreter_only {
     jit!(
         jitty_spinlock,
         "jitty_spinlock",
-        None,
+        Version::Default,
         &[],
         156,
         true,
@@ -2561,7 +3079,7 @@ mod interpreter_only {
     jit!(
         jitty_spinlock_dbg,
         "jitty_spinlock",
-        Some("dbg"),
+        Version::Debug,
         &[],
         156,
         true,
@@ -2571,19 +3089,27 @@ mod interpreter_only {
     jit!(
         jitty_spinlock_opt,
         "jitty_spinlock",
-        Some("opt"),
+        Version::Optimized,
         &[],
         156,
         true,
         false
     );
 
-    jit!(main_spilling, "main_spilling", None, &[], 120, true, false);
+    jit!(
+        main_spilling,
+        "main_spilling",
+        Version::Default,
+        &[],
+        120,
+        true,
+        false
+    );
 
     // TODO:
     //     parameter_on_stack,
     //     "parameter_on_stack",
-    //     None,
+    // Version::Default,
     //     &[],
     //     36,
     //     true,
@@ -2594,7 +3120,7 @@ mod interpreter_only {
     // jit!(
     //     parameter_on_stack_dbg,
     //     "parameter_on_stack",
-    //     Some("dbg"),
+    //     Version::Debug,
     //     &[],
     //     36,
     //     true,
@@ -2605,7 +3131,7 @@ mod interpreter_only {
     // jit!(
     //     parameter_on_stack_opt,
     //     "parameter_on_stack",
-    //     Some("opt"),
+    //     Version::Optimized,
     //     &[],
     //     36,
     //     true,
@@ -2613,19 +3139,155 @@ mod interpreter_only {
     // );
 
     // TODO: Missing support for VarArgs
-    // jit!(var_args, "var_args", None, &[], 36, true, false);
+    // jit!(var_args, "var_args", Version::Default, &[], 36, true, false);
 
     // TODO: Missing support for VarArgs
-    // jit!(var_args_dbg, "var_args", Some("dbg"), &[], 36, true, false);
+    // jit!(var_args_dbg, "var_args", Version::Debug, &[], 36, true, false);
 
     // TODO: Error in Linear Scan
-    // jit!(var_args_opt, "var_args", Some("opt"), &[], 36, true, false);
+    // jit!(var_args_opt, "var_args", Version::Optimized, &[], 36, true, false);
+
+    // TODO: Missing support for VarArgs
+    // jit!(
+    //     libc_printf,
+    //     "libc_printf",
+    //     Version::Default,
+    //     &[],
+    //     31,
+    //     true,
+    //     false
+    // );
+
+    // TODO: Missing support for VarArgs
+    // jit!(
+    //     libc_printf_dbg,
+    //     "libc_printf",
+    //     Version::Debug,
+    //     &[],
+    //     31,
+    //     true,
+    //     false
+    // );
+
+    // TODO: Missing support for VarArgs
+    // jit!(
+    //     libc_printf_opt,
+    //     "libc_printf",
+    //     Version::Optimized,
+    //     &[],
+    //     31,
+    //     true,
+    //     false
+    // );
+
+    jit!(
+        list,
+        "list",
+        Version::Default,
+        &[
+            "f", "c", "a1", "f", "c", "b", "c", "a1", "b", "c", "e", "c", "a1", "e", "c", "s",
+            "a1", "s", "a2", "s", "a3", "s", "a4", "c", "a1", "f", "b", "a2", "f", "b", "a3", "f",
+            "b", "c", "p3", "f", "b", "p2", "f", "b", "p1", "f", "b", "c", "a1", "a2", "a3", "a4",
+            "g0", "g1", "g2", "g3", "c", "g0", "g1", "g2", "g3", "a1", "g1", "g2", "g3", "a2",
+            "g2", "g3", "a3", "g3", "c"
+        ],
+        0,
+        true,
+        false
+    );
+
+    jit!(
+        list_dbg,
+        "list",
+        Version::Debug,
+        &[
+            "f", "c", "a1", "f", "c", "b", "c", "a1", "b", "c", "e", "c", "a1", "e", "c", "s",
+            "a1", "s", "a2", "s", "a3", "s", "a4", "c", "a1", "f", "b", "a2", "f", "b", "a3", "f",
+            "b", "c", "p3", "f", "b", "p2", "f", "b", "p1", "f", "b", "c", "a1", "a2", "a3", "a4",
+            "g0", "g1", "g2", "g3", "c", "g0", "g1", "g2", "g3", "a1", "g1", "g2", "g3", "a2",
+            "g2", "g3", "a3", "g3", "c"
+        ],
+        0,
+        true,
+        false
+    );
+
+    jit!(
+        list_opt,
+        "list",
+        Version::Optimized,
+        &[
+            "f", "c", "a1", "f", "c", "b", "c", "a1", "b", "c", "e", "c", "a1", "e", "c", "s",
+            "a1", "s", "a2", "s", "a3", "s", "a4", "c", "a1", "f", "b", "a2", "f", "b", "a3", "f",
+            "b", "c", "p3", "f", "b", "p2", "f", "b", "p1", "f", "b", "c", "a1", "a2", "a3", "a4",
+            "g0", "g1", "g2", "g3", "c", "g0", "g1", "g2", "g3", "a1", "g1", "g2", "g3", "a2",
+            "g2", "g3", "a3", "g3", "c"
+        ],
+        0,
+        true,
+        false
+    );
+
+    // TODO: Missing support for VarArgs
+    // jit!(
+    //     jitty_printf,
+    //     "jitty_printf",
+    //     Version::Default,
+    //     &[],
+    //     0,
+    //     true,
+    //     false
+    // );
+
+    // TODO: Missing support for VarArgs
+    // jit!(
+    //     jitty_printf_dbg,
+    //     "jitty_printf",
+    //     Version::Debug,
+    //     &[],
+    //     0,
+    //     true,
+    //     false
+    // );
+
+    // TODO: Requires support for additional attributes in parser
+    // compile_asm!(jitty_printf_opt, "jitty_printf", Version::Optimized, &[], 0, false);
+
+    jit!(
+        libc_fprintf,
+        "libc_fprintf",
+        Version::Default,
+        &["foo", "bar"],
+        0,
+        true,
+        false
+    );
+
+    jit!(
+        libc_fprintf_dbg,
+        "libc_fprintf",
+        Version::Debug,
+        &["foo", "bar"],
+        0,
+        true,
+        false
+    );
+
+    jit!(
+        libc_fprintf_opt,
+        "libc_fprintf",
+        Version::Optimized,
+        &["foo", "bar"],
+        0,
+        true,
+        false
+    );
 
     // XXX: Really slow with interpreter
     // jit!(
     //     jitty_ticketlock,
     //     "jitty_ticketlock",
-    //     None,
+    // Version::Default,
     //     &[],
     //     156,
     //     true,
@@ -2636,7 +3298,7 @@ mod interpreter_only {
     // jit!(
     //     jitty_ticketlock_dbg,
     //     "jitty_ticketlock",
-    //     Some("dbg"),
+    //     Version::Debug,
     //     &[],
     //     156,
     //     true,
@@ -2647,7 +3309,7 @@ mod interpreter_only {
     // jit!(
     //     jitty_ticketlock_opt,
     //     "jitty_ticketlock",
-    //     Some("opt"),
+    //     Version::Optimized,
     //     &[],
     //     156,
     //     true,
@@ -2658,7 +3320,7 @@ mod interpreter_only {
     // jit!(
     //     var_args_stack_alignment,
     //     "var_args_stack_alignment",
-    //     None,
+    // Version::Default,
     //     &[],
     //     0,
     //     true,
@@ -2669,7 +3331,7 @@ mod interpreter_only {
     // jit!(
     //     var_args_stack_alignment_dbg,
     //     "var_args_stack_alignment",
-    //     Some("dbg"),
+    //     Version::Debug,
     //     &[],
     //     0,
     //     true,
@@ -2680,19 +3342,27 @@ mod interpreter_only {
     // jit!(
     //     var_args_stack_alignment_opt,
     //     "var_args_stack_alignment",
-    //     Some("opt"),
+    //     Version::Optimized,
     //     &[],
     //     0,
     //     true,
     //     false
     // );
 
-    jit!(main_assert, "main_assert", None, &["42"], 42, true, false);
+    jit!(
+        main_assert,
+        "main_assert",
+        Version::Default,
+        &["42"],
+        42,
+        true,
+        false
+    );
 
     jit!(
         main_assert_dbg,
         "main_assert",
-        Some("dbg"),
+        Version::Debug,
         &["42"],
         42,
         true,
@@ -2702,7 +3372,7 @@ mod interpreter_only {
     jit!(
         main_assert_opt,
         "main_assert",
-        Some("opt"),
+        Version::Optimized,
         &["42"],
         42,
         true,
@@ -2712,7 +3382,7 @@ mod interpreter_only {
     jit!(
         main_callbacks_0,
         "main_callbacks",
-        None,
+        Version::Default,
         &[],
         4,
         true,
@@ -2722,7 +3392,7 @@ mod interpreter_only {
     jit!(
         main_callbacks_dbg_0,
         "main_callbacks",
-        Some("dbg"),
+        Version::Debug,
         &[],
         4,
         true,
@@ -2732,7 +3402,7 @@ mod interpreter_only {
     jit!(
         main_callbacks_opt_0,
         "main_callbacks",
-        Some("opt"),
+        Version::Optimized,
         &[],
         4,
         true,
@@ -2742,7 +3412,7 @@ mod interpreter_only {
     jit!(
         main_callbacks_1,
         "main_callbacks",
-        None,
+        Version::Default,
         &["foo"],
         9,
         true,
@@ -2752,7 +3422,7 @@ mod interpreter_only {
     jit!(
         main_callbacks_dbg_1,
         "main_callbacks",
-        Some("dbg"),
+        Version::Debug,
         &["foo"],
         9,
         true,
@@ -2762,7 +3432,7 @@ mod interpreter_only {
     jit!(
         main_callbacks_opt_1,
         "main_callbacks",
-        Some("opt"),
+        Version::Optimized,
         &["foo"],
         9,
         true,
@@ -2773,7 +3443,7 @@ mod interpreter_only {
     // jit!(
     //     main_128_byte_reg,
     //     "main_128_byte_reg",
-    //     None,
+    // Version::Default,
     //     &[],
     //     66,
     //     true,
@@ -2784,7 +3454,7 @@ mod interpreter_only {
     // jit!(
     //     main_128_byte_reg_dbg,
     //     "main_128_byte_reg",
-    //     Some("dbg"),
+    //     Version::Debug,
     //     &[],
     //     66,
     //     true,
@@ -2792,12 +3462,12 @@ mod interpreter_only {
     // );
 
     // TODO: Requires support for aggregated constants in parser
-    // jit!(main_128_byte_reg_opt, "main_128_byte_reg", Some("opt"), &[], 66, true, false);
+    // jit!(main_128_byte_reg_opt, "main_128_byte_reg", Version::Optimized, &[], 66, true, false);
 
     jit!(
         intrinsic_memset,
         "intrinsic_memset",
-        None,
+        Version::Default,
         &["foo"],
         10,
         true,
@@ -2807,7 +3477,7 @@ mod interpreter_only {
     jit!(
         intrinsic_memset_dbg,
         "intrinsic_memset",
-        Some("dbg"),
+        Version::Debug,
         &["foo"],
         10,
         true,
@@ -2817,7 +3487,7 @@ mod interpreter_only {
     jit!(
         intrinsic_memset_opt,
         "intrinsic_memset",
-        Some("opt"),
+        Version::Optimized,
         &["foo"],
         10,
         true,
@@ -2825,16 +3495,16 @@ mod interpreter_only {
     );
 
     // TODO: Requires redirecting stdout/stderr
-    // jit!(atomic_fn, "atomic_fn", None, &["foo"], 0, true, false);
+    // jit!(atomic_fn, "atomic_fn", Version::Default, &["foo"], 0, true, false);
     //
-    // jit!(atomic_fn_dbg, "atomic_fn", Some("dbg"), &["foo"], 0, true, false);
+    // jit!(atomic_fn_dbg, "atomic_fn", Version::Debug, &["foo"], 0, true, false);
     //
-    // jit!(atomic_fn_opt, "atomic_fn", Some("opt"), &["foo"], 0, true, false);
+    // jit!(atomic_fn_opt, "atomic_fn", Version::Optimized, &["foo"], 0, true, false);
 
     jit!(
         main_int_ptr_casts,
         "main_int_ptr_casts",
-        None,
+        Version::Default,
         &["42"],
         2,
         true,
@@ -2844,7 +3514,7 @@ mod interpreter_only {
     jit!(
         main_int_ptr_casts_dbg,
         "main_int_ptr_casts",
-        Some("dbg"),
+        Version::Debug,
         &["42"],
         2,
         true,
@@ -2854,19 +3524,27 @@ mod interpreter_only {
     jit!(
         main_int_ptr_casts_opt,
         "main_int_ptr_casts",
-        Some("opt"),
+        Version::Optimized,
         &["42"],
         2,
         true,
         false
     );
 
-    jit!(atomic_add_sub, "atomic_add_sub", None, &[], 4, true, false);
+    jit!(
+        atomic_add_sub,
+        "atomic_add_sub",
+        Version::Default,
+        &[],
+        4,
+        true,
+        false
+    );
 
     jit!(
         atomic_add_sub_dbg,
         "atomic_add_sub",
-        Some("dbg"),
+        Version::Debug,
         &[],
         4,
         true,
@@ -2876,31 +3554,47 @@ mod interpreter_only {
     jit!(
         atomic_add_sub_opt,
         "atomic_add_sub",
-        Some("opt"),
+        Version::Optimized,
         &[],
         4,
         true,
         false
     );
 
-    jit!(atomic_or, "atomic_or", None, &[], 127, true, false);
-
     jit!(
-        atomic_or_dbg,
+        atomic_or,
         "atomic_or",
-        Some("dbg"),
+        Version::Default,
         &[],
         127,
         true,
         false
     );
 
-    jit!(atomic_and, "atomic_and", None, &[], 128, true, false);
+    jit!(
+        atomic_or_dbg,
+        "atomic_or",
+        Version::Debug,
+        &[],
+        127,
+        true,
+        false
+    );
+
+    jit!(
+        atomic_and,
+        "atomic_and",
+        Version::Default,
+        &[],
+        128,
+        true,
+        false
+    );
 
     jit!(
         atomic_and_dbg,
         "atomic_and",
-        Some("dbg"),
+        Version::Debug,
         &[],
         128,
         true,
@@ -2910,7 +3604,7 @@ mod interpreter_only {
     jit!(
         main_ptr_constants,
         "main_ptr_constants",
-        None,
+        Version::Default,
         &[],
         0,
         true,
@@ -2920,7 +3614,7 @@ mod interpreter_only {
     jit!(
         main_ptr_constants_dbg,
         "main_ptr_constants",
-        Some("dbg"),
+        Version::Debug,
         &[],
         0,
         true,
@@ -2930,7 +3624,7 @@ mod interpreter_only {
     jit!(
         main_ptr_constants_opt,
         "main_ptr_constants",
-        Some("opt"),
+        Version::Optimized,
         &[],
         0,
         true,
@@ -2940,7 +3634,7 @@ mod interpreter_only {
     jit!(
         main_nested_call,
         "main_nested_call",
-        None::<&str>,
+        Version::Default,
         &[],
         5,
         true,
@@ -2950,7 +3644,7 @@ mod interpreter_only {
     jit!(
         main_nested_call_dbg,
         "main_nested_call",
-        Some("dbg"),
+        Version::Debug,
         &[],
         5,
         true,
@@ -2960,7 +3654,7 @@ mod interpreter_only {
     jit!(
         main_nested_call_opt,
         "main_nested_call",
-        Some("opt"),
+        Version::Optimized,
         &[],
         5,
         true,
@@ -2971,7 +3665,7 @@ mod interpreter_only {
     // jit!(
     //     jitty_struct_thread,
     //     "jitty_struct_thread",
-    //     None::<&str>,
+    //     Version::Default,
     //     &["foo"],
     //     0,
     //     true,
@@ -2982,7 +3676,7 @@ mod interpreter_only {
     // jit!(
     //     jitty_struct_thread_dbg,
     //     "jitty_struct_thread",
-    //     Some("dbg"),
+    //     Version::Debug,
     //     &["foo"],
     //     0,
     //     true,
@@ -2993,7 +3687,7 @@ mod interpreter_only {
     // jit!(
     //     jitty_struct_thread_opt,
     //     "jitty_struct_thread",
-    //     Some("opt"),
+    //     Version::Optimized,
     //     &["foo"],
     //     0,
     //     true,
@@ -3003,7 +3697,7 @@ mod interpreter_only {
     jit!(
         jitty_proc_fs_lookup,
         "jitty_proc_fs_lookup",
-        None::<&str>,
+        Version::Default,
         &[],
         0,
         true,
@@ -3013,7 +3707,7 @@ mod interpreter_only {
     jit!(
         jitty_proc_fs_lookup_dbg,
         "jitty_proc_fs_lookup",
-        Some("dbg"),
+        Version::Debug,
         &[],
         0,
         true,
@@ -3023,7 +3717,7 @@ mod interpreter_only {
     jit!(
         jitty_proc_fs_lookup_opt,
         "jitty_proc_fs_lookup",
-        Some("opt"),
+        Version::Optimized,
         &[],
         0,
         true,
@@ -3034,7 +3728,7 @@ mod interpreter_only {
     // jit!(
     //     intrinsic_returnaddress,
     //     "intrinsic_returnaddress",
-    //     None::<&str>,
+    //     Version::Default,
     //     &[],
     //     0,
     //     true,
@@ -3045,7 +3739,7 @@ mod interpreter_only {
     // jit!(
     //     intrinsic_returnaddress_dbg,
     //     "intrinsic_returnaddress",
-    //     Some("dbg"),
+    //     Version::Debug,
     //     &[],
     //     0,
     //     true,
@@ -3056,7 +3750,7 @@ mod interpreter_only {
     // jit!(
     //     intrinsic_returnaddress_opt,
     //     "intrinsic_returnaddress",
-    //     Some("opt"),
+    //     Version::Optimized,
     //     &[],
     //     0,
     //     true,
@@ -3067,7 +3761,7 @@ mod interpreter_only {
     // jit!(
     //     intrinsic_clz,
     //     "intrinsic_clz",
-    //     None::<&str>,
+    //     Version::Default,
     //     &[],
     //     0,
     //     true,
@@ -3078,7 +3772,7 @@ mod interpreter_only {
     // jit!(
     //     intrinsic_clz_dbg,
     //     "intrinsic_clz",
-    //     Some("dbg"),
+    //     Version::Debug,
     //     &[],
     //     0,
     //     true,
@@ -3089,7 +3783,7 @@ mod interpreter_only {
     // jit!(
     //     intrinsic_clz_opt,
     //     "intrinsic_clz",
-    //     Some("opt"),
+    //     Version::Optimized,
     //     &[],
     //     0,
     //     true,
@@ -3100,7 +3794,7 @@ mod interpreter_only {
     // jit!(
     //     intrinsic_ffs,
     //     "intrinsic_ffs",
-    //     None::<&str>,
+    //     Version::Default,
     //     &[],
     //     0,
     //     true,
@@ -3111,7 +3805,7 @@ mod interpreter_only {
     // jit!(
     //     intrinsic_ffs_dbg,
     //     "intrinsic_ffs",
-    //     Some("dbg"),
+    //     Version::Debug,
     //     &[],
     //     0,
     //     true,
@@ -3122,19 +3816,27 @@ mod interpreter_only {
     // jit!(
     //     intrinsic_ffs_opt,
     //     "intrinsic_ffs",
-    //     Some("opt"),
+    //     Version::Optimized,
     //     &[],
     //     0,
     //     true,
     //     false
     // );
 
-    jit!(atomic_fence, "atomic_fence", None, &["foo"], 0, true, false);
+    jit!(
+        atomic_fence,
+        "atomic_fence",
+        Version::Default,
+        &["foo"],
+        0,
+        true,
+        false
+    );
 
     jit!(
         atomic_fence_dbg,
         "atomic_fence",
-        Some("dbg"),
+        Version::Debug,
         &["foo"],
         0,
         true,
@@ -3144,7 +3846,7 @@ mod interpreter_only {
     jit!(
         atomic_fence_opt,
         "atomic_fence",
-        Some("opt"),
+        Version::Optimized,
         &["foo"],
         0,
         true,
@@ -3155,7 +3857,7 @@ mod interpreter_only {
     // jit!(
     //     tacle_adpcm_dec,
     //     "tacle_adpcm_dec",
-    //     None::<&str>,
+    //     Version::Default,
     //     &[],
     //     0,
     //     true,
@@ -3166,7 +3868,7 @@ mod interpreter_only {
     // jit!(
     //     tacle_adpcm_enc,
     //     "tacle_adpcm_enc",
-    //     None::<&str>,
+    //     Version::Default,
     //     &[],
     //     0,
     //     true,
@@ -3177,7 +3879,7 @@ mod interpreter_only {
     // jit!(
     //     tacle_ammunition,
     //     "tacle_ammunition",
-    //     None::<&str>,
+    //     Version::Default,
     //     &[],
     //     0,
     //     true,
@@ -3188,7 +3890,7 @@ mod interpreter_only {
     // jit!(
     //     tacle_anagram,
     //     "tacle_anagram",
-    //     None::<&str>,
+    //     Version::Default,
     //     &[],
     //     0,
     //     true,
@@ -3199,7 +3901,7 @@ mod interpreter_only {
     // jit!(
     //     tacle_cjpeg_transupp,
     //     "tacle_cjpeg_transupp",
-    //     None::<&str>,
+    //     Version::Default,
     //     &[],
     //     0,
     //     true,
@@ -3210,7 +3912,7 @@ mod interpreter_only {
     // jit!(
     //     tacle_g723_enc,
     //     "tacle_g723_enc",
-    //     None::<&str>,
+    //     Version::Default,
     //     &[],
     //     0,
     //     true,
@@ -3221,7 +3923,7 @@ mod interpreter_only {
     // jit!(
     //     tacle_gsm_enc,
     //     "tacle_gsm_enc",
-    //     None::<&str>,
+    //     Version::Default,
     //     &[],
     //     0,
     //     true,
@@ -3232,7 +3934,7 @@ mod interpreter_only {
     // jit!(
     //     tacle_gsm_dec,
     //     "tacle_gsm_dec",
-    //     None::<&str>,
+    //     Version::Default,
     //     &[],
     //     0,
     //     true,
@@ -3243,7 +3945,7 @@ mod interpreter_only {
     // jit!(
     //     tacle_cjpeg_wrbmp,
     //     "tacle_cjpeg_wrbmp",
-    //     None::<&str>,
+    //     Version::Default,
     //     &[],
     //     0,
     //     true,
@@ -3254,7 +3956,7 @@ mod interpreter_only {
     // jit!(
     //     tacle_dijkstra,
     //     "tacle_dijkstra",
-    //     None::<&str>,
+    //     Version::Default,
     //     &[],
     //     0,
     //     true,
@@ -3265,7 +3967,7 @@ mod interpreter_only {
     // jit!(
     //     tacle_huff_dec,
     //     "tacle_huff_dec",
-    //     None::<&str>,
+    //     Version::Default,
     //     &[],
     //     0,
     //     true,
@@ -3276,7 +3978,7 @@ mod interpreter_only {
     // jit!(
     //     tacle_huff_enc,
     //     "tacle_huff_enc",
-    //     None::<&str>,
+    //     Version::Default,
     //     &[],
     //     0,
     //     true,
@@ -3287,7 +3989,7 @@ mod interpreter_only {
     // jit!(
     //     tacle_petrinet,
     //     "tacle_petrinet",
-    //     None::<&str>,
+    //     Version::Default,
     //     &[],
     //     0,
     //     true,
@@ -3298,7 +4000,7 @@ mod interpreter_only {
     // jit!(
     //     tacle_statemate,
     //     "tacle_statemate",
-    //     None::<&str>,
+    //     Version::Default,
     //     &[],
     //     0,
     //     true,
@@ -3306,18 +4008,26 @@ mod interpreter_only {
     // );
 
     // TODO: Requires redirecting stdout/stderr
-    // jit!(static_call, "static_call", None::<&str>, &[], 0, true, false);
+    // jit!(static_call, "static_call", Version::Default, &[], 0, true, false);
 }
 
 mod static_call {
     use super::*;
 
-    jit!(main_return_42, "main_return_42", None, &[], 42, false, true);
+    jit!(
+        main_return_42,
+        "main_return_42",
+        Version::Default,
+        &[],
+        42,
+        false,
+        true
+    );
 
     jit!(
         main_return_42_dbg,
         "main_return_42",
-        Some("dbg"),
+        Version::Debug,
         &[],
         42,
         false,
@@ -3327,19 +4037,27 @@ mod static_call {
     jit!(
         main_return_42_opt,
         "main_return_42",
-        Some("opt"),
+        Version::Optimized,
         &[],
         42,
         false,
         true
     );
 
-    jit!(main_for_loop, "main_for_loop", None, &[], 8, false, true);
+    jit!(
+        main_for_loop,
+        "main_for_loop",
+        Version::Default,
+        &[],
+        8,
+        false,
+        true
+    );
 
     jit!(
         main_for_loop_dbg,
         "main_for_loop",
-        Some("dbg"),
+        Version::Debug,
         &[],
         8,
         false,
@@ -3349,19 +4067,27 @@ mod static_call {
     jit!(
         main_for_loop_opt,
         "main_for_loop",
-        Some("opt"),
+        Version::Optimized,
         &[],
         8,
         false,
         true
     );
 
-    jit!(main_if_else_0, "main_if_else", None, &[], 1, false, true);
+    jit!(
+        main_if_else_0,
+        "main_if_else",
+        Version::Default,
+        &[],
+        1,
+        false,
+        true
+    );
 
     jit!(
         main_if_else_dbg_0,
         "main_if_else",
-        Some("dbg"),
+        Version::Debug,
         &[],
         1,
         false,
@@ -3371,7 +4097,7 @@ mod static_call {
     jit!(
         main_if_else_opt_0,
         "main_if_else",
-        Some("opt"),
+        Version::Optimized,
         &[],
         1,
         false,
@@ -3381,7 +4107,7 @@ mod static_call {
     jit!(
         main_if_else_1,
         "main_if_else",
-        None,
+        Version::Default,
         &["foo"],
         2,
         false,
@@ -3391,7 +4117,7 @@ mod static_call {
     jit!(
         main_if_else_dbg_1,
         "main_if_else",
-        Some("dbg"),
+        Version::Debug,
         &["foo"],
         2,
         false,
@@ -3401,7 +4127,7 @@ mod static_call {
     jit!(
         main_if_else_opt_1,
         "main_if_else",
-        Some("opt"),
+        Version::Optimized,
         &["foo"],
         2,
         false,
@@ -3411,7 +4137,7 @@ mod static_call {
     jit!(
         main_if_else_2,
         "main_if_else",
-        None,
+        Version::Default,
         &["foo", "bar"],
         2,
         false,
@@ -3421,7 +4147,7 @@ mod static_call {
     jit!(
         main_if_else_dbg_2,
         "main_if_else",
-        Some("dbg"),
+        Version::Debug,
         &["foo", "bar"],
         2,
         false,
@@ -3431,19 +4157,27 @@ mod static_call {
     jit!(
         main_if_else_opt_2,
         "main_if_else",
-        Some("opt"),
+        Version::Optimized,
         &["foo", "bar"],
         2,
         false,
         true
     );
 
-    jit!(main_switch_0, "main_switch", None, &[], 42, false, true);
+    jit!(
+        main_switch_0,
+        "main_switch",
+        Version::Default,
+        &[],
+        42,
+        false,
+        true
+    );
 
     jit!(
         main_switch_dbg_0,
         "main_switch",
-        Some("dbg"),
+        Version::Debug,
         &[],
         42,
         false,
@@ -3453,7 +4187,7 @@ mod static_call {
     jit!(
         main_switch_opt_0,
         "main_switch",
-        Some("opt"),
+        Version::Optimized,
         &[],
         42,
         false,
@@ -3463,7 +4197,7 @@ mod static_call {
     jit!(
         main_switch_1,
         "main_switch",
-        None,
+        Version::Default,
         &["foo"],
         64,
         false,
@@ -3473,7 +4207,7 @@ mod static_call {
     jit!(
         main_switch_dbg_1,
         "main_switch",
-        Some("dbg"),
+        Version::Debug,
         &["foo"],
         64,
         false,
@@ -3483,23 +4217,47 @@ mod static_call {
     jit!(
         main_switch_opt_1,
         "main_switch",
-        Some("opt"),
+        Version::Optimized,
         &["foo"],
         64,
         false,
         true
     );
 
-    jit!(main_call, "main_call", None, &[], 3, false, true);
+    jit!(
+        main_call,
+        "main_call",
+        Version::Default,
+        &[],
+        3,
+        false,
+        true
+    );
 
-    jit!(main_call_dbg, "main_call", Some("dbg"), &[], 3, false, true);
+    jit!(
+        main_call_dbg,
+        "main_call",
+        Version::Debug,
+        &[],
+        3,
+        false,
+        true
+    );
 
-    jit!(main_call_opt, "main_call", Some("opt"), &[], 3, false, true);
+    jit!(
+        main_call_opt,
+        "main_call",
+        Version::Optimized,
+        &[],
+        3,
+        false,
+        true
+    );
 
     jit!(
         main_return_argc_0,
         "main_return_argc",
-        None,
+        Version::Default,
         &[],
         1,
         false,
@@ -3509,7 +4267,7 @@ mod static_call {
     jit!(
         main_return_argc_dbg_0,
         "main_return_argc",
-        Some("dbg"),
+        Version::Debug,
         &[],
         1,
         false,
@@ -3519,7 +4277,7 @@ mod static_call {
     jit!(
         main_return_argc_opt_0,
         "main_return_argc",
-        Some("opt"),
+        Version::Optimized,
         &[],
         1,
         false,
@@ -3529,7 +4287,7 @@ mod static_call {
     jit!(
         main_return_argc_1,
         "main_return_argc",
-        None,
+        Version::Default,
         &["foo", "bar"],
         3,
         false,
@@ -3539,7 +4297,7 @@ mod static_call {
     jit!(
         main_return_argc_dbg_1,
         "main_return_argc",
-        Some("dbg"),
+        Version::Debug,
         &["foo", "bar"],
         3,
         false,
@@ -3549,19 +4307,27 @@ mod static_call {
     jit!(
         main_return_argc_opt_1,
         "main_return_argc",
-        Some("opt"),
+        Version::Optimized,
         &["foo", "bar"],
         3,
         false,
         true
     );
 
-    jit!(main_add, "main_add", None, &["foo", "bar"], 6, false, true);
+    jit!(
+        main_add,
+        "main_add",
+        Version::Default,
+        &["foo", "bar"],
+        6,
+        false,
+        true
+    );
 
     jit!(
         main_add_dbg,
         "main_add",
-        Some("dbg"),
+        Version::Debug,
         &["foo", "bar"],
         6,
         false,
@@ -3571,19 +4337,27 @@ mod static_call {
     jit!(
         main_add_opt,
         "main_add",
-        Some("opt"),
+        Version::Optimized,
         &["foo", "bar"],
         6,
         false,
         true
     );
 
-    jit!(main_sub, "main_sub", None, &["foo", "bar"], 78, false, true);
+    jit!(
+        main_sub,
+        "main_sub",
+        Version::Default,
+        &["foo", "bar"],
+        78,
+        false,
+        true
+    );
 
     jit!(
         main_sub_dbg,
         "main_sub",
-        Some("dbg"),
+        Version::Debug,
         &["foo", "bar"],
         78,
         false,
@@ -3593,7 +4367,7 @@ mod static_call {
     jit!(
         main_sub_opt,
         "main_sub",
-        Some("opt"),
+        Version::Optimized,
         &["foo", "bar"],
         78,
         false,
@@ -3603,7 +4377,7 @@ mod static_call {
     jit!(
         main_mul,
         "main_mul",
-        None,
+        Version::Default,
         &["foo", "bar"],
         189,
         false,
@@ -3613,7 +4387,7 @@ mod static_call {
     jit!(
         main_mul_dbg,
         "main_mul",
-        Some("dbg"),
+        Version::Debug,
         &["foo", "bar"],
         189,
         false,
@@ -3623,19 +4397,27 @@ mod static_call {
     jit!(
         main_mul_opt,
         "main_mul",
-        Some("opt"),
+        Version::Optimized,
         &["foo", "bar"],
         189,
         false,
         true
     );
 
-    jit!(main_or, "main_or", None, &["foo"], 11, false, true);
+    jit!(
+        main_or,
+        "main_or",
+        Version::Default,
+        &["foo"],
+        11,
+        false,
+        true
+    );
 
     jit!(
         main_or_dbg,
         "main_or",
-        Some("dbg"),
+        Version::Debug,
         &["foo"],
         11,
         false,
@@ -3645,19 +4427,27 @@ mod static_call {
     jit!(
         main_or_opt,
         "main_or",
-        Some("opt"),
+        Version::Optimized,
         &["foo"],
         11,
         false,
         true
     );
 
-    jit!(main_xor, "main_xor", None, &["foo"], 11, false, true);
+    jit!(
+        main_xor,
+        "main_xor",
+        Version::Default,
+        &["foo"],
+        11,
+        false,
+        true
+    );
 
     jit!(
         main_xor_dbg,
         "main_xor",
-        Some("dbg"),
+        Version::Debug,
         &["foo"],
         11,
         false,
@@ -3667,19 +4457,27 @@ mod static_call {
     jit!(
         main_xor_opt,
         "main_xor",
-        Some("opt"),
+        Version::Optimized,
         &["foo"],
         11,
         false,
         true
     );
 
-    jit!(main_array, "main_array", None, &["foo"], 3, false, true);
+    jit!(
+        main_array,
+        "main_array",
+        Version::Default,
+        &["foo"],
+        3,
+        false,
+        true
+    );
 
     jit!(
         main_array_dbg,
         "main_array",
-        Some("dbg"),
+        Version::Debug,
         &["foo"],
         3,
         false,
@@ -3689,19 +4487,27 @@ mod static_call {
     jit!(
         main_array_opt,
         "main_array",
-        Some("opt"),
+        Version::Optimized,
         &["foo"],
         3,
         false,
         true
     );
 
-    jit!(main_struct, "main_struct", None, &["foo"], 74, false, true);
+    jit!(
+        main_struct,
+        "main_struct",
+        Version::Default,
+        &["foo"],
+        74,
+        false,
+        true
+    );
 
     jit!(
         main_struct_dbg,
         "main_struct",
-        Some("dbg"),
+        Version::Debug,
         &["foo"],
         74,
         false,
@@ -3711,19 +4517,27 @@ mod static_call {
     jit!(
         main_struct_opt,
         "main_struct",
-        Some("opt"),
+        Version::Optimized,
         &["foo"],
         74,
         false,
         true
     );
 
-    jit!(main_trunc, "main_trunc", None, &["foo"], 0xc2, false, true);
+    jit!(
+        main_trunc,
+        "main_trunc",
+        Version::Default,
+        &["foo"],
+        0xc2,
+        false,
+        true
+    );
 
     jit!(
         main_trunc_dbg,
         "main_trunc",
-        Some("dbg"),
+        Version::Debug,
         &["foo"],
         0xc2,
         false,
@@ -3733,7 +4547,7 @@ mod static_call {
     jit!(
         main_trunc_opt,
         "main_trunc",
-        Some("opt"),
+        Version::Optimized,
         &["foo"],
         0xc2,
         false,
@@ -3743,7 +4557,7 @@ mod static_call {
     jit!(
         main_fibonacci,
         "main_fibonacci",
-        None,
+        Version::Default,
         &["foo"],
         55,
         false,
@@ -3753,7 +4567,7 @@ mod static_call {
     jit!(
         main_fibonacci_dbg,
         "main_fibonacci",
-        Some("dbg"),
+        Version::Debug,
         &["foo"],
         55,
         false,
@@ -3763,7 +4577,7 @@ mod static_call {
     jit!(
         main_fibonacci_opt,
         "main_fibonacci",
-        Some("opt"),
+        Version::Optimized,
         &["foo"],
         55,
         false,
@@ -3773,7 +4587,7 @@ mod static_call {
     jit!(
         main_global_var,
         "main_global_var",
-        None,
+        Version::Default,
         &["foo"],
         42,
         false,
@@ -3783,7 +4597,7 @@ mod static_call {
     jit!(
         main_global_var_dbg,
         "main_global_var",
-        Some("dbg"),
+        Version::Debug,
         &["foo"],
         42,
         false,
@@ -3793,7 +4607,7 @@ mod static_call {
     jit!(
         main_global_var_opt,
         "main_global_var",
-        Some("opt"),
+        Version::Optimized,
         &["foo"],
         42,
         false,
@@ -3803,7 +4617,7 @@ mod static_call {
     jit!(
         main_global_var_array,
         "main_global_var_array",
-        None,
+        Version::Default,
         &["foo"],
         3,
         false,
@@ -3813,7 +4627,7 @@ mod static_call {
     jit!(
         main_global_var_array_dbg,
         "main_global_var_array",
-        Some("dbg"),
+        Version::Debug,
         &["foo"],
         3,
         false,
@@ -3823,7 +4637,7 @@ mod static_call {
     jit!(
         main_global_var_array_opt,
         "main_global_var_array",
-        Some("opt"),
+        Version::Optimized,
         &["foo"],
         3,
         false,
@@ -3833,7 +4647,7 @@ mod static_call {
     jit!(
         main_global_var_struct,
         "main_global_var_struct",
-        None,
+        Version::Default,
         &["foo"],
         6,
         false,
@@ -3843,7 +4657,7 @@ mod static_call {
     jit!(
         main_global_var_struct_dbg,
         "main_global_var_struct",
-        Some("dbg"),
+        Version::Debug,
         &["foo"],
         6,
         false,
@@ -3853,19 +4667,27 @@ mod static_call {
     jit!(
         main_global_var_struct_opt,
         "main_global_var_struct",
-        Some("opt"),
+        Version::Optimized,
         &["foo"],
         6,
         false,
         true
     );
 
-    jit!(main_fn_ptr, "main_fn_ptr", None, &["foo"], 42, false, true);
+    jit!(
+        main_fn_ptr,
+        "main_fn_ptr",
+        Version::Default,
+        &["foo"],
+        42,
+        false,
+        true
+    );
 
     jit!(
         main_fn_ptr_dbg,
         "main_fn_ptr",
-        Some("dbg"),
+        Version::Debug,
         &["foo"],
         42,
         false,
@@ -3875,7 +4697,7 @@ mod static_call {
     jit!(
         main_fn_ptr_opt,
         "main_fn_ptr",
-        Some("opt"),
+        Version::Optimized,
         &["foo"],
         42,
         false,
@@ -3885,7 +4707,7 @@ mod static_call {
     jit!(
         intrinsic_memcpy,
         "intrinsic_memcpy",
-        None,
+        Version::Default,
         &["foo"],
         55,
         false,
@@ -3895,7 +4717,7 @@ mod static_call {
     jit!(
         intrinsic_memcpy_dbg,
         "intrinsic_memcpy",
-        Some("dbg"),
+        Version::Debug,
         &["foo"],
         55,
         false,
@@ -3905,7 +4727,7 @@ mod static_call {
     jit!(
         intrinsic_memcpy_opt,
         "intrinsic_memcpy",
-        Some("opt"),
+        Version::Optimized,
         &["foo"],
         55,
         false,
@@ -3915,7 +4737,7 @@ mod static_call {
     jit!(
         bubble_sort_generic,
         "bubble_sort_generic",
-        None,
+        Version::Default,
         &["foo"],
         3,
         false,
@@ -3925,7 +4747,7 @@ mod static_call {
     jit!(
         bubble_sort_generic_dbg,
         "bubble_sort_generic",
-        Some("dbg"),
+        Version::Debug,
         &["foo"],
         3,
         false,
@@ -3935,19 +4757,27 @@ mod static_call {
     jit!(
         bubble_sort_generic_opt,
         "bubble_sort_generic",
-        Some("opt"),
+        Version::Optimized,
         &["foo"],
         3,
         false,
         true
     );
 
-    jit!(main_strlen, "main_strlen", None, &["foo"], 3, false, true);
+    jit!(
+        main_strlen,
+        "main_strlen",
+        Version::Default,
+        &["foo"],
+        3,
+        false,
+        true
+    );
 
     jit!(
         main_strlen_dbg,
         "main_strlen",
-        Some("dbg"),
+        Version::Debug,
         &["foo"],
         3,
         false,
@@ -3957,7 +4787,7 @@ mod static_call {
     jit!(
         main_strlen_opt,
         "main_strlen",
-        Some("opt"),
+        Version::Optimized,
         &["foo"],
         3,
         false,
@@ -3967,7 +4797,7 @@ mod static_call {
     jit!(
         main_strlen_extended,
         "main_strlen_extended",
-        None,
+        Version::Default,
         &["foo", "bar", "baz"],
         9,
         false,
@@ -3977,7 +4807,7 @@ mod static_call {
     jit!(
         main_strlen_extended_dbg,
         "main_strlen_extended",
-        Some("dbg"),
+        Version::Debug,
         &["foo", "bar", "baz"],
         9,
         false,
@@ -3987,19 +4817,27 @@ mod static_call {
     jit!(
         main_strlen_extended_opt,
         "main_strlen_extended",
-        Some("opt"),
+        Version::Optimized,
         &["foo", "bar", "baz"],
         9,
         false,
         true
     );
 
-    jit!(main_strcmp_0, "main_strcmp", None, &[], 254, false, true);
+    jit!(
+        main_strcmp_0,
+        "main_strcmp",
+        Version::Default,
+        &[],
+        254,
+        false,
+        true
+    );
 
     jit!(
         main_strcmp_0_dbg,
         "main_strcmp",
-        Some("dbg"),
+        Version::Debug,
         &[],
         254,
         false,
@@ -4009,7 +4847,7 @@ mod static_call {
     jit!(
         main_strcmp_0_opt,
         "main_strcmp",
-        Some("opt"),
+        Version::Optimized,
         &[],
         254,
         false,
@@ -4019,7 +4857,7 @@ mod static_call {
     jit!(
         main_strcmp_1,
         "main_strcmp",
-        None,
+        Version::Default,
         &["123", "321"],
         255,
         false,
@@ -4029,7 +4867,7 @@ mod static_call {
     jit!(
         main_strcmp_1_dbg,
         "main_strcmp",
-        Some("dbg"),
+        Version::Debug,
         &["123", "321"],
         255,
         false,
@@ -4039,7 +4877,7 @@ mod static_call {
     jit!(
         main_strcmp_1_opt,
         "main_strcmp",
-        Some("opt"),
+        Version::Optimized,
         &["123", "321"],
         255,
         false,
@@ -4049,7 +4887,7 @@ mod static_call {
     jit!(
         main_strcmp_2,
         "main_strcmp",
-        None,
+        Version::Default,
         &["321", "123"],
         1,
         false,
@@ -4059,7 +4897,7 @@ mod static_call {
     jit!(
         main_strcmp_2_dbg,
         "main_strcmp",
-        Some("dbg"),
+        Version::Debug,
         &["321", "123"],
         1,
         false,
@@ -4069,7 +4907,7 @@ mod static_call {
     jit!(
         main_strcmp_2_opt,
         "main_strcmp",
-        Some("opt"),
+        Version::Optimized,
         &["321", "123"],
         1,
         false,
@@ -4079,7 +4917,7 @@ mod static_call {
     jit!(
         main_strcmp_3,
         "main_strcmp",
-        None,
+        Version::Default,
         &["123", "123"],
         0,
         false,
@@ -4089,7 +4927,7 @@ mod static_call {
     jit!(
         main_strcmp_3_dbg,
         "main_strcmp",
-        Some("dbg"),
+        Version::Debug,
         &["123", "123"],
         0,
         false,
@@ -4099,35 +4937,67 @@ mod static_call {
     jit!(
         main_strcmp_3_opt,
         "main_strcmp",
-        Some("opt"),
+        Version::Optimized,
         &["123", "123"],
         0,
         false,
         true
     );
 
-    jit!(atoi_0, "atoi", None, &["0"], 0, false, true);
+    jit!(atoi_0, "atoi", Version::Default, &["0"], 0, false, true);
 
-    jit!(atoi_0_dbg, "atoi", Some("dbg"), &["0"], 0, false, true);
+    jit!(atoi_0_dbg, "atoi", Version::Debug, &["0"], 0, false, true);
 
-    jit!(atoi_0_opt, "atoi", Some("opt"), &["0"], 0, false, true);
+    jit!(
+        atoi_0_opt,
+        "atoi",
+        Version::Optimized,
+        &["0"],
+        0,
+        false,
+        true
+    );
 
-    jit!(atoi_1, "atoi", None, &["42"], 42, false, true);
+    jit!(atoi_1, "atoi", Version::Default, &["42"], 42, false, true);
 
-    jit!(atoi_1_dbg, "atoi", Some("dbg"), &["42"], 42, false, true);
+    jit!(atoi_1_dbg, "atoi", Version::Debug, &["42"], 42, false, true);
 
-    jit!(atoi_1_opt, "atoi", Some("opt"), &["42"], 42, false, true);
+    jit!(
+        atoi_1_opt,
+        "atoi",
+        Version::Optimized,
+        &["42"],
+        42,
+        false,
+        true
+    );
 
-    jit!(atoi_2, "atoi", None, &["-2"], 254, false, true);
+    jit!(atoi_2, "atoi", Version::Default, &["-2"], 254, false, true);
 
-    jit!(atoi_2_dbg, "atoi", Some("dbg"), &["-2"], 254, false, true);
+    jit!(
+        atoi_2_dbg,
+        "atoi",
+        Version::Debug,
+        &["-2"],
+        254,
+        false,
+        true
+    );
 
-    jit!(atoi_2_opt, "atoi", Some("opt"), &["-2"], 254, false, true);
+    jit!(
+        atoi_2_opt,
+        "atoi",
+        Version::Optimized,
+        &["-2"],
+        254,
+        false,
+        true
+    );
 
     jit!(
         main_div,
         "main_div",
-        None,
+        Version::Default,
         &["1", "2", "3",],
         8,
         false,
@@ -4137,7 +5007,7 @@ mod static_call {
     jit!(
         main_div_dbg,
         "main_div",
-        Some("dbg"),
+        Version::Debug,
         &["1", "2", "3",],
         8,
         false,
@@ -4147,7 +5017,7 @@ mod static_call {
     jit!(
         main_div_opt,
         "main_div",
-        Some("opt"),
+        Version::Optimized,
         &["1", "2", "3",],
         8,
         false,
@@ -4157,7 +5027,7 @@ mod static_call {
     jit!(
         jitty_spinlock,
         "jitty_spinlock",
-        None,
+        Version::Default,
         &[],
         156,
         false,
@@ -4167,7 +5037,7 @@ mod static_call {
     jit!(
         jitty_spinlock_dbg,
         "jitty_spinlock",
-        Some("dbg"),
+        Version::Debug,
         &[],
         156,
         false,
@@ -4177,19 +5047,27 @@ mod static_call {
     jit!(
         jitty_spinlock_opt,
         "jitty_spinlock",
-        Some("opt"),
+        Version::Optimized,
         &[],
         156,
         false,
         true
     );
 
-    jit!(main_spilling, "main_spilling", None, &[], 120, false, true);
+    jit!(
+        main_spilling,
+        "main_spilling",
+        Version::Default,
+        &[],
+        120,
+        false,
+        true
+    );
 
     jit!(
         parameter_on_stack,
         "parameter_on_stack",
-        None,
+        Version::Default,
         &[],
         36,
         false,
@@ -4199,7 +5077,7 @@ mod static_call {
     jit!(
         parameter_on_stack_dbg,
         "parameter_on_stack",
-        Some("dbg"),
+        Version::Debug,
         &[],
         36,
         false,
@@ -4209,25 +5087,164 @@ mod static_call {
     jit!(
         parameter_on_stack_opt,
         "parameter_on_stack",
-        Some("opt"),
+        Version::Optimized,
         &[],
         36,
         false,
         true
     );
 
-    jit!(var_args, "var_args", None, &[], 36, false, true);
+    jit!(var_args, "var_args", Version::Default, &[], 36, false, true);
 
-    jit!(var_args_dbg, "var_args", Some("dbg"), &[], 36, false, true);
+    jit!(
+        var_args_dbg,
+        "var_args",
+        Version::Debug,
+        &[],
+        36,
+        false,
+        true
+    );
 
     // TODO: Error in Linear Scan
     //
-    // jit!(var_args_opt, "var_args", Some("opt"), &[], 36, false, true);
+    // jit!(var_args_opt, "var_args", Version::Optimized, &[], 36, false, true);
+
+    jit!(
+        libc_printf,
+        "libc_printf",
+        Version::Default,
+        &[],
+        31,
+        false,
+        true
+    );
+
+    jit!(
+        libc_printf_dbg,
+        "libc_printf",
+        Version::Debug,
+        &[],
+        31,
+        false,
+        true
+    );
+
+    jit!(
+        libc_printf_opt,
+        "libc_printf",
+        Version::Optimized,
+        &[],
+        31,
+        false,
+        true
+    );
+
+    jit!(
+        list,
+        "list",
+        Version::Default,
+        &[
+            "f", "c", "a1", "f", "c", "b", "c", "a1", "b", "c", "e", "c", "a1", "e", "c", "s",
+            "a1", "s", "a2", "s", "a3", "s", "a4", "c", "a1", "f", "b", "a2", "f", "b", "a3", "f",
+            "b", "c", "p3", "f", "b", "p2", "f", "b", "p1", "f", "b", "c", "a1", "a2", "a3", "a4",
+            "g0", "g1", "g2", "g3", "c", "g0", "g1", "g2", "g3", "a1", "g1", "g2", "g3", "a2",
+            "g2", "g3", "a3", "g3", "c"
+        ],
+        0,
+        false,
+        true
+    );
+
+    jit!(
+        list_dbg,
+        "list",
+        Version::Debug,
+        &[
+            "f", "c", "a1", "f", "c", "b", "c", "a1", "b", "c", "e", "c", "a1", "e", "c", "s",
+            "a1", "s", "a2", "s", "a3", "s", "a4", "c", "a1", "f", "b", "a2", "f", "b", "a3", "f",
+            "b", "c", "p3", "f", "b", "p2", "f", "b", "p1", "f", "b", "c", "a1", "a2", "a3", "a4",
+            "g0", "g1", "g2", "g3", "c", "g0", "g1", "g2", "g3", "a1", "g1", "g2", "g3", "a2",
+            "g2", "g3", "a3", "g3", "c"
+        ],
+        0,
+        false,
+        true
+    );
+
+    jit!(
+        list_opt,
+        "list",
+        Version::Optimized,
+        &[
+            "f", "c", "a1", "f", "c", "b", "c", "a1", "b", "c", "e", "c", "a1", "e", "c", "s",
+            "a1", "s", "a2", "s", "a3", "s", "a4", "c", "a1", "f", "b", "a2", "f", "b", "a3", "f",
+            "b", "c", "p3", "f", "b", "p2", "f", "b", "p1", "f", "b", "c", "a1", "a2", "a3", "a4",
+            "g0", "g1", "g2", "g3", "c", "g0", "g1", "g2", "g3", "a1", "g1", "g2", "g3", "a2",
+            "g2", "g3", "a3", "g3", "c"
+        ],
+        0,
+        false,
+        true
+    );
+
+    jit!(
+        jitty_printf,
+        "jitty_printf",
+        Version::Default,
+        &[],
+        0,
+        false,
+        true
+    );
+
+    jit!(
+        jitty_printf_dbg,
+        "jitty_printf",
+        Version::Debug,
+        &[],
+        0,
+        false,
+        true
+    );
+
+    // TODO: Requires support for additional attributes in parser
+    // compile_asm!(jitty_printf_opt, "jitty_printf", Version::Optimized, &[], 0, false);
+
+    jit!(
+        libc_fprintf,
+        "libc_fprintf",
+        Version::Default,
+        &["foo", "bar"],
+        0,
+        false,
+        true
+    );
+
+    jit!(
+        libc_fprintf_dbg,
+        "libc_fprintf",
+        Version::Debug,
+        &["foo", "bar"],
+        0,
+        false,
+        true
+    );
+
+    jit!(
+        libc_fprintf_opt,
+        "libc_fprintf",
+        Version::Optimized,
+        &["foo", "bar"],
+        0,
+        false,
+        true
+    );
 
     jit!(
         jitty_ticketlock,
         "jitty_ticketlock",
-        None,
+        Version::Default,
         &[],
         156,
         false,
@@ -4237,7 +5254,7 @@ mod static_call {
     jit!(
         jitty_ticketlock_dbg,
         "jitty_ticketlock",
-        Some("dbg"),
+        Version::Debug,
         &[],
         156,
         false,
@@ -4247,7 +5264,7 @@ mod static_call {
     jit!(
         jitty_ticketlock_opt,
         "jitty_ticketlock",
-        Some("opt"),
+        Version::Optimized,
         &[],
         156,
         false,
@@ -4257,7 +5274,7 @@ mod static_call {
     jit!(
         var_args_stack_alignment,
         "var_args_stack_alignment",
-        None,
+        Version::Default,
         &[],
         0,
         false,
@@ -4267,7 +5284,7 @@ mod static_call {
     jit!(
         var_args_stack_alignment_dbg,
         "var_args_stack_alignment",
-        Some("dbg"),
+        Version::Debug,
         &[],
         0,
         false,
@@ -4277,19 +5294,27 @@ mod static_call {
     jit!(
         var_args_stack_alignment_opt,
         "var_args_stack_alignment",
-        Some("opt"),
+        Version::Optimized,
         &[],
         0,
         false,
         true
     );
 
-    jit!(main_assert, "main_assert", None, &["42"], 42, false, true);
+    jit!(
+        main_assert,
+        "main_assert",
+        Version::Default,
+        &["42"],
+        42,
+        false,
+        true
+    );
 
     jit!(
         main_assert_dbg,
         "main_assert",
-        Some("dbg"),
+        Version::Debug,
         &["42"],
         42,
         false,
@@ -4299,7 +5324,7 @@ mod static_call {
     jit!(
         main_assert_opt,
         "main_assert",
-        Some("opt"),
+        Version::Optimized,
         &["42"],
         42,
         false,
@@ -4309,7 +5334,7 @@ mod static_call {
     jit!(
         main_callbacks_0,
         "main_callbacks",
-        None,
+        Version::Default,
         &[],
         4,
         false,
@@ -4319,7 +5344,7 @@ mod static_call {
     jit!(
         main_callbacks_dbg_0,
         "main_callbacks",
-        Some("dbg"),
+        Version::Debug,
         &[],
         4,
         false,
@@ -4329,7 +5354,7 @@ mod static_call {
     jit!(
         main_callbacks_opt_0,
         "main_callbacks",
-        Some("opt"),
+        Version::Optimized,
         &[],
         4,
         false,
@@ -4339,7 +5364,7 @@ mod static_call {
     jit!(
         main_callbacks_1,
         "main_callbacks",
-        None,
+        Version::Default,
         &["foo"],
         9,
         false,
@@ -4349,7 +5374,7 @@ mod static_call {
     jit!(
         main_callbacks_dbg_1,
         "main_callbacks",
-        Some("dbg"),
+        Version::Debug,
         &["foo"],
         9,
         false,
@@ -4359,7 +5384,7 @@ mod static_call {
     jit!(
         main_callbacks_opt_1,
         "main_callbacks",
-        Some("opt"),
+        Version::Optimized,
         &["foo"],
         9,
         false,
@@ -4369,7 +5394,7 @@ mod static_call {
     jit!(
         main_128_byte_reg,
         "main_128_byte_reg",
-        None,
+        Version::Default,
         &[],
         66,
         false,
@@ -4379,7 +5404,7 @@ mod static_call {
     jit!(
         main_128_byte_reg_dbg,
         "main_128_byte_reg",
-        Some("dbg"),
+        Version::Debug,
         &[],
         66,
         false,
@@ -4388,12 +5413,12 @@ mod static_call {
 
     // TODO: Requires support for aggregated constants in parser
     //
-    // jit!(main_128_byte_reg_opt, "main_128_byte_reg", Some("opt"), &[], 66, false, true);
+    // jit!(main_128_byte_reg_opt, "main_128_byte_reg", Version::Optimized, &[], 66, false, true);
 
     jit!(
         intrinsic_memset,
         "intrinsic_memset",
-        None,
+        Version::Default,
         &["foo"],
         10,
         false,
@@ -4403,7 +5428,7 @@ mod static_call {
     jit!(
         intrinsic_memset_dbg,
         "intrinsic_memset",
-        Some("dbg"),
+        Version::Debug,
         &["foo"],
         10,
         false,
@@ -4413,7 +5438,7 @@ mod static_call {
     jit!(
         intrinsic_memset_opt,
         "intrinsic_memset",
-        Some("opt"),
+        Version::Optimized,
         &["foo"],
         10,
         false,
@@ -4422,18 +5447,18 @@ mod static_call {
 
     // TODO: Requires redirecting stdout/stderr
     //
-    // jit!(atomic_fn, "atomic_fn", None, &["foo"], 0, false, true);
+    // jit!(atomic_fn, "atomic_fn", Version::Default, &["foo"], 0, false, true);
     //
     //
-    // jit!(atomic_fn_dbg, "atomic_fn", Some("dbg"), &["foo"], 0, false, true);
+    // jit!(atomic_fn_dbg, "atomic_fn", Version::Debug, &["foo"], 0, false, true);
     //
     //
-    // jit!(atomic_fn_opt, "atomic_fn", Some("opt"), &["foo"], 0, false, true);
+    // jit!(atomic_fn_opt, "atomic_fn", Version::Optimized, &["foo"], 0, false, true);
 
     jit!(
         main_int_ptr_casts,
         "main_int_ptr_casts",
-        None,
+        Version::Default,
         &["42"],
         2,
         false,
@@ -4443,7 +5468,7 @@ mod static_call {
     jit!(
         main_int_ptr_casts_dbg,
         "main_int_ptr_casts",
-        Some("dbg"),
+        Version::Debug,
         &["42"],
         2,
         false,
@@ -4453,19 +5478,27 @@ mod static_call {
     jit!(
         main_int_ptr_casts_opt,
         "main_int_ptr_casts",
-        Some("opt"),
+        Version::Optimized,
         &["42"],
         2,
         false,
         true
     );
 
-    jit!(atomic_add_sub, "atomic_add_sub", None, &[], 4, false, true);
+    jit!(
+        atomic_add_sub,
+        "atomic_add_sub",
+        Version::Default,
+        &[],
+        4,
+        false,
+        true
+    );
 
     jit!(
         atomic_add_sub_dbg,
         "atomic_add_sub",
-        Some("dbg"),
+        Version::Debug,
         &[],
         4,
         false,
@@ -4475,31 +5508,47 @@ mod static_call {
     jit!(
         atomic_add_sub_opt,
         "atomic_add_sub",
-        Some("opt"),
+        Version::Optimized,
         &[],
         4,
         false,
         true
     );
 
-    jit!(atomic_or, "atomic_or", None, &[], 127, false, true);
-
     jit!(
-        atomic_or_dbg,
+        atomic_or,
         "atomic_or",
-        Some("dbg"),
+        Version::Default,
         &[],
         127,
         false,
         true
     );
 
-    jit!(atomic_and, "atomic_and", None, &[], 128, false, true);
+    jit!(
+        atomic_or_dbg,
+        "atomic_or",
+        Version::Debug,
+        &[],
+        127,
+        false,
+        true
+    );
+
+    jit!(
+        atomic_and,
+        "atomic_and",
+        Version::Default,
+        &[],
+        128,
+        false,
+        true
+    );
 
     jit!(
         atomic_and_dbg,
         "atomic_and",
-        Some("dbg"),
+        Version::Debug,
         &[],
         128,
         false,
@@ -4509,7 +5558,7 @@ mod static_call {
     jit!(
         main_ptr_constants,
         "main_ptr_constants",
-        None,
+        Version::Default,
         &[],
         0,
         false,
@@ -4519,7 +5568,7 @@ mod static_call {
     jit!(
         main_ptr_constants_dbg,
         "main_ptr_constants",
-        Some("dbg"),
+        Version::Debug,
         &[],
         0,
         false,
@@ -4529,7 +5578,7 @@ mod static_call {
     jit!(
         main_ptr_constants_opt,
         "main_ptr_constants",
-        Some("opt"),
+        Version::Optimized,
         &[],
         0,
         false,
@@ -4539,7 +5588,7 @@ mod static_call {
     jit!(
         main_nested_call,
         "main_nested_call",
-        None::<&str>,
+        Version::Default,
         &[],
         5,
         false,
@@ -4549,7 +5598,7 @@ mod static_call {
     jit!(
         main_nested_call_dbg,
         "main_nested_call",
-        Some("dbg"),
+        Version::Debug,
         &[],
         5,
         false,
@@ -4559,7 +5608,7 @@ mod static_call {
     jit!(
         main_nested_call_opt,
         "main_nested_call",
-        Some("opt"),
+        Version::Optimized,
         &[],
         5,
         false,
@@ -4569,7 +5618,7 @@ mod static_call {
     jit!(
         jitty_struct_thread,
         "jitty_struct_thread",
-        None::<&str>,
+        Version::Default,
         &["foo"],
         0,
         false,
@@ -4579,7 +5628,7 @@ mod static_call {
     jit!(
         jitty_struct_thread_dbg,
         "jitty_struct_thread",
-        Some("dbg"),
+        Version::Debug,
         &["foo"],
         0,
         false,
@@ -4589,7 +5638,7 @@ mod static_call {
     jit!(
         jitty_struct_thread_opt,
         "jitty_struct_thread",
-        Some("opt"),
+        Version::Optimized,
         &["foo"],
         0,
         false,
@@ -4599,7 +5648,7 @@ mod static_call {
     jit!(
         jitty_proc_fs_lookup,
         "jitty_proc_fs_lookup",
-        None::<&str>,
+        Version::Default,
         &[],
         0,
         false,
@@ -4609,7 +5658,7 @@ mod static_call {
     jit!(
         jitty_proc_fs_lookup_dbg,
         "jitty_proc_fs_lookup",
-        Some("dbg"),
+        Version::Debug,
         &[],
         0,
         false,
@@ -4619,7 +5668,7 @@ mod static_call {
     jit!(
         jitty_proc_fs_lookup_opt,
         "jitty_proc_fs_lookup",
-        Some("opt"),
+        Version::Optimized,
         &[],
         0,
         false,
@@ -4629,7 +5678,7 @@ mod static_call {
     jit!(
         intrinsic_returnaddress,
         "intrinsic_returnaddress",
-        None::<&str>,
+        Version::Default,
         &[],
         0,
         false,
@@ -4639,7 +5688,7 @@ mod static_call {
     jit!(
         intrinsic_returnaddress_dbg,
         "intrinsic_returnaddress",
-        Some("dbg"),
+        Version::Debug,
         &[],
         0,
         false,
@@ -4649,7 +5698,7 @@ mod static_call {
     jit!(
         intrinsic_returnaddress_opt,
         "intrinsic_returnaddress",
-        Some("opt"),
+        Version::Optimized,
         &[],
         0,
         false,
@@ -4659,7 +5708,7 @@ mod static_call {
     jit!(
         intrinsic_clz,
         "intrinsic_clz",
-        None::<&str>,
+        Version::Default,
         &[],
         0,
         false,
@@ -4669,7 +5718,7 @@ mod static_call {
     jit!(
         intrinsic_clz_dbg,
         "intrinsic_clz",
-        Some("dbg"),
+        Version::Debug,
         &[],
         0,
         false,
@@ -4679,7 +5728,7 @@ mod static_call {
     jit!(
         intrinsic_clz_opt,
         "intrinsic_clz",
-        Some("opt"),
+        Version::Optimized,
         &[],
         0,
         false,
@@ -4689,7 +5738,7 @@ mod static_call {
     jit!(
         intrinsic_ffs,
         "intrinsic_ffs",
-        None::<&str>,
+        Version::Default,
         &[],
         0,
         false,
@@ -4699,7 +5748,7 @@ mod static_call {
     jit!(
         intrinsic_ffs_dbg,
         "intrinsic_ffs",
-        Some("dbg"),
+        Version::Debug,
         &[],
         0,
         false,
@@ -4709,19 +5758,27 @@ mod static_call {
     jit!(
         intrinsic_ffs_opt,
         "intrinsic_ffs",
-        Some("opt"),
+        Version::Optimized,
         &[],
         0,
         false,
         true
     );
 
-    jit!(atomic_fence, "atomic_fence", None, &["foo"], 0, false, true);
+    jit!(
+        atomic_fence,
+        "atomic_fence",
+        Version::Default,
+        &["foo"],
+        0,
+        false,
+        true
+    );
 
     jit!(
         atomic_fence_dbg,
         "atomic_fence",
-        Some("dbg"),
+        Version::Debug,
         &["foo"],
         0,
         false,
@@ -4731,7 +5788,7 @@ mod static_call {
     jit!(
         atomic_fence_opt,
         "atomic_fence",
-        Some("opt"),
+        Version::Optimized,
         &["foo"],
         0,
         false,
@@ -4741,7 +5798,7 @@ mod static_call {
     jit!(
         tacle_adpcm_dec,
         "tacle_adpcm_dec",
-        None::<&str>,
+        Version::Default,
         &[],
         0,
         false,
@@ -4751,7 +5808,7 @@ mod static_call {
     jit!(
         tacle_adpcm_enc,
         "tacle_adpcm_enc",
-        None::<&str>,
+        Version::Default,
         &[],
         0,
         false,
@@ -4761,7 +5818,7 @@ mod static_call {
     jit!(
         tacle_ammunition,
         "tacle_ammunition",
-        None::<&str>,
+        Version::Default,
         &[],
         0,
         false,
@@ -4771,7 +5828,7 @@ mod static_call {
     jit!(
         tacle_anagram,
         "tacle_anagram",
-        None::<&str>,
+        Version::Default,
         &[],
         0,
         false,
@@ -4781,7 +5838,7 @@ mod static_call {
     jit!(
         tacle_cjpeg_transupp,
         "tacle_cjpeg_transupp",
-        None::<&str>,
+        Version::Default,
         &[],
         0,
         false,
@@ -4791,7 +5848,7 @@ mod static_call {
     jit!(
         tacle_g723_enc,
         "tacle_g723_enc",
-        None::<&str>,
+        Version::Default,
         &[],
         0,
         false,
@@ -4801,7 +5858,7 @@ mod static_call {
     jit!(
         tacle_gsm_enc,
         "tacle_gsm_enc",
-        None::<&str>,
+        Version::Default,
         &[],
         0,
         false,
@@ -4811,7 +5868,7 @@ mod static_call {
     jit!(
         tacle_gsm_dec,
         "tacle_gsm_dec",
-        None::<&str>,
+        Version::Default,
         &[],
         0,
         false,
@@ -4821,7 +5878,7 @@ mod static_call {
     jit!(
         tacle_cjpeg_wrbmp,
         "tacle_cjpeg_wrbmp",
-        None::<&str>,
+        Version::Default,
         &[],
         0,
         false,
@@ -4831,7 +5888,7 @@ mod static_call {
     jit!(
         tacle_dijkstra,
         "tacle_dijkstra",
-        None::<&str>,
+        Version::Default,
         &[],
         0,
         false,
@@ -4841,7 +5898,7 @@ mod static_call {
     jit!(
         tacle_huff_dec,
         "tacle_huff_dec",
-        None::<&str>,
+        Version::Default,
         &[],
         0,
         false,
@@ -4851,7 +5908,7 @@ mod static_call {
     jit!(
         tacle_huff_enc,
         "tacle_huff_enc",
-        None::<&str>,
+        Version::Default,
         &[],
         0,
         false,
@@ -4861,7 +5918,7 @@ mod static_call {
     jit!(
         tacle_petrinet,
         "tacle_petrinet",
-        None::<&str>,
+        Version::Default,
         &[],
         0,
         false,
@@ -4871,7 +5928,7 @@ mod static_call {
     jit!(
         tacle_statemate,
         "tacle_statemate",
-        None::<&str>,
+        Version::Default,
         &[],
         0,
         false,
@@ -4879,5 +5936,5 @@ mod static_call {
     );
 
     // TODO: Requires redirecting stdout/stderr
-    // jit!(static_call, "static_call", None::<&str>, &[], 0, false, true);
+    // jit!(static_call, "static_call", Version::Default, &[], 0, false, true);
 }

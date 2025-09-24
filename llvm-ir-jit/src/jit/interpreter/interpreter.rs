@@ -1449,7 +1449,11 @@ impl<'a> InterpreterState<'a> {
         };
     }
 
-    fn interpret_atomic_fence<CBs: Callbacks, Alloc: Allocator>(&mut self, instruction: &AtomicFence, _: &JIT<CBs, Alloc>) {
+    fn interpret_atomic_fence<CBs: Callbacks, Alloc: Allocator>(
+        &mut self,
+        instruction: &AtomicFence,
+        _: &JIT<CBs, Alloc>,
+    ) {
         let ordering = match instruction.ordering {
             LLVMAtomicOrdering::NotAtomic => AtomicOrdering::Relaxed,
             LLVMAtomicOrdering::Unordered => AtomicOrdering::Relaxed,

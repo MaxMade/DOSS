@@ -2,7 +2,34 @@
 
 A jit targeting LLVM IR with minimal dependencies written in Rust.
 
-TODO.
+The *LLVM IR JIT* compiles the functions of an LLVM bitcode module to x86_64 machine
+code at runtime, using `llvm-ir-parser` as its front end and no part of the LLVM
+project itself.
+The crate is `#![no_std]` and can be built freestanding, so the compiler may live
+inside the very operating system it compiles.
+
+A function is never called directly.
+Each one is bound to an entry of the global function pointer table in `src/jit/gfp.rs`,
+which holds a trampoline alongside the current state of that function.
+Calling a function that has not been compiled yet enters its trampoline, which invokes
+the compiler and then forwards to the emitted code; afterwards the trampoline is a
+plain jump.
+Since an entry may be rewritten at any time, a function can also be recompiled while
+the system runs.
+Where compilation is not permissible at all, for instance in an interrupt handler, the
+interpreter in `src/jit/interpreter/` executes the function instead and queues it for
+later compilation.
+
+Compilation itself is a pipeline of passes registered with the pass manager in
+`src/passes/`, which resolves dependencies and invalidations on its own.
+The analyses cover control-flow graphs, dominators, definition-use chains, loops and
+lifetimes; the transformations cover lowering into the representation in `src/lowered/`,
+simplification, dead-code elimination, register allocation by linear scan and code
+generation through the assembler in `src/assembler/`.
+Optimisations that specialise a function for the workload it currently serves are
+written as ordinary passes too.
+
+Everything the surrounding system has to supply is declared in `src/jit/callbacks.rs`.
 
 ## Workflow
 
@@ -45,7 +72,7 @@ For more details on testing in Rust, see the chapter [Writing Automated Tests](h
 
 ```sh
 # Running the test suite
-cargo test
+cargo nextest run # Use next-generation test runner for Rust projects
 # Running tests embedded in the documentation
 cargo test --doc
 ```
