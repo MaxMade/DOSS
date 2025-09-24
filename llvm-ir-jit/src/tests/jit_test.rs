@@ -2621,7 +2621,7 @@ mod interpreter_only {
     // TODO: Error in Linear Scan
     // jit!(var_args_opt, "var_args", Some("opt"), &[], 36, true, false);
 
-    // TODO: Missing pthread support for interpreter in userspace
+    // XXX: Really slow with interpreter
     // jit!(
     //     jitty_ticketlock,
     //     "jitty_ticketlock",
@@ -2632,7 +2632,7 @@ mod interpreter_only {
     //     false
     // );
 
-    // TODO: Missing pthread support for interpreter in userspace
+    // XXX: Really slow with interpreter
     // jit!(
     //     jitty_ticketlock_dbg,
     //     "jitty_ticketlock",
@@ -2643,7 +2643,7 @@ mod interpreter_only {
     //     false
     // );
 
-    // TODO: Missing pthread support for interpreter in userspace
+    // XXX: Really slow with interpreter
     // jit!(
     //     jitty_ticketlock_opt,
     //     "jitty_ticketlock",
