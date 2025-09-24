@@ -3129,30 +3129,27 @@ mod interpreter_only {
     //     false
     // );
 
-    // TODO: Missing pthread support for interpreter in userspace
-    // jit!(atomic_fence, "atomic_fence", None, &["foo"], 0, true, false);
+    jit!(atomic_fence, "atomic_fence", None, &["foo"], 0, true, false);
 
-    // TODO: Missing pthread support for interpreter in userspace
-    // jit!(
-    //     atomic_fence_dbg,
-    //     "atomic_fence",
-    //     Some("dbg"),
-    //     &["foo"],
-    //     0,
-    //     true,
-    //     false
-    // );
+    jit!(
+        atomic_fence_dbg,
+        "atomic_fence",
+        Some("dbg"),
+        &["foo"],
+        0,
+        true,
+        false
+    );
 
-    // TODO: Missing pthread support for interpreter in userspace
-    // jit!(
-    //     atomic_fence_opt,
-    //     "atomic_fence",
-    //     Some("opt"),
-    //     &["foo"],
-    //     0,
-    //     true,
-    //     false
-    // );
+    jit!(
+        atomic_fence_opt,
+        "atomic_fence",
+        Some("opt"),
+        &["foo"],
+        0,
+        true,
+        false
+    );
 
     // BUG: Interreter-only mode
     // jit!(
