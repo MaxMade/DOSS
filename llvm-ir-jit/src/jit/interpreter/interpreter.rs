@@ -2,6 +2,7 @@
 
 use core::ffi::c_void;
 use core::fmt::Display;
+use core::sync::atomic;
 use core::sync::atomic::AtomicU16;
 use core::sync::atomic::AtomicU32;
 use core::sync::atomic::AtomicU64;
@@ -11,6 +12,7 @@ use core::sync::atomic::Ordering as AtomicOrdering;
 use alloc::collections::btree_map::BTreeMap;
 use alloc::collections::linked_list::LinkedList;
 use alloc::vec::Vec;
+use llvm_ir_parser::bitcode::instructions::atomicfence::AtomicFence;
 use llvm_ir_parser::bitcode::instructions::atomicrmw::AtomicRMW;
 use llvm_ir_parser::bitcode::instructions::atomicstore::AtomicStore;
 use llvm_ir_parser::bitcode::r#type::Typed;
@@ -1446,6 +1448,20 @@ impl<'a> InterpreterState<'a> {
             size => panic!("Unexpected operand size for store: {}", size),
         };
     }
+
+    fn interpret_atomic_fence<CBs: Callbacks, Alloc: Allocator>(&mut self, instruction: &AtomicFence, _: &JIT<CBs, Alloc>) {
+        let ordering = match instruction.ordering {
+            LLVMAtomicOrdering::NotAtomic => AtomicOrdering::Relaxed,
+            LLVMAtomicOrdering::Unordered => AtomicOrdering::Relaxed,
+            LLVMAtomicOrdering::Monotonic => AtomicOrdering::Relaxed,
+            LLVMAtomicOrdering::Acquire => AtomicOrdering::Acquire,
+            LLVMAtomicOrdering::Release => AtomicOrdering::Release,
+            LLVMAtomicOrdering::AcqRel => AtomicOrdering::AcqRel,
+            LLVMAtomicOrdering::SeqCst => AtomicOrdering::SeqCst,
+        };
+
+        atomic::fence(ordering);
+    }
 }
 
 /// Interpret the function associated with `symbol`.
@@ -1599,7 +1615,9 @@ pub fn interpret<CBs: Callbacks, Alloc: Allocator>(
             LLVMInstruction::CompareExchange(instruction) => {
                 state.interpret_compare_exchange(instruction, jit);
             }
-            LLVMInstruction::AtomicFence(_instruction) => todo!(),
+            LLVMInstruction::AtomicFence(instruction) => {
+                state.interpret_atomic_fence(instruction, jit);
+            }
             LLVMInstruction::AtomicRMW(instruction) => {
                 state.interpret_atomic_rmw(instruction, jit);
             }
