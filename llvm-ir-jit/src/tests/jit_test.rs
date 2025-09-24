@@ -2548,38 +2548,35 @@ mod interpreter_only {
         false
     );
 
-    // TODO: Missing pthread support for interpreter in userspace
-    // jit!(
-    //     jitty_spinlock,
-    //     "jitty_spinlock",
-    //     None,
-    //     &[],
-    //     156,
-    //     true,
-    //     false
-    // );
+    jit!(
+        jitty_spinlock,
+        "jitty_spinlock",
+        None,
+        &[],
+        156,
+        true,
+        false
+    );
 
-    // TODO: Missing pthread support for interpreter in userspace
-    // jit!(
-    //     jitty_spinlock_dbg,
-    //     "jitty_spinlock",
-    //     Some("dbg"),
-    //     &[],
-    //     156,
-    //     true,
-    //     false
-    // );
+    jit!(
+        jitty_spinlock_dbg,
+        "jitty_spinlock",
+        Some("dbg"),
+        &[],
+        156,
+        true,
+        false
+    );
 
-    // TODO: Missing pthread support for interpreter in userspace
-    // jit!(
-    //     jitty_spinlock_opt,
-    //     "jitty_spinlock",
-    //     Some("opt"),
-    //     &[],
-    //     156,
-    //     true,
-    //     false
-    // );
+    jit!(
+        jitty_spinlock_opt,
+        "jitty_spinlock",
+        Some("opt"),
+        &[],
+        156,
+        true,
+        false
+    );
 
     jit!(main_spilling, "main_spilling", None, &[], 120, true, false);
 
@@ -2864,58 +2861,51 @@ mod interpreter_only {
         false
     );
 
-    // TODO: Missing pthread support for interpreter in userspace
-    // jit!(atomic_add_sub, "atomic_add_sub", None, &[], 4, true, false);
+    jit!(atomic_add_sub, "atomic_add_sub", None, &[], 4, true, false);
 
-    // TODO: Missing pthread support for interpreter in userspace
-    // jit!(
-    //     atomic_add_sub_dbg,
-    //     "atomic_add_sub",
-    //     Some("dbg"),
-    //     &[],
-    //     4,
-    //     true,
-    //     false
-    // );
+    jit!(
+        atomic_add_sub_dbg,
+        "atomic_add_sub",
+        Some("dbg"),
+        &[],
+        4,
+        true,
+        false
+    );
 
-    // TODO: Missing pthread support for interpreter in userspace
-    // jit!(
-    //     atomic_add_sub_opt,
-    //     "atomic_add_sub",
-    //     Some("opt"),
-    //     &[],
-    //     4,
-    //     true,
-    //     false
-    // );
+    jit!(
+        atomic_add_sub_opt,
+        "atomic_add_sub",
+        Some("opt"),
+        &[],
+        4,
+        true,
+        false
+    );
 
-    // TODO: Missing pthread support for interpreter in userspace
-    // jit!(atomic_or, "atomic_or", None, &[], 127, true, false);
+    jit!(atomic_or, "atomic_or", None, &[], 127, true, false);
 
-    // TODO: Missing pthread support for interpreter in userspace
-    // jit!(
-    //     atomic_or_dbg,
-    //     "atomic_or",
-    //     Some("dbg"),
-    //     &[],
-    //     127,
-    //     true,
-    //     false
-    // );
+    jit!(
+        atomic_or_dbg,
+        "atomic_or",
+        Some("dbg"),
+        &[],
+        127,
+        true,
+        false
+    );
 
-    // TODO: Missing pthread support for interpreter in userspace
-    // jit!(atomic_and, "atomic_and", None, &[], 128, true, false);
+    jit!(atomic_and, "atomic_and", None, &[], 128, true, false);
 
-    // TODO: Missing pthread support for interpreter in userspace
-    // jit!(
-    //     atomic_and_dbg,
-    //     "atomic_and",
-    //     Some("dbg"),
-    //     &[],
-    //     128,
-    //     true,
-    //     false
-    // );
+    jit!(
+        atomic_and_dbg,
+        "atomic_and",
+        Some("dbg"),
+        &[],
+        128,
+        true,
+        false
+    );
 
     jit!(
         main_ptr_constants,
