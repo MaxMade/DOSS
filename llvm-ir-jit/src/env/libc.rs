@@ -9,6 +9,69 @@ use lazy_static::lazy_static;
 use crate::utils::addr::Address;
 use core::ffi::c_void;
 
+/// Redirected output for `test`ing.
+#[cfg(all(test, feature = "std"))]
+pub mod test_output {
+    use core::{
+        ffi::{c_char, c_int, c_size_t, c_ssize_t, c_void, CStr},
+        slice,
+    };
+
+    use alloc::string::String;
+
+    use crate::jit::{ticketlock::TicketLock, user_callbacks::UserspaceCallbacks};
+
+    /// Capture of `stdout`, and `stderr`.
+    pub static TEST_OUTPUT: TicketLock<String, UserspaceCallbacks> = TicketLock::new(String::new());
+
+    /// Redirection for `putc`.
+    #[unsafe(no_mangle)]
+    pub extern "C" fn __test_putc(c: c_int) -> c_int {
+        let mut output = TEST_OUTPUT.lock();
+        output.push(char::from_u32(c as _).unwrap());
+        c
+    }
+
+    /// Redirection for `write`.
+    #[unsafe(no_mangle)]
+    pub extern "C" fn __test_write(fd: c_int, buf: *const c_void, nbyte: c_size_t) -> c_ssize_t {
+        let _ = fd;
+        let slice: &[u8] = unsafe { slice::from_raw_parts(buf.cast(), nbyte) };
+
+        let mut output = TEST_OUTPUT.lock();
+
+        for c in slice.iter() {
+            output.push(char::from_u32(*c as _).unwrap());
+        }
+
+        nbyte as _
+    }
+
+    /// Redirection for `puts`.
+    #[unsafe(no_mangle)]
+    pub extern "C" fn __test_puts(s: *const c_char) -> c_int {
+        let str = unsafe { CStr::from_ptr(s) };
+
+        let mut output = TEST_OUTPUT.lock();
+
+        for c in str.to_bytes() {
+            output.push(char::from_u32(*c as _).unwrap());
+        }
+
+        output.push('\n');
+
+        0
+    }
+
+    extern "C" {
+        /// Redirection for `printf`.
+        pub fn __test_printf(format: *const c_char, ...) -> c_int;
+
+        /// Redirection for `fprintf`.
+        pub fn __test_fprintf(file: *mut c_void, format: *const c_char, ...) -> c_int;
+    }
+}
+
 #[cfg(feature = "std")]
 lazy_static! {
     /// Export symbols from libc

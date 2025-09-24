@@ -21,6 +21,7 @@ use crate::lowered::div::UDiv;
 use crate::lowered::jmp::Jmp;
 use crate::lowered::lea::Lea;
 use crate::lowered::mov::CMov;
+use crate::lowered::mov::MovAbs;
 use crate::lowered::mov::{Mov, MovSx, MovZx};
 use crate::lowered::mul::Mul;
 use crate::lowered::operand::Operand;
@@ -78,6 +79,8 @@ pub enum Instruction {
     CMov(CMov),
     /// `MOVZX` instruction.
     MovZx(MovZx),
+    /// `MOVABS` instruction.
+    MovAbs(MovAbs),
     /// `MUL` instruction.
     Mul(Mul),
     /// `OR` instruction.
@@ -123,6 +126,7 @@ impl Display for Instruction {
             Instruction::Mov(instruction) => write!(f, "{}", instruction),
             Instruction::MovSx(instruction) => write!(f, "{}", instruction),
             Instruction::MovZx(instruction) => write!(f, "{}", instruction),
+            Instruction::MovAbs(instruction) => write!(f, "{}", instruction),
             Instruction::Mul(instruction) => write!(f, "{}", instruction),
             Instruction::CMov(instruction) => write!(f, "{}", instruction),
             Instruction::Push(instruction) => write!(f, "{}", instruction),
@@ -330,6 +334,7 @@ impl LoweredInstruction for Instruction {
             Instruction::Mov(instruction) => instruction.is_terminator(),
             Instruction::MovSx(instruction) => instruction.is_terminator(),
             Instruction::MovZx(instruction) => instruction.is_terminator(),
+            Instruction::MovAbs(instruction) => instruction.is_terminator(),
             Instruction::Mul(instruction) => instruction.is_terminator(),
             Instruction::CMov(instruction) => instruction.is_terminator(),
             Instruction::Push(instruction) => instruction.is_terminator(),
@@ -365,6 +370,7 @@ impl LoweredInstruction for Instruction {
             Instruction::Mov(instruction) => instruction.get_idx(),
             Instruction::MovSx(instruction) => instruction.get_idx(),
             Instruction::MovZx(instruction) => instruction.get_idx(),
+            Instruction::MovAbs(instruction) => instruction.get_idx(),
             Instruction::Mul(instruction) => instruction.get_idx(),
             Instruction::CMov(instruction) => instruction.get_idx(),
             Instruction::Push(instruction) => instruction.get_idx(),
@@ -400,6 +406,7 @@ impl LoweredInstruction for Instruction {
             Instruction::Mov(instruction) => instruction.set_idx(idx),
             Instruction::MovSx(instruction) => instruction.set_idx(idx),
             Instruction::MovZx(instruction) => instruction.set_idx(idx),
+            Instruction::MovAbs(instruction) => instruction.set_idx(idx),
             Instruction::Mul(instruction) => instruction.set_idx(idx),
             Instruction::CMov(instruction) => instruction.set_idx(idx),
             Instruction::Push(instruction) => instruction.set_idx(idx),
@@ -435,6 +442,7 @@ impl LoweredInstruction for Instruction {
             Instruction::Mov(instruction) => instruction.get_debug_loc(),
             Instruction::MovSx(instruction) => instruction.get_debug_loc(),
             Instruction::MovZx(instruction) => instruction.get_debug_loc(),
+            Instruction::MovAbs(instruction) => instruction.get_debug_loc(),
             Instruction::Mul(instruction) => instruction.get_debug_loc(),
             Instruction::CMov(instruction) => instruction.get_debug_loc(),
             Instruction::Push(instruction) => instruction.get_debug_loc(),
@@ -470,6 +478,7 @@ impl LoweredInstruction for Instruction {
             Instruction::Mov(instruction) => instruction.set_debug_loc(debug_loc),
             Instruction::MovSx(instruction) => instruction.set_debug_loc(debug_loc),
             Instruction::MovZx(instruction) => instruction.set_debug_loc(debug_loc),
+            Instruction::MovAbs(instruction) => instruction.set_debug_loc(debug_loc),
             Instruction::Mul(instruction) => instruction.set_debug_loc(debug_loc),
             Instruction::CMov(instruction) => instruction.set_debug_loc(debug_loc),
             Instruction::Push(instruction) => instruction.set_debug_loc(debug_loc),
@@ -506,6 +515,7 @@ impl LoweredInstruction for Instruction {
             Instruction::MovSx(instruction) => instruction.for_each_input_operand(f),
             Instruction::CMov(instruction) => instruction.for_each_input_operand(f),
             Instruction::MovZx(instruction) => instruction.for_each_input_operand(f),
+            Instruction::MovAbs(instruction) => instruction.for_each_input_operand(f),
             Instruction::Mul(instruction) => instruction.for_each_input_operand(f),
             Instruction::Or(instruction) => instruction.for_each_input_operand(f),
             Instruction::Push(instruction) => instruction.for_each_input_operand(f),
@@ -543,6 +553,7 @@ impl LoweredInstruction for Instruction {
             Instruction::MovSx(instruction) => instruction.for_each_output_operand(f),
             Instruction::CMov(instruction) => instruction.for_each_output_operand(f),
             Instruction::MovZx(instruction) => instruction.for_each_output_operand(f),
+            Instruction::MovAbs(instruction) => instruction.for_each_output_operand(f),
             Instruction::Mul(instruction) => instruction.for_each_output_operand(f),
             Instruction::Or(instruction) => instruction.for_each_output_operand(f),
             Instruction::Push(instruction) => instruction.for_each_output_operand(f),
@@ -586,6 +597,7 @@ impl LoweredInstruction for Instruction {
             Instruction::MovSx(instruction) => instruction.for_each_input_operand_mut(f),
             Instruction::CMov(instruction) => instruction.for_each_input_operand_mut(f),
             Instruction::MovZx(instruction) => instruction.for_each_input_operand_mut(f),
+            Instruction::MovAbs(instruction) => instruction.for_each_input_operand_mut(f),
             Instruction::Mul(instruction) => instruction.for_each_input_operand_mut(f),
             Instruction::Or(instruction) => instruction.for_each_input_operand_mut(f),
             Instruction::Push(instruction) => instruction.for_each_input_operand_mut(f),
@@ -631,6 +643,7 @@ impl LoweredInstruction for Instruction {
             Instruction::MovSx(instruction) => instruction.for_each_output_operand_mut(f),
             Instruction::CMov(instruction) => instruction.for_each_output_operand_mut(f),
             Instruction::MovZx(instruction) => instruction.for_each_output_operand_mut(f),
+            Instruction::MovAbs(instruction) => instruction.for_each_output_operand_mut(f),
             Instruction::Mul(instruction) => instruction.for_each_output_operand_mut(f),
             Instruction::Or(instruction) => instruction.for_each_output_operand_mut(f),
             Instruction::Push(instruction) => instruction.for_each_output_operand_mut(f),

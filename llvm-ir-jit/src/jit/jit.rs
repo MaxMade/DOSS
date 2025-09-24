@@ -385,6 +385,7 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
 
             // Step 1.2: Initialize memory
             let mut state = State::new();
+
             let global_var = self
                 .compiler
                 .assembly_gloabl_variables
@@ -406,6 +407,7 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
                     RelocationType::Label(_) => {
                         panic!("Unexpected relocation type for initializer of global varible")
                     }
+                    RelocationType::External(_) => todo!(),
                 };
 
                 let mut addr = self
@@ -486,17 +488,27 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
 
             let offset = relocation.get_instruction_offset() + relocation.get_offset();
 
-            let target = match relocation.get_ty() {
-                RelocationType::Symbol(symbol_id) => {
-                    *self.symbol_table.lock_shared().get(symbol_id).unwrap()
-                }
+            let (target, external) = match relocation.get_ty() {
+                RelocationType::Symbol(symbol_id) => (
+                    *self.symbol_table.lock_shared().get(symbol_id).unwrap(),
+                    false,
+                ),
+                RelocationType::External(symbol_id) => (
+                    *self.symbol_table.lock_shared().get(symbol_id).unwrap(),
+                    true,
+                ),
                 RelocationType::Label(label) => {
                     let offset = state.label(label).unwrap();
-                    addr.byte_add(offset)
+                    (addr.byte_add(offset), false)
                 }
             };
 
-            let mut value = target.byte_offset_from(base);
+            let mut value = match relocation.get_ty() {
+                RelocationType::Symbol(_) | RelocationType::Label(_) => {
+                    target.byte_offset_from(base)
+                }
+                RelocationType::External(_) => target.as_ptr() as isize,
+            };
             value += addend;
             match relocation.get_width() {
                 RelocationWidth::Byte => match i8::try_from(value) {
@@ -529,6 +541,10 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
                         panic!("Invalid width for relocation {}: {}", relocation, error);
                     }
                 },
+                RelocationWidth::Quad if external => {
+                    let value = value as u64;
+                    state.buffer_mut()[offset..offset + 8].copy_from_slice(&value.to_le_bytes());
+                }
                 RelocationWidth::Quad => match i64::try_from(value) {
                     Ok(value) => {
                         state.buffer_mut()[offset..offset + 8]
@@ -710,6 +726,9 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
             CBs::mask_preemption(blocked);
             let mut state = state.unwrap_or(CompilerState::new());
 
+            #[cfg(test)]
+            state.set_external_abs_enabled(true);
+
             // Run compiler passes
             if let Err(error) = JIT.compiler.run_passes(target, &mut state) {
                 panic!(
@@ -858,6 +877,9 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
 
         // Get (or create) compiler state from GFP
         let mut state = state.unwrap_or(CompilerState::new());
+
+        #[cfg(test)]
+        state.set_external_abs_enabled(true);
 
         // Run compiler passes
         if let Err(error) = JIT.compiler.run_passes(target, &mut state) {

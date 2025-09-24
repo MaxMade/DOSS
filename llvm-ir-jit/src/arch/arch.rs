@@ -228,6 +228,7 @@ where
         Instruction::MovSx(mov_sx) => { /* Nothing to do here! */ }
         Instruction::CMov(cmov) => { /* Nothing to do here! */ }
         Instruction::MovZx(mov_zx) => { /* Nothing to do here! */ }
+        Instruction::MovAbs(movabs) => { /* Nothing to do here! */ }
         Instruction::Mul(mul) => { /* Nothing to do here! */ }
         Instruction::Or(or) => { /* Nothing to do here! */ }
         Instruction::Push(push) => { /* Nothing to do here! */ }

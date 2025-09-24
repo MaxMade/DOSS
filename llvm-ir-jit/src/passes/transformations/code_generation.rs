@@ -2392,6 +2392,22 @@ impl Pass for CodeGenerationPass {
                         )));
                         asm_basic_block.append_instruction(asm_pop);
                     }
+                    crate::lowered::instruction::Instruction::MovAbs(lir_mov_abs) => {
+                        let src = Self::assemble_lir_operand(
+                            &mut state,
+                            compiler_state,
+                            lir_mov_abs.get_src(),
+                        );
+                        let dst = Self::assemble_lir_operand(
+                            &mut state,
+                            compiler_state,
+                            lir_mov_abs.get_dst(),
+                        );
+
+                        let mut asm_mov = AsmInstruction::Mov(AsmMov::new(src, dst));
+                        asm_mov.set_debug_loc(lir_instruction.get_debug_loc().cloned());
+                        asm_basic_block.append_instruction(asm_mov);
+                    }
                 }
             }
 
