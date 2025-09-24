@@ -1728,7 +1728,7 @@ mod interpreter_only {
         false
     );
 
-    jit!(main_for_loop, "main_for_loop", None, &[], 8, false, false);
+    jit!(main_for_loop, "main_for_loop", None, &[], 8, true, false);
 
     jit!(
         main_for_loop_dbg,
@@ -1750,7 +1750,7 @@ mod interpreter_only {
         false
     );
 
-    jit!(main_if_else_0, "main_if_else", None, &[], 1, false, false);
+    jit!(main_if_else_0, "main_if_else", None, &[], 1, true, false);
 
     jit!(
         main_if_else_dbg_0,
@@ -1832,7 +1832,7 @@ mod interpreter_only {
         false
     );
 
-    jit!(main_switch_0, "main_switch", None, &[], 42, false, false);
+    jit!(main_switch_0, "main_switch", None, &[], 42, true, false);
 
     jit!(
         main_switch_dbg_0,
@@ -1884,7 +1884,7 @@ mod interpreter_only {
         false
     );
 
-    jit!(main_call, "main_call", None, &[], 3, false, false);
+    jit!(main_call, "main_call", None, &[], 3, true, false);
 
     jit!(main_call_dbg, "main_call", Some("dbg"), &[], 3, true, false);
 
@@ -1950,7 +1950,7 @@ mod interpreter_only {
         false
     );
 
-    jit!(main_add, "main_add", None, &["foo", "bar"], 6, false, false);
+    jit!(main_add, "main_add", None, &["foo", "bar"], 6, true, false);
 
     jit!(
         main_add_dbg,
@@ -2024,7 +2024,7 @@ mod interpreter_only {
         false
     );
 
-    jit!(main_or, "main_or", None, &["foo"], 11, false, false);
+    jit!(main_or, "main_or", None, &["foo"], 11, true, false);
 
     jit!(
         main_or_dbg,
@@ -2046,7 +2046,7 @@ mod interpreter_only {
         false
     );
 
-    jit!(main_xor, "main_xor", None, &["foo"], 11, false, false);
+    jit!(main_xor, "main_xor", None, &["foo"], 11, true, false);
 
     jit!(
         main_xor_dbg,
@@ -2068,7 +2068,7 @@ mod interpreter_only {
         false
     );
 
-    jit!(main_array, "main_array", None, &["foo"], 3, false, false);
+    jit!(main_array, "main_array", None, &["foo"], 3, true, false);
 
     jit!(
         main_array_dbg,
@@ -2090,7 +2090,7 @@ mod interpreter_only {
         false
     );
 
-    jit!(main_struct, "main_struct", None, &["foo"], 74, false, false);
+    jit!(main_struct, "main_struct", None, &["foo"], 74, true, false);
 
     jit!(
         main_struct_dbg,
@@ -2112,7 +2112,7 @@ mod interpreter_only {
         false
     );
 
-    jit!(main_trunc, "main_trunc", None, &["foo"], 0xc2, false, false);
+    jit!(main_trunc, "main_trunc", None, &["foo"], 0xc2, true, false);
 
     jit!(
         main_trunc_dbg,
@@ -2254,7 +2254,7 @@ mod interpreter_only {
         false
     );
 
-    jit!(main_fn_ptr, "main_fn_ptr", None, &["foo"], 42, false, false);
+    jit!(main_fn_ptr, "main_fn_ptr", None, &["foo"], 42, true, false);
 
     jit!(
         main_fn_ptr_dbg,
@@ -2336,7 +2336,7 @@ mod interpreter_only {
         false
     );
 
-    jit!(main_strlen, "main_strlen", None, &["foo"], 3, false, false);
+    jit!(main_strlen, "main_strlen", None, &["foo"], 3, true, false);
 
     jit!(
         main_strlen_dbg,
@@ -2388,7 +2388,7 @@ mod interpreter_only {
         false
     );
 
-    jit!(main_strcmp_0, "main_strcmp", None, &[], 254, false, false);
+    jit!(main_strcmp_0, "main_strcmp", None, &[], 254, true, false);
 
     jit!(
         main_strcmp_0_dbg,
@@ -2500,23 +2500,23 @@ mod interpreter_only {
         false
     );
 
-    jit!(atoi_0, "atoi", None, &["0"], 0, false, false);
+    jit!(atoi_0, "atoi", None, &["0"], 0, true, false);
 
-    jit!(atoi_0_dbg, "atoi", Some("dbg"), &["0"], 0, false, false);
+    jit!(atoi_0_dbg, "atoi", Some("dbg"), &["0"], 0, true, false);
 
-    jit!(atoi_0_opt, "atoi", Some("opt"), &["0"], 0, false, false);
+    jit!(atoi_0_opt, "atoi", Some("opt"), &["0"], 0, true, false);
 
-    jit!(atoi_1, "atoi", None, &["42"], 42, false, false);
+    jit!(atoi_1, "atoi", None, &["42"], 42, true, false);
 
-    jit!(atoi_1_dbg, "atoi", Some("dbg"), &["42"], 42, false, false);
+    jit!(atoi_1_dbg, "atoi", Some("dbg"), &["42"], 42, true, false);
 
-    jit!(atoi_1_opt, "atoi", Some("opt"), &["42"], 42, false, false);
+    jit!(atoi_1_opt, "atoi", Some("opt"), &["42"], 42, true, false);
 
-    jit!(atoi_2, "atoi", None, &["-2"], 254, false, false);
+    jit!(atoi_2, "atoi", None, &["-2"], 254, true, false);
 
-    jit!(atoi_2_dbg, "atoi", Some("dbg"), &["-2"], 254, false, false);
+    jit!(atoi_2_dbg, "atoi", Some("dbg"), &["-2"], 254, true, false);
 
-    jit!(atoi_2_opt, "atoi", Some("opt"), &["-2"], 254, false, false);
+    jit!(atoi_2_opt, "atoi", Some("opt"), &["-2"], 254, true, false);
 
     jit!(
         main_div,
@@ -2581,7 +2581,7 @@ mod interpreter_only {
     //     false
     // );
 
-    jit!(main_spilling, "main_spilling", None, &[], 120, false, false);
+    jit!(main_spilling, "main_spilling", None, &[], 120, true, false);
 
     // TODO:
     //     parameter_on_stack,
@@ -2616,14 +2616,13 @@ mod interpreter_only {
     // );
 
     // TODO: Missing support for VarArgs
-    // jit!(var_args, "var_args", None, &[], 36, false, false);
+    // jit!(var_args, "var_args", None, &[], 36, true, false);
 
     // TODO: Missing support for VarArgs
-    // jit!(var_args_dbg, "var_args", Some("dbg"), &[], 36, false, false);
+    // jit!(var_args_dbg, "var_args", Some("dbg"), &[], 36, true, false);
 
     // TODO: Error in Linear Scan
-    // #[cfg(not(feature="interpreter-only"))]
-    // jit!(var_args_opt, "var_args", Some("opt"), &[], 36, false, false);
+    // jit!(var_args_opt, "var_args", Some("opt"), &[], 36, true, false);
 
     // TODO: Missing pthread support for interpreter in userspace
     // jit!(
@@ -2691,7 +2690,7 @@ mod interpreter_only {
     //     false
     // );
 
-    jit!(main_assert, "main_assert", None, &["42"], 42, false, false);
+    jit!(main_assert, "main_assert", None, &["42"], 42, true, false);
 
     jit!(
         main_assert_dbg,
@@ -2796,8 +2795,7 @@ mod interpreter_only {
     // );
 
     // TODO: Requires support for aggregated constants in parser
-    // #[cfg(not(feature="interpreter-only"))]
-    // jit!(main_128_byte_reg_opt, "main_128_byte_reg", Some("opt"), &[], 66, false, false);
+    // jit!(main_128_byte_reg_opt, "main_128_byte_reg", Some("opt"), &[], 66, true, false);
 
     jit!(
         intrinsic_memset,
@@ -2830,14 +2828,11 @@ mod interpreter_only {
     );
 
     // TODO: Requires redirecting stdout/stderr
-    // #[cfg(not(feature="interpreter-only"))]
-    // jit!(atomic_fn, "atomic_fn", None, &["foo"], 0, false, false);
+    // jit!(atomic_fn, "atomic_fn", None, &["foo"], 0, true, false);
     //
-    // #[cfg(not(feature="interpreter-only"))]
-    // jit!(atomic_fn_dbg, "atomic_fn", Some("dbg"), &["foo"], 0, false, false);
+    // jit!(atomic_fn_dbg, "atomic_fn", Some("dbg"), &["foo"], 0, true, false);
     //
-    // #[cfg(not(feature="interpreter-only"))]
-    // jit!(atomic_fn_opt, "atomic_fn", Some("opt"), &["foo"], 0, false, false);
+    // jit!(atomic_fn_opt, "atomic_fn", Some("opt"), &["foo"], 0, true, false);
 
     jit!(
         main_int_ptr_casts,
@@ -2870,7 +2865,7 @@ mod interpreter_only {
     );
 
     // TODO: Missing pthread support for interpreter in userspace
-    // jit!(atomic_add_sub, "atomic_add_sub", None, &[], 4, false, false);
+    // jit!(atomic_add_sub, "atomic_add_sub", None, &[], 4, true, false);
 
     // TODO: Missing pthread support for interpreter in userspace
     // jit!(
@@ -2895,7 +2890,7 @@ mod interpreter_only {
     // );
 
     // TODO: Missing pthread support for interpreter in userspace
-    // jit!(atomic_or, "atomic_or", None, &[], 127, false, false);
+    // jit!(atomic_or, "atomic_or", None, &[], 127, true, false);
 
     // TODO: Missing pthread support for interpreter in userspace
     // jit!(
@@ -2909,7 +2904,7 @@ mod interpreter_only {
     // );
 
     // TODO: Missing pthread support for interpreter in userspace
-    // jit!(atomic_and, "atomic_and", None, &[], 128, false, false);
+    // jit!(atomic_and, "atomic_and", None, &[], 128, true, false);
 
     // TODO: Missing pthread support for interpreter in userspace
     // jit!(
@@ -3324,7 +3319,7 @@ mod interpreter_only {
     // );
 
     // TODO: Requires redirecting stdout/stderr
-    // jit!(static_call, "static_call", None::<&str>, &[], 0, false, false);
+    // jit!(static_call, "static_call", None::<&str>, &[], 0, true, false);
 }
 
 mod static_call {
