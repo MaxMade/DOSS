@@ -3,6 +3,7 @@ extern crate cbindgen;
 use std::env;
 
 fn main() {
+    // Create bindings
     println!("cargo::rerun-if-changed=src/jit/bindings.rs");
 
     let mut crate_dir = env::var("CARGO_MANIFEST_DIR").unwrap();
@@ -20,4 +21,13 @@ fn main() {
         .generate()
         .expect("Unable to generate bindings")
         .write_to_file("jit.h");
+
+    // Build test dependencies
+    #[cfg(feature = "std")]
+    println!("cargo::rerun-if-changed=src/tests/output.c");
+
+    #[cfg(feature = "std")]
+    cc::Build::new()
+        .file("src/tests/output.c")
+        .compile("output");
 }

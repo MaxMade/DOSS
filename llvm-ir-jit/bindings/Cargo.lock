@@ -311,6 +311,7 @@ name = "llvm-ir-jit"
 version = "0.1.0"
 dependencies = [
  "cbindgen",
+ "cc",
  "clap",
  "env_logger",
  "lazy_static",
