@@ -11,7 +11,10 @@ use core::sync::atomic::Ordering as AtomicOrdering;
 use alloc::collections::btree_map::BTreeMap;
 use alloc::collections::linked_list::LinkedList;
 use alloc::vec::Vec;
+use llvm_ir_parser::bitcode::instructions::atomicrmw::AtomicRMW;
+use llvm_ir_parser::bitcode::instructions::atomicstore::AtomicStore;
 use llvm_ir_parser::bitcode::r#type::Typed;
+use llvm_ir_parser::parser::codes::opcode::RMWOperation;
 
 use crate::compiler::symbol::Symbol;
 use crate::jit::allocator::Allocator;
@@ -1139,6 +1142,7 @@ impl<'a> InterpreterState<'a> {
                 };
 
                 self.access_local_variable(dst_local_var, |operand| {
+                    operand.0.clear();
                     operand
                         .0
                         .extend_from_slice(previous.to_ne_bytes().as_slice());
@@ -1161,6 +1165,7 @@ impl<'a> InterpreterState<'a> {
                 };
 
                 self.access_local_variable(dst_local_var, |operand| {
+                    operand.0.clear();
                     operand
                         .0
                         .extend_from_slice(previous.to_ne_bytes().as_slice());
@@ -1183,6 +1188,7 @@ impl<'a> InterpreterState<'a> {
                 };
 
                 self.access_local_variable(dst_local_var, |operand| {
+                    operand.0.clear();
                     operand
                         .0
                         .extend_from_slice(previous.to_ne_bytes().as_slice());
@@ -1205,6 +1211,7 @@ impl<'a> InterpreterState<'a> {
                 };
 
                 self.access_local_variable(dst_local_var, |operand| {
+                    operand.0.clear();
                     operand
                         .0
                         .extend_from_slice(previous.to_ne_bytes().as_slice());
@@ -1215,6 +1222,228 @@ impl<'a> InterpreterState<'a> {
                 "Unexpected operand type: {}",
                 instruction.dst_operand.typed()
             ),
+        };
+    }
+
+    fn interpret_atomic_rmw<CBs: Callbacks, Alloc: Allocator>(
+        &mut self,
+        instruction: &AtomicRMW,
+        jit: &JIT<CBs, Alloc>,
+    ) {
+        // Parse arguments
+        let src_operand = self.interpret_operand_read(&instruction.src_operand, jit);
+        let next_value = self.interpret_operand_read(&instruction.next_value, jit);
+        let ordering = match instruction.ordering {
+            LLVMAtomicOrdering::NotAtomic => AtomicOrdering::Relaxed,
+            LLVMAtomicOrdering::Unordered => AtomicOrdering::Relaxed,
+            LLVMAtomicOrdering::Monotonic => AtomicOrdering::Relaxed,
+            LLVMAtomicOrdering::Acquire => AtomicOrdering::Acquire,
+            LLVMAtomicOrdering::Release => AtomicOrdering::Release,
+            LLVMAtomicOrdering::AcqRel => AtomicOrdering::AcqRel,
+            LLVMAtomicOrdering::SeqCst => AtomicOrdering::SeqCst,
+        };
+
+        let dst_local_var = match &instruction.dst_operand {
+            LLVMOperand::LocalVariable(local_var) => local_var,
+            operand => panic!(
+                "Unexpected destination operand for cmpxchg instruction: {}",
+                operand
+            ),
+        };
+
+        match instruction.next_value.size() {
+            1 => {
+                let src_operand = unsafe { (src_operand as *const AtomicU8).as_ref().unwrap() };
+                let next_value = next_value as u8;
+                let next_value = next_value as u8;
+
+                let previous = match instruction.opcode {
+                    RMWOperation::Xchg => src_operand.swap(next_value, ordering),
+                    RMWOperation::Add => src_operand.fetch_add(next_value, ordering),
+                    RMWOperation::Sub => src_operand.fetch_sub(next_value, ordering),
+                    RMWOperation::And => src_operand.fetch_and(next_value, ordering),
+                    RMWOperation::Nand => todo!(),
+                    RMWOperation::Or => src_operand.fetch_or(next_value, ordering),
+                    RMWOperation::Xor => src_operand.fetch_xor(next_value, ordering),
+                    RMWOperation::Max => todo!(),
+                    RMWOperation::Min => todo!(),
+                    RMWOperation::Umax => todo!(),
+                    RMWOperation::Umin => todo!(),
+                    RMWOperation::Fadd => todo!(),
+                    RMWOperation::Fsub => todo!(),
+                    RMWOperation::Fmax => todo!(),
+                    RMWOperation::Fmin => todo!(),
+                };
+
+                self.access_local_variable(dst_local_var, |operand| {
+                    operand.0.clear();
+                    operand
+                        .0
+                        .extend_from_slice(previous.to_ne_bytes().as_slice());
+                });
+            }
+            2 => {
+                let src_operand = unsafe { (src_operand as *const AtomicU16).as_ref().unwrap() };
+                let next_value = next_value as u16;
+                let next_value = next_value as u16;
+
+                let previous = match instruction.opcode {
+                    RMWOperation::Xchg => src_operand.swap(next_value, ordering),
+                    RMWOperation::Add => src_operand.fetch_add(next_value, ordering),
+                    RMWOperation::Sub => src_operand.fetch_sub(next_value, ordering),
+                    RMWOperation::And => src_operand.fetch_and(next_value, ordering),
+                    RMWOperation::Nand => todo!(),
+                    RMWOperation::Or => src_operand.fetch_or(next_value, ordering),
+                    RMWOperation::Xor => src_operand.fetch_xor(next_value, ordering),
+                    RMWOperation::Max => todo!(),
+                    RMWOperation::Min => todo!(),
+                    RMWOperation::Umax => todo!(),
+                    RMWOperation::Umin => todo!(),
+                    RMWOperation::Fadd => todo!(),
+                    RMWOperation::Fsub => todo!(),
+                    RMWOperation::Fmax => todo!(),
+                    RMWOperation::Fmin => todo!(),
+                };
+
+                self.access_local_variable(dst_local_var, |operand| {
+                    operand.0.clear();
+                    operand
+                        .0
+                        .extend_from_slice(previous.to_ne_bytes().as_slice());
+                });
+            }
+            4 => {
+                let src_operand = unsafe { (src_operand as *const AtomicU32).as_ref().unwrap() };
+                let next_value = next_value as u32;
+                let next_value = next_value as u32;
+
+                let previous = match instruction.opcode {
+                    RMWOperation::Xchg => src_operand.swap(next_value, ordering),
+                    RMWOperation::Add => src_operand.fetch_add(next_value, ordering),
+                    RMWOperation::Sub => src_operand.fetch_sub(next_value, ordering),
+                    RMWOperation::And => src_operand.fetch_and(next_value, ordering),
+                    RMWOperation::Nand => todo!(),
+                    RMWOperation::Or => src_operand.fetch_or(next_value, ordering),
+                    RMWOperation::Xor => src_operand.fetch_xor(next_value, ordering),
+                    RMWOperation::Max => todo!(),
+                    RMWOperation::Min => todo!(),
+                    RMWOperation::Umax => todo!(),
+                    RMWOperation::Umin => todo!(),
+                    RMWOperation::Fadd => todo!(),
+                    RMWOperation::Fsub => todo!(),
+                    RMWOperation::Fmax => todo!(),
+                    RMWOperation::Fmin => todo!(),
+                };
+
+                self.access_local_variable(dst_local_var, |operand| {
+                    operand.0.clear();
+                    operand
+                        .0
+                        .extend_from_slice(previous.to_ne_bytes().as_slice());
+                });
+            }
+            8 => {
+                let src_operand = unsafe { (src_operand as *const AtomicU64).as_ref().unwrap() };
+                let next_value = next_value as u64;
+                let next_value = next_value as u64;
+
+                let previous = match instruction.opcode {
+                    RMWOperation::Xchg => src_operand.swap(next_value, ordering),
+                    RMWOperation::Add => src_operand.fetch_add(next_value, ordering),
+                    RMWOperation::Sub => src_operand.fetch_sub(next_value, ordering),
+                    RMWOperation::And => src_operand.fetch_and(next_value, ordering),
+                    RMWOperation::Nand => todo!(),
+                    RMWOperation::Or => src_operand.fetch_or(next_value, ordering),
+                    RMWOperation::Xor => src_operand.fetch_xor(next_value, ordering),
+                    RMWOperation::Max => todo!(),
+                    RMWOperation::Min => todo!(),
+                    RMWOperation::Umax => todo!(),
+                    RMWOperation::Umin => todo!(),
+                    RMWOperation::Fadd => todo!(),
+                    RMWOperation::Fsub => todo!(),
+                    RMWOperation::Fmax => todo!(),
+                    RMWOperation::Fmin => todo!(),
+                };
+
+                self.access_local_variable(dst_local_var, |operand| {
+                    operand.0.clear();
+                    operand
+                        .0
+                        .extend_from_slice(previous.to_ne_bytes().as_slice());
+                });
+            }
+            _ => panic!("Unnext operand type: {}", instruction.dst_operand.typed()),
+        };
+    }
+
+    fn interpret_atomic_store<CBs: Callbacks, Alloc: Allocator>(
+        &mut self,
+        instruction: &AtomicStore,
+        jit: &JIT<CBs, Alloc>,
+    ) {
+        let value = self.interpret_operand_read(&instruction.src_operand, jit);
+
+        let ordering = match instruction.ordering {
+            LLVMAtomicOrdering::NotAtomic => AtomicOrdering::Relaxed,
+            LLVMAtomicOrdering::Unordered => AtomicOrdering::Relaxed,
+            LLVMAtomicOrdering::Monotonic => AtomicOrdering::Relaxed,
+            LLVMAtomicOrdering::Acquire => AtomicOrdering::Acquire,
+            LLVMAtomicOrdering::Release => AtomicOrdering::Release,
+            LLVMAtomicOrdering::AcqRel => AtomicOrdering::AcqRel,
+            LLVMAtomicOrdering::SeqCst => AtomicOrdering::SeqCst,
+        };
+
+        let ptr = match &instruction.dst_operand {
+            LLVMOperand::GlobalVariable(global_variable) => {
+                jit.address(&global_variable.identifier).unwrap().as_ptr() as _
+            }
+            LLVMOperand::LocalVariable(local_var) => self
+                .access_local_variable(local_var, |operand| {
+                    operand.read_raw_unsigned(&local_var.ty) as *mut c_void
+                }),
+            LLVMOperand::Constant(constant) => match &**constant {
+                LLVMConstant::CeCast { .. } => todo!(),
+                LLVMConstant::CeGep {
+                    base_ty,
+                    src_operand,
+                    offsets,
+                    ..
+                }
+                | LLVMConstant::CeInboundsGep {
+                    base_ty,
+                    src_operand,
+                    offsets,
+                    ..
+                } => self.getelementptr_helper(src_operand, offsets, base_ty, jit) as _,
+                dst_operand => panic!(
+                    "Unexpected destination operand for store instruction: {}",
+                    dst_operand
+                ),
+            },
+            dst_operand => panic!(
+                "Unexpected destination operand for store instruction: {}",
+                dst_operand
+            ),
+        };
+
+        match instruction.dst_operand.size() {
+            1 => {
+                let dst = unsafe { (ptr as *const AtomicU8).as_ref().unwrap() };
+                dst.store(value as _, ordering);
+            }
+            2 => {
+                let dst = unsafe { (ptr as *const AtomicU16).as_ref().unwrap() };
+                dst.store(value as _, ordering);
+            }
+            4 => {
+                let dst = unsafe { (ptr as *const AtomicU32).as_ref().unwrap() };
+                dst.store(value as _, ordering);
+            }
+            8 => {
+                let dst = unsafe { (ptr as *const AtomicU64).as_ref().unwrap() };
+                dst.store(value as _, ordering);
+            }
+            size => panic!("Unexpected operand size for store: {}", size),
         };
     }
 }
@@ -1273,9 +1502,7 @@ pub fn interpret<CBs: Callbacks, Alloc: Allocator>(
         .find(|function| function.identifier == symbol.identifier())
         .unwrap();
 
-    let allocator = jit.stack_with(|stack| {
-        stack.produce(token).unwrap()
-    });
+    let allocator = jit.stack_with(|stack| stack.produce(token).unwrap());
     let mut state = InterpreterState {
         pc: function.instructions.first().unwrap().get_pc(),
         prev_bb: None,
@@ -1373,9 +1600,13 @@ pub fn interpret<CBs: Callbacks, Alloc: Allocator>(
                 state.interpret_compare_exchange(instruction, jit);
             }
             LLVMInstruction::AtomicFence(_instruction) => todo!(),
-            LLVMInstruction::AtomicRMW(_instruction) => todo!(),
+            LLVMInstruction::AtomicRMW(instruction) => {
+                state.interpret_atomic_rmw(instruction, jit);
+            }
             LLVMInstruction::AtomicLoad(_instruction) => todo!(),
-            LLVMInstruction::AtomicStore(_instruction) => todo!(),
+            LLVMInstruction::AtomicStore(instruction) => {
+                state.interpret_atomic_store(instruction, jit);
+            }
         }
 
         state.pc += 1;
