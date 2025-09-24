@@ -55,11 +55,11 @@ type SignedValue = i64;
 
 /// Operand representation used by interpreter.
 #[derive(Debug)]
-struct Operand<'a, 'b>(Vec<u8, &'a BumpAllocator<'b>>);
+struct Operand<'a>(Vec<u8, &'a BumpAllocator>);
 
-impl<'a, 'b> Operand<'a, 'b> {
+impl<'a> Operand<'a> {
     /// Create uninitialized [`Operand`].
-    const fn new(allocator: &'a BumpAllocator<'b>) -> Self {
+    const fn new(allocator: &'a BumpAllocator) -> Self {
         Self(Vec::new_in(allocator))
     }
 
@@ -172,7 +172,7 @@ impl<'a, 'b> Operand<'a, 'b> {
     }
 }
 
-impl<'a, 'b> Display for Operand<'a, 'b> {
+impl<'a> Display for Operand<'a> {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         write!(f, "{:x?}", self.0)
     }
@@ -180,17 +180,17 @@ impl<'a, 'b> Display for Operand<'a, 'b> {
 
 /// Function-specific state of interpreter.
 #[derive(Debug)]
-pub struct InterpreterState<'a, 'b> {
+pub struct InterpreterState<'a> {
     pc: LLVMPC,
     prev_bb: Option<LLVMBasicBlockID>,
     curr_bb: Option<LLVMBasicBlockID>,
     next_bb: Option<LLVMBasicBlockID>,
-    allocator: &'a BumpAllocator<'b>,
-    operands: BTreeMap<LLVMLocalVariableRef, Operand<'a, 'b>, &'a BumpAllocator<'b>>,
-    anonymous_operands: LinkedList<Operand<'a, 'b>, &'a BumpAllocator<'b>>,
+    allocator: &'a BumpAllocator,
+    operands: BTreeMap<LLVMLocalVariableRef, Operand<'a>, &'a BumpAllocator>,
+    anonymous_operands: LinkedList<Operand<'a>, &'a BumpAllocator>,
 }
 
-impl<'a, 'b> InterpreterState<'a, 'b> {
+impl<'a> InterpreterState<'a> {
     /// Access [`Operand`] for given [`LLVMLocalVariableRef`].
     fn access_local_variable<R, F: Fn(&mut Operand) -> R>(
         &mut self,
@@ -208,7 +208,7 @@ impl<'a, 'b> InterpreterState<'a, 'b> {
     }
 
     /// Register anonymous [`Operand`].
-    fn register_anonymous(&mut self, operand: Operand<'a, 'b>) {
+    fn register_anonymous(&mut self, operand: Operand<'a>) {
         self.anonymous_operands.push_back(operand);
     }
 
@@ -1273,9 +1273,9 @@ pub fn interpret<CBs: Callbacks, Alloc: Allocator>(
         .find(|function| function.identifier == symbol.identifier())
         .unwrap();
 
-    let stack = jit.stack();
-    let remaining = stack.remaining();
-    let allocator = stack.produce(token).unwrap();
+    let allocator = jit.stack_with(|stack| {
+        stack.produce(token).unwrap()
+    });
     let mut state = InterpreterState {
         pc: function.instructions.first().unwrap().get_pc(),
         prev_bb: None,
@@ -1383,5 +1383,4 @@ pub fn interpret<CBs: Callbacks, Alloc: Allocator>(
 
     drop(state);
     drop(allocator);
-    assert!(stack.remaining() == remaining);
 }
