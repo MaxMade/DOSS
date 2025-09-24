@@ -1899,7 +1899,14 @@ mod asm {
         false
     );
 
-    compile_asm!(intrinsic_clz, "intrinsic_clz", Version::Default, &[], 0, false);
+    compile_asm!(
+        intrinsic_clz,
+        "intrinsic_clz",
+        Version::Default,
+        &[],
+        0,
+        false
+    );
 
     compile_asm!(
         intrinsic_clz_dbg,
@@ -1919,7 +1926,14 @@ mod asm {
         false
     );
 
-    compile_asm!(intrinsic_ffs, "intrinsic_ffs", Version::Default, &[], 0, false);
+    compile_asm!(
+        intrinsic_ffs,
+        "intrinsic_ffs",
+        Version::Default,
+        &[],
+        0,
+        false
+    );
 
     compile_asm!(
         intrinsic_ffs_dbg,
@@ -1963,7 +1977,14 @@ mod asm {
         0,
         false
     );
-    compile_asm!(tacle_anagram, "tacle_anagram", Version::Default, &[], 0, false);
+    compile_asm!(
+        tacle_anagram,
+        "tacle_anagram",
+        Version::Default,
+        &[],
+        0,
+        false
+    );
     compile_asm!(
         tacle_cjpeg_transupp,
         "tacle_cjpeg_transupp",
@@ -1980,8 +2001,22 @@ mod asm {
         0,
         false
     );
-    compile_asm!(tacle_gsm_enc, "tacle_gsm_enc", Version::Default, &[], 0, false);
-    compile_asm!(tacle_gsm_dec, "tacle_gsm_dec", Version::Default, &[], 0, false);
+    compile_asm!(
+        tacle_gsm_enc,
+        "tacle_gsm_enc",
+        Version::Default,
+        &[],
+        0,
+        false
+    );
+    compile_asm!(
+        tacle_gsm_dec,
+        "tacle_gsm_dec",
+        Version::Default,
+        &[],
+        0,
+        false
+    );
     compile_asm!(
         tacle_cjpeg_wrbmp,
         "tacle_cjpeg_wrbmp",
@@ -4029,7 +4064,14 @@ mod obj {
         };
     }
 
-    compile_obj!(main_return_42, "main_return_42", Version::Default, &[], 42, false);
+    compile_obj!(
+        main_return_42,
+        "main_return_42",
+        Version::Default,
+        &[],
+        42,
+        false
+    );
 
     compile_obj!(
         main_return_42_opt,
@@ -4040,7 +4082,14 @@ mod obj {
         false
     );
 
-    compile_obj!(main_for_loop, "main_for_loop", Version::Default, &[], 8, false);
+    compile_obj!(
+        main_for_loop,
+        "main_for_loop",
+        Version::Default,
+        &[],
+        8,
+        false
+    );
 
     compile_obj!(
         main_for_loop_opt,
@@ -4051,7 +4100,14 @@ mod obj {
         false
     );
 
-    compile_obj!(main_if_else_0, "main_if_else", Version::Default, &[], 1, false);
+    compile_obj!(
+        main_if_else_0,
+        "main_if_else",
+        Version::Default,
+        &[],
+        1,
+        false
+    );
 
     compile_obj!(
         main_if_else_opt_0,
@@ -4062,7 +4118,14 @@ mod obj {
         false
     );
 
-    compile_obj!(main_if_else_1, "main_if_else", Version::Default, &["foo"], 2, false);
+    compile_obj!(
+        main_if_else_1,
+        "main_if_else",
+        Version::Default,
+        &["foo"],
+        2,
+        false
+    );
 
     compile_obj!(
         main_if_else_opt_1,
@@ -4091,7 +4154,14 @@ mod obj {
         false
     );
 
-    compile_obj!(main_switch_0, "main_switch", Version::Default, &[], 42, false);
+    compile_obj!(
+        main_switch_0,
+        "main_switch",
+        Version::Default,
+        &[],
+        42,
+        false
+    );
 
     compile_obj!(
         main_switch_opt_0,
@@ -4102,7 +4172,14 @@ mod obj {
         false
     );
 
-    compile_obj!(main_switch_1, "main_switch", Version::Default, &["foo"], 64, false);
+    compile_obj!(
+        main_switch_1,
+        "main_switch",
+        Version::Default,
+        &["foo"],
+        64,
+        false
+    );
 
     compile_obj!(
         main_switch_opt_1,
@@ -4115,9 +4192,23 @@ mod obj {
 
     compile_obj!(main_call, "main_call", Version::Default, &[], 3, false);
 
-    compile_obj!(main_call_opt, "main_call", Version::Optimized, &[], 3, false);
+    compile_obj!(
+        main_call_opt,
+        "main_call",
+        Version::Optimized,
+        &[],
+        3,
+        false
+    );
 
-    compile_obj!(main_return_argc_0, "main_return_argc", Version::Default, &[], 1, false);
+    compile_obj!(
+        main_return_argc_0,
+        "main_return_argc",
+        Version::Default,
+        &[],
+        1,
+        false
+    );
 
     compile_obj!(
         main_return_argc_opt_0,
@@ -4146,7 +4237,14 @@ mod obj {
         false
     );
 
-    compile_obj!(main_add, "main_add", Version::Default, &["foo", "bar"], 6, false);
+    compile_obj!(
+        main_add,
+        "main_add",
+        Version::Default,
+        &["foo", "bar"],
+        6,
+        false
+    );
 
     compile_obj!(
         main_add_opt,
@@ -4157,7 +4255,14 @@ mod obj {
         false
     );
 
-    compile_obj!(main_sub, "main_sub", Version::Default, &["foo", "bar"], 78, false);
+    compile_obj!(
+        main_sub,
+        "main_sub",
+        Version::Default,
+        &["foo", "bar"],
+        78,
+        false
+    );
 
     compile_obj!(
         main_sub_opt,
@@ -4168,7 +4273,14 @@ mod obj {
         false
     );
 
-    compile_obj!(main_mul, "main_mul", Version::Default, &["foo", "bar"], 189, false);
+    compile_obj!(
+        main_mul,
+        "main_mul",
+        Version::Default,
+        &["foo", "bar"],
+        189,
+        false
+    );
 
     compile_obj!(
         main_mul_opt,
@@ -4181,13 +4293,34 @@ mod obj {
 
     compile_obj!(main_or, "main_or", Version::Default, &["foo"], 11, false);
 
-    compile_obj!(main_or_opt, "main_or", Version::Optimized, &["foo"], 11, false);
+    compile_obj!(
+        main_or_opt,
+        "main_or",
+        Version::Optimized,
+        &["foo"],
+        11,
+        false
+    );
 
     compile_obj!(main_xor, "main_xor", Version::Default, &["foo"], 11, false);
 
-    compile_obj!(main_xor_opt, "main_xor", Version::Optimized, &["foo"], 11, false);
+    compile_obj!(
+        main_xor_opt,
+        "main_xor",
+        Version::Optimized,
+        &["foo"],
+        11,
+        false
+    );
 
-    compile_obj!(main_array, "main_array", Version::Default, &["foo"], 3, false);
+    compile_obj!(
+        main_array,
+        "main_array",
+        Version::Default,
+        &["foo"],
+        3,
+        false
+    );
 
     compile_obj!(
         main_array_opt,
@@ -4198,7 +4331,14 @@ mod obj {
         false
     );
 
-    compile_obj!(main_array_2d, "main_array_2d", Version::Default, &[], 0, false);
+    compile_obj!(
+        main_array_2d,
+        "main_array_2d",
+        Version::Default,
+        &[],
+        0,
+        false
+    );
 
     compile_obj!(
         main_array_2d_opt,
@@ -4209,7 +4349,14 @@ mod obj {
         false
     );
 
-    compile_obj!(main_struct, "main_struct", Version::Default, &["foo"], 74, false);
+    compile_obj!(
+        main_struct,
+        "main_struct",
+        Version::Default,
+        &["foo"],
+        74,
+        false
+    );
 
     compile_obj!(
         main_struct_opt,
@@ -4220,7 +4367,14 @@ mod obj {
         false
     );
 
-    compile_obj!(main_trunc, "main_trunc", Version::Default, &["foo"], 0xc2, false);
+    compile_obj!(
+        main_trunc,
+        "main_trunc",
+        Version::Default,
+        &["foo"],
+        0xc2,
+        false
+    );
 
     compile_obj!(
         main_trunc_opt,
@@ -4231,11 +4385,32 @@ mod obj {
         false
     );
 
-    compile_obj!(main_phi, "main_phi", Version::Default, &["c", "c"], 0, false);
+    compile_obj!(
+        main_phi,
+        "main_phi",
+        Version::Default,
+        &["c", "c"],
+        0,
+        false
+    );
 
-    compile_obj!(main_phi_opt, "main_phi", Version::Optimized, &["c", "c"], 0, false);
+    compile_obj!(
+        main_phi_opt,
+        "main_phi",
+        Version::Optimized,
+        &["c", "c"],
+        0,
+        false
+    );
 
-    compile_obj!(main_fibonacci, "main_fibonacci", Version::Default, &["foo"], 55, false);
+    compile_obj!(
+        main_fibonacci,
+        "main_fibonacci",
+        Version::Default,
+        &["foo"],
+        55,
+        false
+    );
 
     compile_obj!(
         main_fibonacci_opt,
@@ -4300,7 +4475,14 @@ mod obj {
         false
     );
 
-    compile_obj!(main_fn_ptr, "main_fn_ptr", Version::Default, &["foo"], 42, false);
+    compile_obj!(
+        main_fn_ptr,
+        "main_fn_ptr",
+        Version::Default,
+        &["foo"],
+        42,
+        false
+    );
 
     compile_obj!(
         main_fn_ptr_opt,
@@ -4347,7 +4529,14 @@ mod obj {
         false
     );
 
-    compile_obj!(main_strlen, "main_strlen", Version::Default, &["foo"], 3, false);
+    compile_obj!(
+        main_strlen,
+        "main_strlen",
+        Version::Default,
+        &["foo"],
+        3,
+        false
+    );
 
     compile_obj!(
         main_strlen_opt,
@@ -4376,7 +4565,14 @@ mod obj {
         false
     );
 
-    compile_obj!(main_strcmp_0, "main_strcmp", Version::Default, &[], 254, false);
+    compile_obj!(
+        main_strcmp_0,
+        "main_strcmp",
+        Version::Default,
+        &[],
+        254,
+        false
+    );
 
     compile_obj!(
         main_strcmp_0_opt,
@@ -4453,7 +4649,14 @@ mod obj {
 
     compile_obj!(atoi_2_opt, "atoi", Version::Optimized, &["-2"], 254, false);
 
-    compile_obj!(main_div, "main_div", Version::Default, &["1", "2", "3",], 8, false);
+    compile_obj!(
+        main_div,
+        "main_div",
+        Version::Default,
+        &["1", "2", "3",],
+        8,
+        false
+    );
 
     compile_obj!(
         main_div_opt,
@@ -4464,7 +4667,14 @@ mod obj {
         false
     );
 
-    compile_obj!(jitty_spinlock, "jitty_spinlock", Version::Default, &[], 156, false);
+    compile_obj!(
+        jitty_spinlock,
+        "jitty_spinlock",
+        Version::Default,
+        &[],
+        156,
+        false
+    );
 
     compile_obj!(
         jitty_spinlock_opt,
@@ -4475,7 +4685,14 @@ mod obj {
         false
     );
 
-    compile_obj!(main_spilling, "main_spilling", Version::Default, &[], 120, false);
+    compile_obj!(
+        main_spilling,
+        "main_spilling",
+        Version::Default,
+        &[],
+        120,
+        false
+    );
 
     compile_obj!(
         parameter_on_stack,
@@ -4500,7 +4717,14 @@ mod obj {
     // TODO: Error in Linear Scan
     // compile_obj!(var_args_opt, "var_args", Version::Optimized, &[], 36, false);
 
-    compile_obj!(jitty_ticketlock, "jitty_ticketlock", Version::Default, &[], 156, false);
+    compile_obj!(
+        jitty_ticketlock,
+        "jitty_ticketlock",
+        Version::Default,
+        &[],
+        156,
+        false
+    );
 
     compile_obj!(
         jitty_ticketlock_opt,
@@ -4531,7 +4755,14 @@ mod obj {
 
     compile_obj!(libc_printf, "libc_printf", Version::Default, &[], 31, false);
 
-    compile_obj!(libc_printf_opt, "libc_printf", Version::Optimized, &[], 31, false);
+    compile_obj!(
+        libc_printf_opt,
+        "libc_printf",
+        Version::Optimized,
+        &[],
+        31,
+        false
+    );
 
     compile_obj!(
         list,
@@ -4563,7 +4794,14 @@ mod obj {
         false
     );
 
-    compile_obj!(jitty_printf, "jitty_printf", Version::Default, &[], 0, false);
+    compile_obj!(
+        jitty_printf,
+        "jitty_printf",
+        Version::Default,
+        &[],
+        0,
+        false
+    );
 
     // TODO: Requires support for additional attributes in parser
     // compile_obj!(jitty_printf_opt, "jitty_printf", Version::Optimized, &[], 0, false);
@@ -4604,7 +4842,14 @@ mod obj {
         false
     );
 
-    compile_obj!(main_assert, "main_assert", Version::Default, &["42"], 42, false);
+    compile_obj!(
+        main_assert,
+        "main_assert",
+        Version::Default,
+        &["42"],
+        42,
+        false
+    );
 
     compile_obj!(
         main_assert_opt,
@@ -4633,7 +4878,14 @@ mod obj {
         false
     );
 
-    compile_obj!(atomic_add_sub, "atomic_add_sub", Version::Default, &[], 4, false);
+    compile_obj!(
+        atomic_add_sub,
+        "atomic_add_sub",
+        Version::Default,
+        &[],
+        4,
+        false
+    );
 
     compile_obj!(
         atomic_add_sub_opt,
@@ -4654,7 +4906,14 @@ mod obj {
     // TODO: Errand in Linear Scan
     // compile_obj!(atomic_and_opt, "atomic_and", Version::Optimized, &[], 128, false);
 
-    compile_obj!(main_array_odd, "main_array_odd", Version::Default, &[], 0, false);
+    compile_obj!(
+        main_array_odd,
+        "main_array_odd",
+        Version::Default,
+        &[],
+        0,
+        false
+    );
 
     compile_obj!(
         main_array_odd_opt,
@@ -4683,7 +4942,14 @@ mod obj {
         false
     );
 
-    compile_obj!(main_callbacks_0, "main_callbacks", Version::Default, &[], 4, false);
+    compile_obj!(
+        main_callbacks_0,
+        "main_callbacks",
+        Version::Default,
+        &[],
+        4,
+        false
+    );
 
     compile_obj!(
         main_callbacks_opt_0,
@@ -4694,7 +4960,14 @@ mod obj {
         false
     );
 
-    compile_obj!(main_callbacks_1, "main_callbacks", Version::Default, &["foo"], 9, false);
+    compile_obj!(
+        main_callbacks_1,
+        "main_callbacks",
+        Version::Default,
+        &["foo"],
+        9,
+        false
+    );
 
     compile_obj!(
         main_callbacks_opt_1,
@@ -4705,7 +4978,14 @@ mod obj {
         false
     );
 
-    compile_obj!(main_128_byte_reg, "main_128_byte_reg", Version::Default, &[], 66, false);
+    compile_obj!(
+        main_128_byte_reg,
+        "main_128_byte_reg",
+        Version::Default,
+        &[],
+        66,
+        false
+    );
 
     // TODO: Requires support for aggregated constants in parser
     // compile_obj!(main_128_byte_reg_opt, "main_128_byte_reg", Version::Optimized, &[], 66, false);
@@ -4734,9 +5014,23 @@ mod obj {
 
     compile_obj!(atomic_fn, "atomic_fn", Version::Default, &["foo"], 0, false);
 
-    compile_obj!(atomic_f_opt, "atomic_fn", Version::Optimized, &["foo"], 0, false);
+    compile_obj!(
+        atomic_f_opt,
+        "atomic_fn",
+        Version::Optimized,
+        &["foo"],
+        0,
+        false
+    );
 
-    compile_obj!(atomic_fence, "atomic_fence", Version::Default, &["foo"], 0, false);
+    compile_obj!(
+        atomic_fence,
+        "atomic_fence",
+        Version::Default,
+        &["foo"],
+        0,
+        false
+    );
 
     compile_obj!(
         atomic_fence_opt,
@@ -4873,7 +5167,14 @@ mod obj {
         false
     );
 
-    compile_obj!(intrinsic_clz, "intrinsic_clz", Version::Default, &[], 0, false);
+    compile_obj!(
+        intrinsic_clz,
+        "intrinsic_clz",
+        Version::Default,
+        &[],
+        0,
+        false
+    );
 
     compile_obj!(
         intrinsic_clz_opt,
@@ -4884,7 +5185,14 @@ mod obj {
         false
     );
 
-    compile_obj!(intrinsic_ffs, "intrinsic_ffs", Version::Default, &[], 0, false);
+    compile_obj!(
+        intrinsic_ffs,
+        "intrinsic_ffs",
+        Version::Default,
+        &[],
+        0,
+        false
+    );
 
     compile_obj!(
         intrinsic_ffs_opt,
@@ -4919,7 +5227,14 @@ mod obj {
         0,
         false
     );
-    compile_obj!(tacle_anagram, "tacle_anagram", Version::Default, &[], 0, false);
+    compile_obj!(
+        tacle_anagram,
+        "tacle_anagram",
+        Version::Default,
+        &[],
+        0,
+        false
+    );
     compile_obj!(
         tacle_cjpeg_transupp,
         "tacle_cjpeg_transupp",
@@ -4936,8 +5251,22 @@ mod obj {
         0,
         false
     );
-    compile_obj!(tacle_gsm_enc, "tacle_gsm_enc", Version::Default, &[], 0, false);
-    compile_obj!(tacle_gsm_dec, "tacle_gsm_dec", Version::Default, &[], 0, false);
+    compile_obj!(
+        tacle_gsm_enc,
+        "tacle_gsm_enc",
+        Version::Default,
+        &[],
+        0,
+        false
+    );
+    compile_obj!(
+        tacle_gsm_dec,
+        "tacle_gsm_dec",
+        Version::Default,
+        &[],
+        0,
+        false
+    );
     compile_obj!(
         tacle_cjpeg_wrbmp,
         "tacle_cjpeg_wrbmp",
@@ -5005,7 +5334,14 @@ mod obj {
     mod spectrev1_mitigation {
         use super::*;
 
-        compile_obj!(main_return_42, "main_return_42", Version::Default, &[], 42, true);
+        compile_obj!(
+            main_return_42,
+            "main_return_42",
+            Version::Default,
+            &[],
+            42,
+            true
+        );
 
         compile_obj!(
             main_return_42_opt,
@@ -5016,7 +5352,14 @@ mod obj {
             true
         );
 
-        compile_obj!(main_for_loop, "main_for_loop", Version::Default, &[], 8, true);
+        compile_obj!(
+            main_for_loop,
+            "main_for_loop",
+            Version::Default,
+            &[],
+            8,
+            true
+        );
 
         compile_obj!(
             main_for_loop_opt,
@@ -5027,7 +5370,14 @@ mod obj {
             true
         );
 
-        compile_obj!(main_if_else_0, "main_if_else", Version::Default, &[], 1, true);
+        compile_obj!(
+            main_if_else_0,
+            "main_if_else",
+            Version::Default,
+            &[],
+            1,
+            true
+        );
 
         compile_obj!(
             main_if_else_opt_0,
@@ -5038,7 +5388,14 @@ mod obj {
             true
         );
 
-        compile_obj!(main_if_else_1, "main_if_else", Version::Default, &["foo"], 2, true);
+        compile_obj!(
+            main_if_else_1,
+            "main_if_else",
+            Version::Default,
+            &["foo"],
+            2,
+            true
+        );
 
         compile_obj!(
             main_if_else_opt_1,
@@ -5067,11 +5424,32 @@ mod obj {
             true
         );
 
-        compile_obj!(main_switch_0, "main_switch", Version::Default, &[], 42, true);
+        compile_obj!(
+            main_switch_0,
+            "main_switch",
+            Version::Default,
+            &[],
+            42,
+            true
+        );
 
-        compile_obj!(main_switch_opt_0, "main_switch", Version::Optimized, &[], 42, true);
+        compile_obj!(
+            main_switch_opt_0,
+            "main_switch",
+            Version::Optimized,
+            &[],
+            42,
+            true
+        );
 
-        compile_obj!(main_switch_1, "main_switch", Version::Default, &["foo"], 64, true);
+        compile_obj!(
+            main_switch_1,
+            "main_switch",
+            Version::Default,
+            &["foo"],
+            64,
+            true
+        );
 
         compile_obj!(
             main_switch_opt_1,
@@ -5086,7 +5464,14 @@ mod obj {
 
         compile_obj!(main_call_opt, "main_call", Version::Optimized, &[], 3, true);
 
-        compile_obj!(main_return_argc_0, "main_return_argc", Version::Default, &[], 1, true);
+        compile_obj!(
+            main_return_argc_0,
+            "main_return_argc",
+            Version::Default,
+            &[],
+            1,
+            true
+        );
 
         compile_obj!(
             main_return_argc_opt_0,
@@ -5115,7 +5500,14 @@ mod obj {
             true
         );
 
-        compile_obj!(main_add, "main_add", Version::Default, &["foo", "bar"], 6, true);
+        compile_obj!(
+            main_add,
+            "main_add",
+            Version::Default,
+            &["foo", "bar"],
+            6,
+            true
+        );
 
         compile_obj!(
             main_add_opt,
@@ -5126,7 +5518,14 @@ mod obj {
             true
         );
 
-        compile_obj!(main_sub, "main_sub", Version::Default, &["foo", "bar"], 78, true);
+        compile_obj!(
+            main_sub,
+            "main_sub",
+            Version::Default,
+            &["foo", "bar"],
+            78,
+            true
+        );
 
         compile_obj!(
             main_sub_opt,
@@ -5137,7 +5536,14 @@ mod obj {
             true
         );
 
-        compile_obj!(main_mul, "main_mul", Version::Default, &["foo", "bar"], 189, true);
+        compile_obj!(
+            main_mul,
+            "main_mul",
+            Version::Default,
+            &["foo", "bar"],
+            189,
+            true
+        );
 
         compile_obj!(
             main_mul_opt,
@@ -5150,17 +5556,52 @@ mod obj {
 
         compile_obj!(main_or, "main_or", Version::Default, &["foo"], 11, true);
 
-        compile_obj!(main_or_opt, "main_or", Version::Optimized, &["foo"], 11, true);
+        compile_obj!(
+            main_or_opt,
+            "main_or",
+            Version::Optimized,
+            &["foo"],
+            11,
+            true
+        );
 
         compile_obj!(main_xor, "main_xor", Version::Default, &["foo"], 11, true);
 
-        compile_obj!(main_xor_opt, "main_xor", Version::Optimized, &["foo"], 11, true);
+        compile_obj!(
+            main_xor_opt,
+            "main_xor",
+            Version::Optimized,
+            &["foo"],
+            11,
+            true
+        );
 
-        compile_obj!(main_array, "main_array", Version::Default, &["foo"], 3, true);
+        compile_obj!(
+            main_array,
+            "main_array",
+            Version::Default,
+            &["foo"],
+            3,
+            true
+        );
 
-        compile_obj!(main_array_opt, "main_array", Version::Optimized, &["foo"], 3, true);
+        compile_obj!(
+            main_array_opt,
+            "main_array",
+            Version::Optimized,
+            &["foo"],
+            3,
+            true
+        );
 
-        compile_obj!(main_array_2d, "main_array_2d", Version::Default, &[], 0, true);
+        compile_obj!(
+            main_array_2d,
+            "main_array_2d",
+            Version::Default,
+            &[],
+            0,
+            true
+        );
 
         compile_obj!(
             main_array_2d_opt,
@@ -5171,7 +5612,14 @@ mod obj {
             true
         );
 
-        compile_obj!(main_struct, "main_struct", Version::Default, &["foo"], 74, true);
+        compile_obj!(
+            main_struct,
+            "main_struct",
+            Version::Default,
+            &["foo"],
+            74,
+            true
+        );
 
         compile_obj!(
             main_struct_opt,
@@ -5182,7 +5630,14 @@ mod obj {
             true
         );
 
-        compile_obj!(main_trunc, "main_trunc", Version::Default, &["foo"], 0xc2, true);
+        compile_obj!(
+            main_trunc,
+            "main_trunc",
+            Version::Default,
+            &["foo"],
+            0xc2,
+            true
+        );
 
         compile_obj!(
             main_trunc_opt,
@@ -5195,9 +5650,23 @@ mod obj {
 
         compile_obj!(main_phi, "main_phi", Version::Default, &["c", "c"], 0, true);
 
-        compile_obj!(main_phi_opt, "main_phi", Version::Optimized, &["c", "c"], 0, true);
+        compile_obj!(
+            main_phi_opt,
+            "main_phi",
+            Version::Optimized,
+            &["c", "c"],
+            0,
+            true
+        );
 
-        compile_obj!(main_fibonacci, "main_fibonacci", Version::Default, &["foo"], 55, true);
+        compile_obj!(
+            main_fibonacci,
+            "main_fibonacci",
+            Version::Default,
+            &["foo"],
+            55,
+            true
+        );
 
         compile_obj!(
             main_fibonacci_opt,
@@ -5208,7 +5677,14 @@ mod obj {
             true
         );
 
-        compile_obj!(main_global_var, "main_global_var", Version::Default, &["foo"], 42, true);
+        compile_obj!(
+            main_global_var,
+            "main_global_var",
+            Version::Default,
+            &["foo"],
+            42,
+            true
+        );
 
         compile_obj!(
             main_global_var_opt,
@@ -5255,7 +5731,14 @@ mod obj {
             true
         );
 
-        compile_obj!(main_fn_ptr, "main_fn_ptr", Version::Default, &["foo"], 42, true);
+        compile_obj!(
+            main_fn_ptr,
+            "main_fn_ptr",
+            Version::Default,
+            &["foo"],
+            42,
+            true
+        );
 
         compile_obj!(
             main_fn_ptr_opt,
@@ -5302,7 +5785,14 @@ mod obj {
             true
         );
 
-        compile_obj!(main_strlen, "main_strlen", Version::Default, &["foo"], 3, true);
+        compile_obj!(
+            main_strlen,
+            "main_strlen",
+            Version::Default,
+            &["foo"],
+            3,
+            true
+        );
 
         compile_obj!(
             main_strlen_opt,
@@ -5331,7 +5821,14 @@ mod obj {
             true
         );
 
-        compile_obj!(main_strcmp_0, "main_strcmp", Version::Default, &[], 254, true);
+        compile_obj!(
+            main_strcmp_0,
+            "main_strcmp",
+            Version::Default,
+            &[],
+            254,
+            true
+        );
 
         compile_obj!(
             main_strcmp_0_opt,
@@ -5360,7 +5857,14 @@ mod obj {
             true
         );
 
-        compile_obj!(main_strcmp_2, "main_strcmp", Version::Default, &["321", "123"], 1, true);
+        compile_obj!(
+            main_strcmp_2,
+            "main_strcmp",
+            Version::Default,
+            &["321", "123"],
+            1,
+            true
+        );
 
         compile_obj!(
             main_strcmp_2_opt,
@@ -5371,7 +5875,14 @@ mod obj {
             true
         );
 
-        compile_obj!(main_strcmp_3, "main_strcmp", Version::Default, &["123", "123"], 0, true);
+        compile_obj!(
+            main_strcmp_3,
+            "main_strcmp",
+            Version::Default,
+            &["123", "123"],
+            0,
+            true
+        );
 
         compile_obj!(
             main_strcmp_3_opt,
@@ -5394,7 +5905,14 @@ mod obj {
 
         compile_obj!(atoi_2_opt, "atoi", Version::Optimized, &["-2"], 254, true);
 
-        compile_obj!(main_div, "main_div", Version::Default, &["1", "2", "3",], 8, true);
+        compile_obj!(
+            main_div,
+            "main_div",
+            Version::Default,
+            &["1", "2", "3",],
+            8,
+            true
+        );
 
         compile_obj!(
             main_div_opt,
@@ -5405,7 +5923,14 @@ mod obj {
             true
         );
 
-        compile_obj!(jitty_spinlock, "jitty_spinlock", Version::Default, &[], 156, true);
+        compile_obj!(
+            jitty_spinlock,
+            "jitty_spinlock",
+            Version::Default,
+            &[],
+            156,
+            true
+        );
 
         compile_obj!(
             jitty_spinlock_opt,
@@ -5416,7 +5941,14 @@ mod obj {
             true
         );
 
-        compile_obj!(main_spilling, "main_spilling", Version::Default, &[], 120, true);
+        compile_obj!(
+            main_spilling,
+            "main_spilling",
+            Version::Default,
+            &[],
+            120,
+            true
+        );
 
         compile_obj!(
             parameter_on_stack,
@@ -5441,7 +5973,14 @@ mod obj {
         // TODO: Error in Linear Scan
         // compile_obj!(var_args_opt, "var_args", Version::Optimized, &[], 36, true);
 
-        compile_obj!(jitty_ticketlock, "jitty_ticketlock", Version::Default, &[], 156, true);
+        compile_obj!(
+            jitty_ticketlock,
+            "jitty_ticketlock",
+            Version::Default,
+            &[],
+            156,
+            true
+        );
 
         compile_obj!(
             jitty_ticketlock_opt,
@@ -5472,7 +6011,14 @@ mod obj {
 
         compile_obj!(libc_printf, "libc_printf", Version::Default, &[], 31, true);
 
-        compile_obj!(libc_printf_opt, "libc_printf", Version::Optimized, &[], 31, true);
+        compile_obj!(
+            libc_printf_opt,
+            "libc_printf",
+            Version::Optimized,
+            &[],
+            31,
+            true
+        );
 
         compile_obj!(
             list,
@@ -5509,7 +6055,14 @@ mod obj {
         // TODO: Requires support for additional attributes in parser
         // compile_obj!(jitty_printf_opt, "jitty_printf", Version::Optimized, &[], 0, true);
 
-        compile_obj!(libc_fprintf, "libc_fprintf", Version::Default, &["foo", "bar"], 0, true);
+        compile_obj!(
+            libc_fprintf,
+            "libc_fprintf",
+            Version::Default,
+            &["foo", "bar"],
+            0,
+            true
+        );
 
         compile_obj!(
             libc_fprintf_opt,
@@ -5538,7 +6091,14 @@ mod obj {
             true
         );
 
-        compile_obj!(main_assert, "main_assert", Version::Default, &["42"], 42, true);
+        compile_obj!(
+            main_assert,
+            "main_assert",
+            Version::Default,
+            &["42"],
+            42,
+            true
+        );
 
         compile_obj!(
             main_assert_opt,
@@ -5567,7 +6127,14 @@ mod obj {
             true
         );
 
-        compile_obj!(atomic_add_sub, "atomic_add_sub", Version::Default, &[], 4, true);
+        compile_obj!(
+            atomic_add_sub,
+            "atomic_add_sub",
+            Version::Default,
+            &[],
+            4,
+            true
+        );
 
         compile_obj!(
             atomic_add_sub_opt,
@@ -5588,7 +6155,14 @@ mod obj {
         // TODO: Errand in Linear Scan
         // compile_obj!(atomic_and_opt, "atomic_and", Version::Optimized, &[], 128, true);
 
-        compile_obj!(main_array_odd, "main_array_odd", Version::Default, &[], 0, true);
+        compile_obj!(
+            main_array_odd,
+            "main_array_odd",
+            Version::Default,
+            &[],
+            0,
+            true
+        );
 
         compile_obj!(
             main_array_odd_opt,
@@ -5599,7 +6173,14 @@ mod obj {
             true
         );
 
-        compile_obj!(main_ptr_constants, "main_ptr_constants", Version::Default, &[], 0, true);
+        compile_obj!(
+            main_ptr_constants,
+            "main_ptr_constants",
+            Version::Default,
+            &[],
+            0,
+            true
+        );
 
         compile_obj!(
             main_ptr_constants_opt,
@@ -5610,7 +6191,14 @@ mod obj {
             true
         );
 
-        compile_obj!(main_callbacks_0, "main_callbacks", Version::Default, &[], 4, true);
+        compile_obj!(
+            main_callbacks_0,
+            "main_callbacks",
+            Version::Default,
+            &[],
+            4,
+            true
+        );
 
         compile_obj!(
             main_callbacks_opt_0,
@@ -5621,7 +6209,14 @@ mod obj {
             true
         );
 
-        compile_obj!(main_callbacks_1, "main_callbacks", Version::Default, &["foo"], 9, true);
+        compile_obj!(
+            main_callbacks_1,
+            "main_callbacks",
+            Version::Default,
+            &["foo"],
+            9,
+            true
+        );
 
         compile_obj!(
             main_callbacks_opt_1,
@@ -5632,7 +6227,14 @@ mod obj {
             true
         );
 
-        compile_obj!(main_128_byte_reg, "main_128_byte_reg", Version::Default, &[], 66, true);
+        compile_obj!(
+            main_128_byte_reg,
+            "main_128_byte_reg",
+            Version::Default,
+            &[],
+            66,
+            true
+        );
 
         // TODO: Requires support for aggregated constants in parser
         // compile_obj!(main_128_byte_reg_opt, "main_128_byte_reg", Version::Optimized, &[], 66, true);
@@ -5661,9 +6263,23 @@ mod obj {
 
         compile_obj!(atomic_fn, "atomic_fn", Version::Default, &["foo"], 0, true);
 
-        compile_obj!(atomic_f_opt, "atomic_fn", Version::Optimized, &["foo"], 0, true);
+        compile_obj!(
+            atomic_f_opt,
+            "atomic_fn",
+            Version::Optimized,
+            &["foo"],
+            0,
+            true
+        );
 
-        compile_obj!(atomic_fence, "atomic_fence", Version::Default, &["foo"], 0, true);
+        compile_obj!(
+            atomic_fence,
+            "atomic_fence",
+            Version::Default,
+            &["foo"],
+            0,
+            true
+        );
 
         compile_obj!(
             atomic_fence_opt,
@@ -5800,7 +6416,14 @@ mod obj {
             true
         );
 
-        compile_obj!(intrinsic_clz, "intrinsic_clz", Version::Default, &[], 0, true);
+        compile_obj!(
+            intrinsic_clz,
+            "intrinsic_clz",
+            Version::Default,
+            &[],
+            0,
+            true
+        );
 
         compile_obj!(
             intrinsic_clz_opt,
@@ -5811,7 +6434,14 @@ mod obj {
             true
         );
 
-        compile_obj!(intrinsic_ffs, "intrinsic_ffs", Version::Default, &[], 0, true);
+        compile_obj!(
+            intrinsic_ffs,
+            "intrinsic_ffs",
+            Version::Default,
+            &[],
+            0,
+            true
+        );
 
         compile_obj!(
             intrinsic_ffs_opt,
@@ -5846,7 +6476,14 @@ mod obj {
             0,
             true
         );
-        compile_obj!(tacle_anagram, "tacle_anagram", Version::Default, &[], 0, true);
+        compile_obj!(
+            tacle_anagram,
+            "tacle_anagram",
+            Version::Default,
+            &[],
+            0,
+            true
+        );
         compile_obj!(
             tacle_cjpeg_transupp,
             "tacle_cjpeg_transupp",
@@ -5855,9 +6492,30 @@ mod obj {
             0,
             true
         );
-        compile_obj!(tacle_g723_enc, "tacle_g723_enc", Version::Default, &[], 0, true);
-        compile_obj!(tacle_gsm_enc, "tacle_gsm_enc", Version::Default, &[], 0, true);
-        compile_obj!(tacle_gsm_dec, "tacle_gsm_dec", Version::Default, &[], 0, true);
+        compile_obj!(
+            tacle_g723_enc,
+            "tacle_g723_enc",
+            Version::Default,
+            &[],
+            0,
+            true
+        );
+        compile_obj!(
+            tacle_gsm_enc,
+            "tacle_gsm_enc",
+            Version::Default,
+            &[],
+            0,
+            true
+        );
+        compile_obj!(
+            tacle_gsm_dec,
+            "tacle_gsm_dec",
+            Version::Default,
+            &[],
+            0,
+            true
+        );
         compile_obj!(
             tacle_cjpeg_wrbmp,
             "tacle_cjpeg_wrbmp",
@@ -5866,10 +6524,38 @@ mod obj {
             0,
             true
         );
-        compile_obj!(tacle_dijkstra, "tacle_dijkstra", Version::Default, &[], 0, true);
-        compile_obj!(tacle_huff_dec, "tacle_huff_dec", Version::Default, &[], 0, true);
-        compile_obj!(tacle_huff_enc, "tacle_huff_enc", Version::Default, &[], 0, true);
-        compile_obj!(tacle_petrinet, "tacle_petrinet", Version::Default, &[], 0, true);
+        compile_obj!(
+            tacle_dijkstra,
+            "tacle_dijkstra",
+            Version::Default,
+            &[],
+            0,
+            true
+        );
+        compile_obj!(
+            tacle_huff_dec,
+            "tacle_huff_dec",
+            Version::Default,
+            &[],
+            0,
+            true
+        );
+        compile_obj!(
+            tacle_huff_enc,
+            "tacle_huff_enc",
+            Version::Default,
+            &[],
+            0,
+            true
+        );
+        compile_obj!(
+            tacle_petrinet,
+            "tacle_petrinet",
+            Version::Default,
+            &[],
+            0,
+            true
+        );
         compile_obj!(
             tacle_statemate,
             "tacle_statemate",

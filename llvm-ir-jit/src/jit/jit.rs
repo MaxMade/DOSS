@@ -178,6 +178,7 @@ pub struct JIT<CBs: Callbacks, Alloc: Allocator> {
 }
 
 impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
+    #[cfg(feature = "std")]
     fn initialize_gfp(&mut self) -> Result<(), JITError> {
         // Add external symbols
         if cfg!(feature = "std") {
@@ -189,7 +190,6 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
         }
 
         // Get relevant pointers
-        let raw_jit_ptr = self as *const Self;
         let raw_jit_compile_ptr = Self::handler as *const fn(u64, *const Self);
 
         for symbol in self.compiler.symbols.iter() {
@@ -251,34 +251,32 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
             //   38:	dd ee ff
             //   3b:	48 bf 00 11 22 33 44 	movabs $0x7766554433221100,%rdi // raw_symbol_id (3)
             //   42:	55 66 77
-            //   45:	48 be 88 99 aa bb cc 	movabs $0xffeeddccbbaa9988,%rsi // raw_jit_ptr (4)
-            //   4c:	dd ee ff
-            //   4f:	48 8d 55 c8          	lea    -0x38(%rbp),%rdx
-            //   53:	48 8d 4d 10          	lea    0x10(%rbp),%rcx
-            //   57:	ff d0                	call   *%rax
-            //   59:	48 85 c0             	test   %rax,%rax
-            //   5c:	48 8b 45 c8          	mov    -0x38(%rbp),%rax
-            //   60:	48 8b 7d d0          	mov    -0x30(%rbp),%rdi
-            //   64:	48 8b 75 d8          	mov    -0x28(%rbp),%rsi
-            //   68:	48 8b 55 e0          	mov    -0x20(%rbp),%rdx
-            //   6c:	48 8b 4d e8          	mov    -0x18(%rbp),%rcx
-            //   70:	4c 8b 45 f0          	mov    -0x10(%rbp),%r8
-            //   74:	4c 8b 4d f8          	mov    -0x8(%rbp),%r9
-            //   78:	48 89 ec             	mov    %rbp,%rsp
-            //   7b:	5d                   	pop    %rbp
-            //   7c:	74 82                	je     0 <entry>
-            //   7e:	c3                   	ret
+            //   45:	48 8d 75 c8          	lea    -0x38(%rbp),%rsi
+            //   49:	48 8d 55 10          	lea    0x10(%rbp),%rdx
+            //   4d:	ff d0                	call   *%rax
+            //   4f:	48 85 c0             	test   %rax,%rax
+            //   52:	48 8b 45 c8          	mov    -0x38(%rbp),%rax
+            //   56:	48 8b 7d d0          	mov    -0x30(%rbp),%rdi
+            //   5a:	48 8b 75 d8          	mov    -0x28(%rbp),%rsi
+            //   5e:	48 8b 55 e0          	mov    -0x20(%rbp),%rdx
+            //   62:	48 8b 4d e8          	mov    -0x18(%rbp),%rcx
+            //   66:	4c 8b 45 f0          	mov    -0x10(%rbp),%r8
+            //   6a:	4c 8b 4d f8          	mov    -0x8(%rbp),%r9
+            //   6e:	48 89 ec             	mov    %rbp,%rsp
+            //   71:	5d                   	pop    %rbp
+            //   72:	74 8c                	je     0 <entry>
+            //   74:	c3                   	ret
             let code: [u8; TRAMPOLINE_SIZE] = [
                 0x49, 0xba, 0x88, 0x99, 0xaa, 0xbb, 0xcc, 0xdd, 0xee, 0xff, 0x41, 0xff, 0x22, 0x55,
                 0x48, 0x89, 0xe5, 0x48, 0x83, 0xec, 0x40, 0x48, 0x89, 0x45, 0xc8, 0x48, 0x89, 0x7d,
                 0xd0, 0x48, 0x89, 0x75, 0xd8, 0x48, 0x89, 0x55, 0xe0, 0x48, 0x89, 0x4d, 0xe8, 0x4c,
                 0x89, 0x45, 0xf0, 0x4c, 0x89, 0x4d, 0xf8, 0x48, 0xb8, 0x88, 0x99, 0xaa, 0xbb, 0xcc,
                 0xdd, 0xee, 0xff, 0x48, 0xbf, 0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x48,
-                0xbe, 0x88, 0x99, 0xaa, 0xbb, 0xcc, 0xdd, 0xee, 0xff, 0x48, 0x8d, 0x55, 0xc8, 0x48,
-                0x8d, 0x4d, 0x10, 0xff, 0xd0, 0x48, 0x85, 0xc0, 0x48, 0x8b, 0x45, 0xc8, 0x48, 0x8b,
-                0x7d, 0xd0, 0x48, 0x8b, 0x75, 0xd8, 0x48, 0x8b, 0x55, 0xe0, 0x48, 0x8b, 0x4d, 0xe8,
-                0x4c, 0x8b, 0x45, 0xf0, 0x4c, 0x8b, 0x4d, 0xf8, 0x48, 0x89, 0xec, 0x5d, 0x74, 0x82,
-                0xc3, 0xcc,
+                0x8d, 0x75, 0xc8, 0x48, 0x8d, 0x55, 0x10, 0xff, 0xd0, 0x48, 0x85, 0xc0, 0x48, 0x8b,
+                0x45, 0xc8, 0x48, 0x8b, 0x7d, 0xd0, 0x48, 0x8b, 0x75, 0xd8, 0x48, 0x8b, 0x55, 0xe0,
+                0x48, 0x8b, 0x4d, 0xe8, 0x4c, 0x8b, 0x45, 0xf0, 0x4c, 0x8b, 0x4d, 0xf8, 0x48, 0x89,
+                0xec, 0x5d, 0x74, 0x8c, 0xc3, 0xcc, 0xcc, 0xcc, 0xcc, 0xcc, 0xcc, 0xcc, 0xcc, 0xcc,
+                0xcc, 0xcc,
             ];
             let raw_entry_destination_ptr = entry.destination().as_ptr();
 
@@ -309,11 +307,6 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
             let offset = 0x3d;
             trampoline.set_cursor_position(offset);
             trampoline.write_bytes(&(raw_symbol_id as u64).to_le_bytes());
-
-            // Relocate raw_jit_ptr (4)
-            let offset = 0x47;
-            trampoline.set_cursor_position(offset);
-            trampoline.write_bytes(&(raw_jit_ptr as u64).to_le_bytes());
 
             // Initialize entry.destination (L2)
             let offset = 0x0d;
@@ -758,30 +751,29 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
     /// The embedded code does not/can not known the restrictions imposed by the Rust's safety
     /// guarantees. Thus, it is the responsibility of the programmer to enforce these, e.g. to ensure
     /// that, there is only valid `id`s are passed
+    #[cfg(feature = "std")]
     unsafe extern "C" fn handler(
         id: u64,
-        jit: *const Self,
         reg_state: *mut c_void,
         param_save_space: *mut c_void,
     ) -> isize {
         // Convert raw values to Rust types
-        let jit = &*jit;
         let target = SymbolID::from_raw(usize::try_from(id).unwrap());
         let mut reg_state = JITRegisterState(slice::from_raw_parts_mut(reg_state as *mut u64, 7));
 
         let blocked = CBs::mask_preemption(true);
 
-        let symbol = jit.compiler.symbols.get_by_id(target);
+        let symbol = JIT.compiler.symbols.get_by_id(target);
 
-        if jit.compiler().is_interpreter_only_enabled() {
+        if JIT.compiler.is_interpreter_only_enabled() {
             // Run in interpreter only mode
             CBs::mask_preemption(blocked);
-            interpret(&symbol, jit, &mut reg_state, param_save_space);
+            interpret(&symbol, &JIT, &mut reg_state, param_save_space);
             return -1;
         }
 
         // Get request GFP entry
-        let (request, state) = jit.gfp.cs(|gfp| {
+        let (request, state) = JIT.gfp.cs(|gfp| {
             let entry = gfp.get_mut(&target).unwrap();
             match blocked {
                 true => {
@@ -809,7 +801,7 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
             Some(request) => request,
             // Symbol should be interpreted
             None => {
-                interpret(&symbol, jit, &mut reg_state, param_save_space);
+                interpret(&symbol, &JIT, &mut reg_state, param_save_space);
                 return -1;
             }
         };
@@ -848,7 +840,7 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
         let mut state = state.unwrap_or(CompilerState::new());
 
         // Run compiler passes
-        if let Err(error) = jit.compiler.run_passes(target, &mut state) {
+        if let Err(error) = JIT.compiler.run_passes(target, &mut state) {
             panic!(
                 "Unable to compile function \"{}\": {}",
                 symbol.identifier(),
@@ -857,7 +849,7 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
         };
 
         // Handle static call results
-        if let Err(error) = jit.static_call(&state) {
+        if let Err(error) = JIT.static_call(&state) {
             panic!(
                 "Unable to process static call \"{}\": {}",
                 symbol.identifier(),
@@ -866,7 +858,7 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
         }
 
         // Assemble function
-        let buffer = match jit.assemble(state.assembly_function()) {
+        let buffer = match JIT.assemble(state.assembly_function()) {
             Ok(addr) => addr,
             Err(error) => {
                 panic!(
@@ -878,22 +870,22 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
         };
 
         // Save analysis results
-        jit.gfp.cs(|gfp| {
+        JIT.gfp.cs(|gfp| {
             let entry = gfp.get_mut(&target).unwrap();
             entry.set_compiler_state(state);
         });
 
         // Add symbol
-        jit.symbol_table.cs_exclusive(|symbols| {
+        JIT.symbol_table.cs_exclusive(|symbols| {
             symbols.insert(target, buffer.get_start().into());
         });
 
         // Signal finished compilation
-        if let Some(old_buffer) = jit.gfp.cs(|gfp| {
+        if let Some(old_buffer) = JIT.gfp.cs(|gfp| {
             let entry = gfp.get_mut(&target).unwrap();
             entry.finished_compiling(cap_compile, buffer)
         }) {
-            jit.allocator.deallocate_executable_buffer(old_buffer);
+            JIT.allocator.deallocate_executable_buffer(old_buffer);
         }
 
         // Make speculative execution happy ;-)
