@@ -412,18 +412,47 @@ impl Assembler {
     }
 
     fn assemble_mov(state: &mut State, _: &Function, instruction: &Mov) {
-        let src = instruction.get_src().unwrap();
-        let src = Self::assemble_operand(state, src);
-
         let dst = instruction.get_dst().unwrap();
         let dst = Self::assemble_operand(state, dst);
 
-        let request = ZydisEncoderRequest::new64(ZydisMnemonic::MOV)
-            .add_operand(dst)
-            .add_operand(src)
-            .encode()
-            .unwrap();
-        state.buffer_add(&request[..]);
+        match instruction.get_src() {
+            Some(Operand::Symbol(symbol)) if symbol.external() && !symbol.identifier().starts_with("llvm.") => {
+                let instruction_offset = state.buffer().len();
+                let request = ZydisEncoderRequest::new64(ZydisMnemonic::MOV)
+                    .add_operand(dst)
+                    .add_operand(Self::assemble_operand(state, &Operand::Immediate(Immediate::Immediate64(0x1122334455667788))))
+                    .encode()
+                    .unwrap();
+                state.buffer_add(&request[..]);
+                let instruction_len = state.buffer().len() - instruction_offset;
+                let offset = 2;
+
+                assert!(state.buffer()[instruction_offset + offset + 7] == 0x11);
+                assert!(state.buffer()[instruction_offset + offset + 6] == 0x22);
+                assert!(state.buffer()[instruction_offset + offset + 5] == 0x33);
+                assert!(state.buffer()[instruction_offset + offset + 4] == 0x44);
+                assert!(state.buffer()[instruction_offset + offset + 3] == 0x55);
+                assert!(state.buffer()[instruction_offset + offset + 2] == 0x66);
+                assert!(state.buffer()[instruction_offset + offset + 1] == 0x77);
+                assert!(state.buffer()[instruction_offset + offset + 0] == 0x88);
+
+                let relocation = Relocation::text(instruction_offset, instruction_len, offset, RelocationType::External(symbol.id()), RelocationWidth::Quad, 0);
+                log::trace!("Adding internal relocation {}", relocation);
+                state.add_relocation(relocation);
+
+            }
+            _ => {
+                let src = instruction.get_src().unwrap();
+                let src = Self::assemble_operand(state, src);
+
+                let request = ZydisEncoderRequest::new64(ZydisMnemonic::MOV)
+                    .add_operand(dst)
+                    .add_operand(src)
+                    .encode()
+                    .unwrap();
+                state.buffer_add(&request[..]);
+            }
+        };
     }
 
     fn assemble_sub(state: &mut State, _: &Function, instruction: &Sub) {
@@ -1454,6 +1483,7 @@ impl ObjAssembler {
                             _ => panic!(),
                         };
                     }
+                    RelocationType::External(_) => todo!(),
                 };
 
                 true
@@ -1493,6 +1523,7 @@ impl ObjAssembler {
                         return true;
                     }
                 },
+                RelocationType::External(_) => todo!(),
             };
 
             let mut value = isize::try_from(target).unwrap() - isize::try_from(base).unwrap();

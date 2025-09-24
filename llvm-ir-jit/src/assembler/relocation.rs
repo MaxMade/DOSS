@@ -9,9 +9,11 @@ use crate::compiler::symbol::SymbolID;
 /// Relocation type.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum RelocationType {
-    /// Relocation relative to current instruction pointer (`rip` register) for symbol
-    /// (functions, variables, etc.).
+    /// Relocation relative to current instruction pointer (`rip` register) for symbols (functions,
+    /// variables, etc.).
     Symbol(SymbolID),
+    /// Relocation with absolute addresses for external symbols (functions, variables, etc.).
+    External(SymbolID),
     /// Relocation relative to current instruction pointer (`rip` register) for function-local
     /// labels.
     Label(Label),
@@ -21,6 +23,7 @@ impl Display for RelocationType {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
             RelocationType::Symbol(symbol) => write!(f, "{}", symbol),
+            RelocationType::External(symbol) => write!(f, "{}", symbol),
             RelocationType::Label(label) => write!(f, "{}", label),
         }
     }

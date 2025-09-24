@@ -134,6 +134,9 @@ pub struct CompilerState {
 
     /// Interpreter-only mode.
     interpreter_only: bool,
+
+    /// Compile calls to external functions using absolute addresses
+    external_abs: bool
 }
 
 impl CompilerState {
@@ -155,6 +158,7 @@ impl CompilerState {
             spectrev1_mitigation: false,
             static_call: false,
             interpreter_only: false,
+            external_abs: false,
         }
     }
 
@@ -506,6 +510,16 @@ impl CompilerState {
     /// Check if interpreter_only mode is enabled
     pub fn is_interpreter_only_enabled(&self) -> bool {
         self.interpreter_only
+    }
+
+    /// Enable or disable generation of absolute addressing for external symbols
+    pub fn set_external_abs_enabled(&mut self, enabled: bool) {
+        self.external_abs = enabled;
+    }
+
+    /// Check if generation of absolute addressing for external symbols is enabled
+    pub fn is_external_abs_enabled(&self) -> bool {
+        self.external_abs
     }
 }
 

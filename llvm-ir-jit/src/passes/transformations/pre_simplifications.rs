@@ -8,14 +8,21 @@ use crate::compiler::compiler::Compiler;
 use crate::compiler::compiler::CompilerState;
 use crate::compiler::symbol::SymbolID;
 use crate::lowered::add::Add;
+use crate::lowered::call::Call;
 use crate::lowered::cmp::Cmp;
 use crate::lowered::function::Function;
 use crate::lowered::instruction::Instruction;
 use crate::lowered::instruction::LoweredInstruction;
 use crate::lowered::jmp::Jmp;
+use crate::lowered::lea::Lea;
+use crate::lowered::mov::Mov;
+use crate::lowered::mov::MovAbs;
 use crate::lowered::operand::Immediate;
 use crate::lowered::operand::Operand;
+use crate::lowered::operand::PhysicalRegister;
+use crate::lowered::operand::PhysicalRegisterIndirect;
 use crate::lowered::operand::VirtualRegister;
+use crate::lowered::pop::Pop;
 use crate::lowered::position::Position;
 use crate::lowered::push::Push;
 use crate::lowered::sub::Sub;
@@ -51,13 +58,11 @@ impl PreSimplificationPass {
         Self {}
     }
 
-    fn move_additional_params_to_stack(
+    fn prepare_call(
         state: &mut State,
         compiler_state: &mut CompilerState,
         function: &mut Function,
     ) {
-        let _ = compiler_state;
-
         let symbol = function.get_symbol();
         let symbol_id = symbol.id();
         for basic_block in function.basic_blocks_mut() {
@@ -67,45 +72,128 @@ impl PreSimplificationPass {
                 let position = Position::new(symbol_id, basic_block_id, instruction_idx);
 
                 if let Instruction::Call(call) = instruction {
-                    if call.get_parameters().len() <= arch::NUM_PARAM_REGS {
-                        continue;
-                    }
-                    let num_stack_parameters = call.get_parameters().len() - arch::NUM_PARAM_REGS;
+                    let external_symbol = match compiler_state.is_external_abs_enabled() {
+                        true => match call.get_target() {
+                            Operand::Symbol(symbol)
+                                if symbol.external()
+                                    && !symbol.identifier().starts_with("llvm.") =>
+                            {
+                                Some(symbol)
+                            }
+                            _ => None,
+                        },
+                        false => None,
+                    };
 
-                    // Align stack if necessary
-                    if num_stack_parameters % 2 != 0 {
+                    let num_stack_parameters = match call
+                        .get_parameters()
+                        .len()
+                        .checked_sub(arch::NUM_PARAM_REGS)
+                    {
+                        Some(result) if result > 0 => Some(result),
+                        _ => None,
+                    };
+
+                    if let Some(_) = &external_symbol {
+                        // sub $16, %rsp
                         let instruction = Instruction::Sub(Sub::new(
-                            Operand::Immediate(Immediate::Imm8(arch::WORD_SIZE as u8)),
+                            Operand::Immediate(Immediate::Imm8(2 * arch::WORD_SIZE as u8)),
                             Operand::PhysicalRegister(arch::LIR_STACK_POINTER),
+                        ));
+                        let insertion = Insertion::new(position, instruction);
+                        state.patching.add_update(Update::Insertion(insertion));
+
+                        // mov %r10, (%rsp)
+                        let instruction = Instruction::Sub(Sub::new(
+                            Operand::PhysicalRegister(PhysicalRegister::R10),
+                            Operand::PhysicalRegisterIndirect(PhysicalRegisterIndirect {
+                                phys_reg: PhysicalRegister::RSP,
+                                size: arch::WORD_SIZE as _,
+                            }),
                         ));
                         let insertion = Insertion::new(position, instruction);
                         state.patching.add_update(Update::Insertion(insertion));
                     }
 
-                    // Push paramter onto stack in reverse order
-                    for parameter in call.get_parameters().skip(arch::NUM_PARAM_REGS).rev() {
-                        let instruction = Instruction::Push(Push::new(parameter.clone()));
+                    if let Some(num_stack_parameters) = num_stack_parameters {
+                        // Align stack if necessary
+                        if num_stack_parameters % 2 != 0 {
+                            let instruction = Instruction::Sub(Sub::new(
+                                Operand::Immediate(Immediate::Imm8(arch::WORD_SIZE as u8)),
+                                Operand::PhysicalRegister(arch::LIR_STACK_POINTER),
+                            ));
+                            let insertion = Insertion::new(position, instruction);
+                            state.patching.add_update(Update::Insertion(insertion));
+                        }
+
+                        // Push paramter onto stack in reverse order
+                        for parameter in call.get_parameters().skip(arch::NUM_PARAM_REGS).rev() {
+                            let instruction = Instruction::Push(Push::new(parameter.clone()));
+                            let insertion = Insertion::new(position, instruction);
+                            state.patching.add_update(Update::Insertion(insertion));
+                        }
+                    }
+
+                    if let Some(external_symbol) = &external_symbol {
+                        // movabs TARGET, %r10
+                        let instruction = Instruction::MovAbs(MovAbs::new(
+                            Operand::Symbol(external_symbol.clone()),
+                            Operand::PhysicalRegister(PhysicalRegister::R10),
+                        ));
                         let insertion = Insertion::new(position, instruction);
                         state.patching.add_update(Update::Insertion(insertion));
+
+                        let instruction = Instruction::Call(Call::new(
+                            call.get_parameters().cloned(),
+                            Operand::PhysicalRegister(PhysicalRegister::R10),
+                            call.get_dst().cloned(),
+                        ));
+                        let replacement = Replacement::new(position, instruction);
+                        state.patching.add_update(Update::Replacement(replacement));
                     }
 
                     // Clean up of stack
-                    let instruction = Instruction::Add(Add::new(
-                        Operand::Immediate(Immediate::Imm32(
-                            (arch::WORD_SIZE * num_stack_parameters.next_multiple_of(2)) as u32,
-                        )),
-                        Operand::PhysicalRegister(arch::LIR_STACK_POINTER),
-                    ));
-                    let insertion = Insertion::new(position + 1usize, instruction);
-                    state.patching.add_update(Update::Insertion(insertion));
+                    if let Some(num_stack_parameters) = num_stack_parameters {
+                        let instruction = Instruction::Add(Add::new(
+                            Operand::Immediate(Immediate::Imm32(
+                                (arch::WORD_SIZE * num_stack_parameters.next_multiple_of(2)) as u32,
+                            )),
+                            Operand::PhysicalRegister(arch::LIR_STACK_POINTER),
+                        ));
+                        let insertion = Insertion::new(position + 1usize, instruction);
+                        state.patching.add_update(Update::Insertion(insertion));
+                    }
+
+                    if let Some(_) = &external_symbol {
+                        // mov (%rsp), %r10
+                        let instruction = Instruction::Mov(Mov::new(
+                            Operand::PhysicalRegisterIndirect(PhysicalRegisterIndirect {
+                                phys_reg: PhysicalRegister::RSP,
+                                size: arch::WORD_SIZE as _,
+                            }),
+                            Operand::PhysicalRegister(PhysicalRegister::R10),
+                        ));
+                        let insertion = Insertion::new(position + 1, instruction);
+                        state.patching.add_update(Update::Insertion(insertion));
+
+                        // add $16, %rsp
+                        let instruction = Instruction::Add(Add::new(
+                            Operand::Immediate(Immediate::Imm8(2 * arch::WORD_SIZE as u8)),
+                            Operand::PhysicalRegister(arch::LIR_STACK_POINTER),
+                        ));
+                        let insertion = Insertion::new(position + 1, instruction);
+                        state.patching.add_update(Update::Insertion(insertion));
+                    }
 
                     // Adjust number of arguments
-                    let parameters: Vec<_> = call
-                        .get_parameters()
-                        .take(arch::NUM_PARAM_REGS)
-                        .cloned()
-                        .collect();
-                    call.set_parameters(parameters.into_iter());
+                    if let Some(_) = num_stack_parameters {
+                        let parameters: Vec<_> = call
+                            .get_parameters()
+                            .take(arch::NUM_PARAM_REGS)
+                            .cloned()
+                            .collect();
+                        call.set_parameters(parameters.into_iter());
+                    }
                 }
             }
         }
@@ -177,6 +265,67 @@ impl PreSimplificationPass {
             function.free_virtual_register(&stale_virt_reg);
         }
     }
+
+    fn prepare_lea(state: &mut State, compiler_state: &mut CompilerState, function: &mut Function) {
+        let symbol = function.get_symbol();
+        let symbol_id = symbol.id();
+        for basic_block in function.basic_blocks_mut() {
+            let basic_block_id = basic_block.get_id();
+            for instruction in basic_block.instructions_mut() {
+                let instruction_idx = instruction.get_idx();
+                let position = Position::new(symbol_id, basic_block_id, instruction_idx);
+
+                if let Instruction::Lea(lea) = instruction {
+                    let external_symbol = match compiler_state.is_external_abs_enabled() {
+                        true => match lea.get_src() {
+                            Operand::Symbol(symbol)
+                                if symbol.external()
+                                    && !symbol.identifier().starts_with("llvm.") =>
+                            {
+                                Some(symbol)
+                            }
+                            _ => None,
+                        },
+                        false => None,
+                    };
+
+                    if let Some(external_symbol) = external_symbol {
+                        // push %r10
+                        let instruction = Instruction::Push(Push::new(Operand::PhysicalRegister(
+                            PhysicalRegister::R10,
+                        )));
+                        let insertion = Insertion::new(position, instruction);
+                        state.patching.add_update(Update::Insertion(insertion));
+
+                        // movabs TARGET, %r10
+                        let instruction = Instruction::MovAbs(MovAbs::new(
+                            Operand::Symbol(external_symbol.clone()),
+                            Operand::PhysicalRegister(PhysicalRegister::R10),
+                        ));
+                        let insertion = Insertion::new(position, instruction);
+                        state.patching.add_update(Update::Insertion(insertion));
+
+                        let instruction = Instruction::Lea(Lea::new(
+                            Operand::PhysicalRegister(PhysicalRegister::R10),
+                            lea.get_dst().clone(),
+                            lea.get_index().cloned(),
+                            lea.get_scale().cloned(),
+                            lea.get_displacement().cloned(),
+                        ));
+                        let replacement = Replacement::new(position, instruction);
+                        state.patching.add_update(Update::Replacement(replacement));
+
+                        // pop %r10
+                        let instruction = Instruction::Pop(Pop::new(Operand::PhysicalRegister(
+                            PhysicalRegister::R10,
+                        )));
+                        let insertion = Insertion::new(position + 1, instruction);
+                        state.patching.add_update(Update::Insertion(insertion));
+                    }
+                }
+            }
+        }
+    }
 }
 
 impl Pass for PreSimplificationPass {
@@ -223,8 +372,11 @@ impl Pass for PreSimplificationPass {
             function.identifier()
         );
 
-        log::trace!("Move additional parameters to the stack");
-        Self::move_additional_params_to_stack(&mut state, compiler_state, &mut function);
+        log::trace!("Prepare call statement");
+        Self::prepare_call(&mut state, compiler_state, &mut function);
+
+        log::trace!("Prepare lea statement");
+        Self::prepare_lea(&mut state, compiler_state, &mut function);
 
         log::trace!("Simplify jumps");
         Self::simplify_jumps(&mut state, compiler_state, &mut function);

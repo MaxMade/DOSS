@@ -6,6 +6,7 @@
 #![feature(vec_into_raw_parts)]
 #![feature(btreemap_alloc)]
 #![feature(step_trait)]
+#![feature(c_size_t)]
 
 extern crate alloc;
 
