@@ -187,6 +187,42 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
                     self.symbol_table.get_mut().insert(symbol.id(), *addr);
                 }
             }
+
+            if let Some(symbol) = self
+                .compiler
+                .symbols
+                .get_by_identifier("__jit_enable_spectrev1_mitigation")
+            {
+                let ptr = __jit_enable_spectrev1_mitigation as *const c_void;
+                self.symbol_table
+                    .get_mut()
+                    .insert(symbol.id(), Address::new(ptr));
+            }
+
+            if let Some(symbol) = self
+                .compiler
+                .symbols
+                .get_by_identifier("__jit_enable_static_call")
+            {
+                let ptr = __jit_enable_static_call as *const c_void;
+                self.symbol_table
+                    .get_mut()
+                    .insert(symbol.id(), Address::new(ptr));
+            }
+
+            if let Some(symbol) = self.compiler.symbols.get_by_identifier("__jit_optimize") {
+                let ptr = __jit_optimize as *const c_void;
+                self.symbol_table
+                    .get_mut()
+                    .insert(symbol.id(), Address::new(ptr));
+            }
+
+            if let Some(symbol) = self.compiler.symbols.get_by_identifier("__jit_deoptimize") {
+                let ptr = __jit_deoptimize as *const c_void;
+                self.symbol_table
+                    .get_mut()
+                    .insert(symbol.id(), Address::new(ptr));
+            }
         }
 
         // Get relevant pointers
@@ -1120,4 +1156,32 @@ pub extern "C" fn __jit_enable_spectrev1_mitigation(enabled: bool) -> bool {
 #[unsafe(no_mangle)]
 pub extern "C" fn __jit_enable_static_call(enabled: bool) -> bool {
     JIT.compiler().set_static_call_enabled(enabled)
+}
+
+unsafe extern "C" {
+    /// Trigger recompilation to optimize calling function.
+    pub fn __jit_optimize();
+
+    /// Trigger recompilation to deoptimize calling function.
+    pub fn __jit_deoptimize();
+}
+
+#[cfg(feature = "std")]
+/// Helper to trigger recompilation to optimize calling function
+#[unsafe(no_mangle)]
+pub extern "C" fn __jit_optimize_helper(ip: *const c_void) {
+    todo!(
+        "Implement recompilation for optimisation target function at {:p}",
+        ip
+    );
+}
+
+#[cfg(feature = "std")]
+/// Helper to trigger recompilation to deoptimize calling function
+#[unsafe(no_mangle)]
+pub extern "C" fn __jit_deoptimize_helper(ip: *const c_void) {
+    todo!(
+        "Implement recompilation for de-optimisation target function at {:p}",
+        ip
+    );
 }
