@@ -136,7 +136,7 @@ pub struct CompilerState {
     interpreter_only: bool,
 
     /// Compile calls to external functions using absolute addresses
-    external_abs: bool
+    external_abs: bool,
 }
 
 impl CompilerState {

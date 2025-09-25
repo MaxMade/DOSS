@@ -8,13 +8,20 @@ use core::ops::RangeInclusive;
 use core::ptr;
 use core::time::Duration;
 
+use alloc::collections::btree_map::BTreeMap;
+
 use crate::jit::callbacks::Callbacks;
+use crate::jit::callbacks::Epoch;
 use crate::jit::callbacks::TID;
+use crate::jit::ticketlock::TicketLock;
 use crate::utils::addr::Address;
 
 use libc;
 
 use core::ffi::c_void;
+
+static EPOCHS: TicketLock<BTreeMap<TID, Epoch>, UserspaceCallbacks> =
+    TicketLock::new(BTreeMap::new());
 
 /// [`Callbacks`] in Userspace
 #[derive(Debug)]
@@ -77,31 +84,8 @@ impl Callbacks for UserspaceCallbacks {
         tid..=tid
     }
 
-    fn create_thread(func: extern "C" fn()) {
-        // Create a detached thread
-        let _ = std::thread::spawn(move || loop {
-            func();
-            std::thread::sleep(Duration::from_secs(1));
-        });
-    }
-
     fn putchar(_: char) {
         todo!("Currently unused callback in userspace!");
-    }
-
-    fn preemptable() -> bool {
-        let mut mask = MaybeUninit::uninit();
-        let mut old_mask = MaybeUninit::uninit();
-        unsafe {
-            libc::pthread_sigmask(libc::SIG_SETMASK, ptr::null_mut(), old_mask.as_mut_ptr());
-            let old_mask = old_mask.assume_init();
-
-            // Create expected signal mask
-            libc::sigemptyset(mask.as_mut_ptr());
-            let mask = mask.assume_init();
-
-            Self::compare_signal_set(&mask, &old_mask)
-        }
     }
 
     fn mask_preemption(mask: bool) -> bool {
@@ -144,6 +128,29 @@ impl Callbacks for UserspaceCallbacks {
         }
     }
 
+    fn preemptable() -> bool {
+        let mut mask = MaybeUninit::uninit();
+        let mut old_mask = MaybeUninit::uninit();
+        unsafe {
+            libc::pthread_sigmask(libc::SIG_SETMASK, ptr::null_mut(), old_mask.as_mut_ptr());
+            let old_mask = old_mask.assume_init();
+
+            // Create expected signal mask
+            libc::sigemptyset(mask.as_mut_ptr());
+            let mask = mask.assume_init();
+
+            Self::compare_signal_set(&mask, &old_mask)
+        }
+    }
+
+    fn create_thread(func: extern "C" fn()) {
+        // Create a detached thread
+        let _ = std::thread::spawn(move || loop {
+            func();
+            std::thread::sleep(Duration::from_secs(1));
+        });
+    }
+
     fn malloc(_: usize) -> Option<Address<c_void>> {
         todo!("Currently unused callback in userspace!");
     }
@@ -179,19 +186,48 @@ impl Callbacks for UserspaceCallbacks {
     unsafe fn initial_pool_read_execute() -> (Address<c_void>, usize) {
         todo!("Currently unused callback in userspace!");
     }
+
+    fn try_update_epoch() {
+        let tid = Self::get_tid();
+        let epoch = Epoch::current();
+
+        EPOCHS.cs(|epochs| epochs.insert(tid, epoch));
+    }
+
+    fn oldest_epoch() -> Epoch {
+        let mut oldest = Epoch::current();
+
+        // BUG: The current implementation suffers from a race condition as a newly spawned thread
+        // already refernces its entry function but may not have executed [`update_epch`]...
+        EPOCHS.cs(|epochs| {
+            for epoch in epochs.values() {
+                if *epoch < oldest {
+                    oldest = *epoch;
+                }
+            }
+        });
+
+        oldest
+    }
 }
 
 #[cfg(test)]
 mod test {
+    use crate::tests;
+
     use super::*;
 
     #[test]
     fn preemptable() {
+        tests::common::init();
+
         assert_eq!(UserspaceCallbacks::preemptable(), true);
     }
 
     #[test]
     fn mask_preemption() {
+        tests::common::init();
+
         let blocked = UserspaceCallbacks::mask_preemption(true);
         assert!(blocked == false);
 
@@ -205,6 +241,8 @@ mod test {
 
     #[test]
     fn mask_preemption_twice() {
+        tests::common::init();
+
         // Mask
         let blocked = UserspaceCallbacks::mask_preemption(true);
         assert!(blocked == false);
@@ -228,5 +266,32 @@ mod test {
         assert!(blocked == true);
 
         assert_eq!(UserspaceCallbacks::preemptable(), true);
+    }
+
+    #[test]
+    fn oldest_epoch() {
+        tests::common::init();
+
+        let new_epoch = Epoch::current();
+
+        // Phase 0: Epoch 0
+        assert_eq!(UserspaceCallbacks::oldest_epoch(), new_epoch);
+
+        // Phase 1: Transition
+        let new_epoch = Epoch::current();
+        assert_eq!(UserspaceCallbacks::oldest_epoch(), new_epoch);
+
+        // Phase 2: Epoch 1
+        UserspaceCallbacks::try_update_epoch();
+        assert_eq!(UserspaceCallbacks::oldest_epoch(), new_epoch);
+
+        // Phase 3: Transition
+        let old_epoch = Epoch::advance();
+        let new_epoch = Epoch::current();
+        assert_eq!(UserspaceCallbacks::oldest_epoch(), old_epoch);
+
+        // Phase 4: Epoch 2
+        UserspaceCallbacks::try_update_epoch();
+        assert_eq!(UserspaceCallbacks::oldest_epoch(), new_epoch);
     }
 }

@@ -416,11 +416,16 @@ impl Assembler {
         let dst = Self::assemble_operand(state, dst);
 
         match instruction.get_src() {
-            Some(Operand::Symbol(symbol)) if symbol.external() && !symbol.identifier().starts_with("llvm.") => {
+            Some(Operand::Symbol(symbol))
+                if symbol.external() && !symbol.identifier().starts_with("llvm.") =>
+            {
                 let instruction_offset = state.buffer().len();
                 let request = ZydisEncoderRequest::new64(ZydisMnemonic::MOV)
                     .add_operand(dst)
-                    .add_operand(Self::assemble_operand(state, &Operand::Immediate(Immediate::Immediate64(0x1122334455667788))))
+                    .add_operand(Self::assemble_operand(
+                        state,
+                        &Operand::Immediate(Immediate::Immediate64(0x1122334455667788)),
+                    ))
                     .encode()
                     .unwrap();
                 state.buffer_add(&request[..]);
@@ -436,10 +441,16 @@ impl Assembler {
                 assert!(state.buffer()[instruction_offset + offset + 1] == 0x77);
                 assert!(state.buffer()[instruction_offset + offset + 0] == 0x88);
 
-                let relocation = Relocation::text(instruction_offset, instruction_len, offset, RelocationType::External(symbol.id()), RelocationWidth::Quad, 0);
+                let relocation = Relocation::text(
+                    instruction_offset,
+                    instruction_len,
+                    offset,
+                    RelocationType::External(symbol.id()),
+                    RelocationWidth::Quad,
+                    0,
+                );
                 log::trace!("Adding internal relocation {}", relocation);
                 state.add_relocation(relocation);
-
             }
             _ => {
                 let src = instruction.get_src().unwrap();

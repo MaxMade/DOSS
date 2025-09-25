@@ -12,7 +12,7 @@ use core::ffi::c_void;
 /// Redirected output for `test`ing.
 #[cfg(all(test, feature = "std"))]
 pub mod test_output {
-    use core:: ffi::{c_char, c_int, c_size_t, c_ssize_t, c_void, CStr};
+    use core::ffi::{c_char, c_int, c_size_t, c_ssize_t, c_void, CStr};
     use core::slice;
 
     use alloc::string::String;
