@@ -6,8 +6,39 @@ use core::fmt::LowerHex;
 use core::fmt::UpperHex;
 use core::iter::Step;
 use core::ops::RangeInclusive;
+use core::sync::atomic::AtomicUsize;
+use core::sync::atomic::Ordering as AtomicOrdering;
 
 use crate::utils::addr::Address;
+
+static EPOCH: AtomicUsize = AtomicUsize::new(0);
+
+/// Abstraction of the [`Epoch`] for reclamation.
+#[derive(Debug, Clone, Copy, PartialOrd, Ord, PartialEq, Eq, Hash)]
+pub struct Epoch(usize);
+
+impl Epoch {
+    /// Get current [`Epoch`].
+    pub fn current() -> Self {
+        Self(EPOCH.load(AtomicOrdering::Relaxed))
+    }
+
+    /// Advance and return the prior [`Epoch`].
+    pub fn advance() -> Epoch {
+        Epoch(EPOCH.fetch_add(1, AtomicOrdering::Relaxed))
+    }
+
+    /// Get raw underlying counter.
+    pub const fn raw(&self) -> usize {
+        self.0
+    }
+}
+
+impl Display for Epoch {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        write!(f, "Epoch@{}", self.0)
+    }
+}
 
 /// Unique Thread ID.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -104,6 +135,12 @@ pub trait Callbacks {
 
     /// Resumes the world and restart all forms of concurrency.
     fn resume_the_world();
+
+    /// Try to update the thread-specific epoch.
+    fn try_update_epoch();
+
+    /// Get the oldest *active* [`Epoch`] of all threads.
+    fn oldest_epoch() -> Epoch;
 
     /// Recieves initial memory pool for bootstrapping.
     unsafe fn initial_pool() -> (Address<c_void>, usize);
