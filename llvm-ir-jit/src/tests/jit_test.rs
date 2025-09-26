@@ -5935,5 +5935,13 @@ mod static_call {
         true
     );
 
-    jit!(static_call, "static_call", Version::Default, &[], 0, false, true);
+    jit!(
+        static_call,
+        "static_call",
+        Version::Default,
+        &[],
+        0,
+        false,
+        true
+    );
 }

@@ -63,6 +63,8 @@ impl PreSimplificationPass {
         compiler_state: &mut CompilerState,
         function: &mut Function,
     ) {
+        let _ = compiler_state;
+
         let symbol = function.get_symbol();
         let symbol_id = symbol.id();
         for basic_block in function.basic_blocks_mut() {
@@ -72,17 +74,14 @@ impl PreSimplificationPass {
                 let position = Position::new(symbol_id, basic_block_id, instruction_idx);
 
                 if let Instruction::Call(call) = instruction {
-                    let external_symbol = match compiler_state.is_external_abs_enabled() {
-                        true => match call.get_target() {
-                            Operand::Symbol(symbol)
-                                if symbol.external()
-                                    && !symbol.identifier().starts_with("llvm.") =>
-                            {
-                                Some(symbol)
-                            }
-                            _ => None,
-                        },
-                        false => None,
+                    let external_symbol = match call.get_target() {
+                        Operand::Symbol(symbol)
+                            if compiler_state.is_jit_enabled()
+                                && Compiler::external_abs(&symbol) =>
+                        {
+                            Some(symbol)
+                        }
+                        _ => None,
                     };
 
                     let num_stack_parameters = match call
@@ -267,6 +266,8 @@ impl PreSimplificationPass {
     }
 
     fn prepare_lea(state: &mut State, compiler_state: &mut CompilerState, function: &mut Function) {
+        let _ = compiler_state;
+
         let symbol = function.get_symbol();
         let symbol_id = symbol.id();
         for basic_block in function.basic_blocks_mut() {
@@ -276,17 +277,14 @@ impl PreSimplificationPass {
                 let position = Position::new(symbol_id, basic_block_id, instruction_idx);
 
                 if let Instruction::Lea(lea) = instruction {
-                    let external_symbol = match compiler_state.is_external_abs_enabled() {
-                        true => match lea.get_src() {
-                            Operand::Symbol(symbol)
-                                if symbol.external()
-                                    && !symbol.identifier().starts_with("llvm.") =>
-                            {
-                                Some(symbol)
-                            }
-                            _ => None,
-                        },
-                        false => None,
+                    let external_symbol = match lea.get_src() {
+                        Operand::Symbol(symbol)
+                            if compiler_state.is_jit_enabled()
+                                && Compiler::external_abs(symbol) =>
+                        {
+                            Some(symbol)
+                        }
+                        _ => None,
                     };
 
                     if let Some(external_symbol) = external_symbol {
