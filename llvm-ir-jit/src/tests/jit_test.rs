@@ -5935,6 +5935,5 @@ mod static_call {
         true
     );
 
-    // TODO: Requires redirecting stdout/stderr
-    // jit!(static_call, "static_call", Version::Default, &[], 0, false, true);
+    jit!(static_call, "static_call", Version::Default, &[], 0, false, true);
 }
