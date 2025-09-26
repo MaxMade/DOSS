@@ -8,6 +8,7 @@ use std::{fs::File, io::Error as IOError, io::Write as IOWrite};
 
 #[cfg(feature = "std")]
 use crate::assembler::gnu::GNUAssembler;
+use crate::jit::jit::JIT_SYMBOLS;
 use crate::passes::transformations::code_generation::LabelMapping;
 
 use core::error::Error;
@@ -132,11 +133,11 @@ pub struct CompilerState {
     /// and [`StaticCallPass (Transformations)`](crate::passes::transformations::static_call::StaticCallPass)).
     static_call: bool,
 
+    /// JIT mode.
+    jit: bool,
+
     /// Interpreter-only mode.
     interpreter_only: bool,
-
-    /// Compile calls to external functions using absolute addresses
-    external_abs: bool,
 
     /// Generated code requires quiescence to be applied, e.g. functional updates
     require_quiescence: bool,
@@ -160,8 +161,8 @@ impl CompilerState {
 
             spectrev1_mitigation: false,
             static_call: false,
+            jit: false,
             interpreter_only: false,
-            external_abs: false,
             require_quiescence: false,
         }
     }
@@ -504,6 +505,19 @@ impl CompilerState {
         self.static_call
     }
 
+
+    /// Enable/disable JiT mode.
+    pub fn set_jit_enabled(&mut self, enabled: bool) -> bool {
+        let prev = self.jit;
+        self.jit = enabled;
+        prev
+    }
+
+    /// Check if JiT mode is enabled
+    pub fn is_jit_enabled(&self) -> bool {
+        self.jit
+    }
+
     /// Enable/disable interpreter-only mode.
     pub fn set_interpreter_only_enabled(&mut self, enabled: bool) -> bool {
         let prev = self.interpreter_only;
@@ -514,16 +528,6 @@ impl CompilerState {
     /// Check if interpreter_only mode is enabled
     pub fn is_interpreter_only_enabled(&self) -> bool {
         self.interpreter_only
-    }
-
-    /// Enable or disable generation of absolute addressing for external symbols
-    pub fn set_external_abs_enabled(&mut self, enabled: bool) {
-        self.external_abs = enabled;
-    }
-
-    /// Check if generation of absolute addressing for external symbols is enabled
-    pub fn is_external_abs_enabled(&self) -> bool {
-        self.external_abs
     }
 
     /// Set quiescence to apply function as required or not
@@ -1052,5 +1056,24 @@ impl Compiler {
     /// Check if interpreter-only mode is enabled.
     pub fn is_interpreter_only_enabled(&self) -> bool {
         self.interpreter_only.load(AtomicOrdering::Relaxed)
+    }
+
+    /// Check if symbol requires absolute addressing
+    pub fn external_abs(symbol: &Symbol) -> bool {
+        let identifier = symbol.identifier();
+        if JIT_SYMBOLS
+            .iter()
+            .any(|jit_identifier| *jit_identifier == identifier)
+        {
+            return true;
+        }
+
+        if symbol.external() {
+            if !identifier.starts_with("llvm.") {
+                return true;
+            }
+        }
+
+        false
     }
 }

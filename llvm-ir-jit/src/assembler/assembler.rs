@@ -417,7 +417,8 @@ impl Assembler {
 
         match instruction.get_src() {
             Some(Operand::Symbol(symbol))
-                if symbol.external() && !symbol.identifier().starts_with("llvm.") =>
+                if symbol.identifier().starts_with("__jit")
+                    || symbol.external() && !symbol.identifier().starts_with("llvm.") =>
             {
                 let instruction_offset = state.buffer().len();
                 let request = ZydisEncoderRequest::new64(ZydisMnemonic::MOV)
@@ -449,7 +450,7 @@ impl Assembler {
                     RelocationWidth::Quad,
                     0,
                 );
-                log::trace!("Adding internal relocation {}", relocation);
+                log::trace!("Adding internal relocation {} ({})", relocation, symbol);
                 state.add_relocation(relocation);
             }
             _ => {
@@ -557,7 +558,7 @@ impl Assembler {
                     RelocationWidth::Word,
                     0,
                 );
-                log::trace!("Adding internal relocation {}", relocation);
+                log::trace!("Adding internal relocation {} ({})", relocation, label);
                 state.add_relocation(relocation);
 
                 state.buffer_add(&request[..]);
@@ -713,7 +714,7 @@ impl Assembler {
                     RelocationWidth::Word,
                     0,
                 );
-                log::trace!("Adding internal relocation {}", relocation);
+                log::trace!("Adding internal relocation {} ({})", relocation, symbol);
                 state.add_relocation(relocation);
 
                 state.buffer_add(&request[..]);
@@ -983,7 +984,7 @@ impl Assembler {
                     RelocationWidth::Word,
                     displacement,
                 );
-                log::trace!("Adding internal relocation {}", relocation);
+                log::trace!("Adding internal relocation {} ({})", relocation, symbol);
                 state.add_relocation(relocation);
 
                 state.buffer_add(&request[..]);
@@ -1050,7 +1051,7 @@ impl Assembler {
                     RelocationWidth::Word,
                     displacement,
                 );
-                log::trace!("Adding internal relocation {}", relocation);
+                log::trace!("Adding internal relocation {} ({})", relocation, tmp_symbol);
                 state.add_relocation(relocation);
 
                 state.buffer_add(&request[..]);

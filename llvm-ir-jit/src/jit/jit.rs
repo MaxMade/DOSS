@@ -790,10 +790,8 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
             CBs::mask_preemption(blocked);
             let mut state = state.unwrap_or(CompilerState::new());
 
-            #[cfg(test)]
-            state.set_external_abs_enabled(true);
-
             // Run compiler passes
+            state.set_jit_enabled(true);
             if let Err(error) = JIT.compiler.run_passes(target, &mut state) {
                 panic!(
                     "Unable to compile function \"{}\": {}",
@@ -953,10 +951,8 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
         // Get (or create) compiler state from GFP
         let mut state = state.unwrap_or(CompilerState::new());
 
-        #[cfg(test)]
-        state.set_external_abs_enabled(true);
-
         // Run compiler passes
+        state.set_jit_enabled(true);
         if let Err(error) = JIT.compiler.run_passes(target, &mut state) {
             panic!(
                 "Unable to compile function \"{}\": {}",
@@ -1236,3 +1232,11 @@ pub extern "C" fn __jit_deoptimize_helper(ip: *const c_void) {
         ip
     );
 }
+
+/// List of export [`struct@JIT`] symbols.
+pub const JIT_SYMBOLS: [&'static str; 4] = [
+    "__jit_enable_static_call",
+    "__jit_enable_spectrev1_mitigation",
+    "__jit_optimize",
+    "__jit_deoptimize",
+];
