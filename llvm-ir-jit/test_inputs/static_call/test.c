@@ -3,6 +3,21 @@
 
 #define ITERATIONS 1024
 
+#ifndef BENCHMARK
+#define BENCHMARK 0
+#endif
+
+#if BENCHMARK
+#include "../../jit.h"
+
+#include <time.h>
+#include <pthread.h>
+
+static volatile bool running = false;
+static volatile bool optimize = false;
+#endif
+
+
 struct btree_ops {
 	struct btree_node *(*alloc)(void *);
 	int (*cmp)(const struct btree_node *, const struct btree_node *);
@@ -31,6 +46,13 @@ struct btree_int_node {
 };
 
 void btree_insert(struct btree *tree, void *value) {
+#if BENCHMARK
+	if (optimize) {
+		optimize = false;
+		__jit_optimize();
+	}
+#endif
+
 	struct btree_node *node = tree->ops->alloc(value);
 	node->parent = NULL;
 	node->left = NULL;
@@ -117,10 +139,75 @@ static const struct btree_ops BTREE_INT_OPS = {
 	.free = btree_int_free,
 };
 
-static int values[ITERATIONS];
+#if BENCHMARK
+static void *benchmark_timer(void *arg) {
+	(void) arg;
+
+    struct timespec start;
+	struct timespec end;
+	unsigned long elapsed_ns;
+
+    // Get starting time
+    clock_gettime(CLOCK_MONOTONIC, &start);
+
+	// Wait 1ms
+    do {
+        clock_gettime(CLOCK_MONOTONIC, &end);
+        elapsed_ns = (end.tv_sec - start.tv_sec) * 1000000000lu +
+                     (end.tv_nsec - start.tv_nsec);
+    } while (elapsed_ns < 1000000lu);
+
+	// Signal elapsed timer
+	running = false;
+
+	return NULL;
+}
+
+static void benchmark(const char *cfg) {
+	for (size_t i = 0; i < 1000; i++) {
+		struct btree tree;
+		btree_init(&tree, &BTREE_INT_OPS);
+
+		running = true;
+
+		pthread_t timer_thread;
+		if (pthread_create(&timer_thread, NULL, benchmark_timer, NULL) != 0) {
+			abort();
+		}
+
+		size_t ops = 0;
+		while (running) {
+			btree_insert(&tree, &ops);
+			ops++;
+		}
+
+		fprintf(stderr, "%s;%lu\n", cfg, ops);
+
+		pthread_join(timer_thread, NULL);
+
+		btree_destroy(&tree);
+	}
+}
+#endif
 
 int main (int argc, char *argv[])
 {
+	(void) argc;
+	(void) argv;
+
+#if BENCHMARK
+	__jit_enable_static_call(false);
+	benchmark("default");
+
+	optimize = true;
+	__jit_enable_static_call(true);
+	benchmark("instrumented");
+
+	optimize = true;
+	benchmark("optimized");
+
+#else
+	static int values[ITERATIONS];
 	srand(42);
 	for (size_t i = 0; i < ITERATIONS; i++) {
 		values[i] = rand();
@@ -135,6 +222,7 @@ int main (int argc, char *argv[])
 	btree_iter(&tree, btree_int_iter_print);
 
 	btree_destroy(&tree);
+#endif
 
 	return 0;
 }
