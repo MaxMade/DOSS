@@ -137,6 +137,9 @@ pub struct CompilerState {
 
     /// Compile calls to external functions using absolute addresses
     external_abs: bool,
+
+    /// Generated code requires quiescence to be applied, e.g. functional updates
+    require_quiescence: bool,
 }
 
 impl CompilerState {
@@ -159,6 +162,7 @@ impl CompilerState {
             static_call: false,
             interpreter_only: false,
             external_abs: false,
+            require_quiescence: false,
         }
     }
 
@@ -520,6 +524,16 @@ impl CompilerState {
     /// Check if generation of absolute addressing for external symbols is enabled
     pub fn is_external_abs_enabled(&self) -> bool {
         self.external_abs
+    }
+
+    /// Set quiescence to apply function as required or not
+    pub fn set_quiescence_required(&mut self, required: bool) {
+        self.require_quiescence = required;
+    }
+
+    /// Check if quiescence is required to apply function
+    pub fn is_quiescence_required(&self) -> bool {
+        self.require_quiescence
     }
 }
 
