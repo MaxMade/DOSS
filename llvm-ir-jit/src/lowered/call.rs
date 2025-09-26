@@ -193,7 +193,7 @@ impl Call {
     }
 
     /// Get an [`Iterator`] over all active caller-saved [`PhysicalRegister`]s.
-    pub fn used_caller_saved_regs(&self) -> Iter<PhysicalRegister> {
+    pub fn used_caller_saved_regs(&self) -> Iter<'_, PhysicalRegister> {
         self.used_caller_saved_regs.iter()
     }
 

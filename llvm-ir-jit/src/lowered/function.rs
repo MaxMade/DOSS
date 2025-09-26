@@ -426,7 +426,7 @@ impl Function {
     }
 
     /// Get an [`Iterator`] over all active callee-saved [`PhysicalRegister`]s.
-    pub fn used_callee_saved_regs(&self) -> Iter<PhysicalRegister> {
+    pub fn used_callee_saved_regs(&self) -> Iter<'_, PhysicalRegister> {
         self.used_callee_saved_regs.iter()
     }
 

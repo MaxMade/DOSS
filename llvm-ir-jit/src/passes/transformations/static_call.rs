@@ -154,7 +154,7 @@ impl StaticCallResults {
     }
 
     /// Get [`Iterator`] over all [`StaticCallResult`].
-    pub fn iter(&self) -> Iter<StaticCallResult> {
+    pub fn iter(&self) -> Iter<'_, StaticCallResult> {
         self.0.iter()
     }
 }

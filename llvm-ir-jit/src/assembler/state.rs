@@ -63,7 +63,7 @@ impl State {
     }
 
     /// Get an [`Iterator`] over all [`Relocation`]s.
-    pub fn relocations(&self) -> Iter<Relocation> {
+    pub fn relocations(&self) -> Iter<'_, Relocation> {
         self.relocations.iter()
     }
 
