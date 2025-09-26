@@ -191,6 +191,7 @@ impl PassManager {
         for pass in self.passes.iter() {
             pass.cleanup_state(compiler_state);
         }
+        compiler_state.set_quiescence_required(false);
 
         let num_passes = self.passes.len();
         for i in 0..num_passes {

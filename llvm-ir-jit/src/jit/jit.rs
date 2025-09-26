@@ -6,6 +6,7 @@ use core::ffi::c_void;
 use core::sync::atomic::Ordering as AtomicOrdering;
 
 use alloc::collections::btree_map::BTreeMap;
+use alloc::collections::VecDeque;
 use alloc::fmt;
 use alloc::format;
 use alloc::slice;
@@ -29,6 +30,7 @@ use crate::jit::allocator::ExecutableBuffer;
 use crate::jit::allocator::ReadOnlyBuffer;
 use crate::jit::allocator::WritableBuffer;
 use crate::jit::callbacks::Callbacks;
+use crate::jit::callbacks::Epoch;
 use crate::jit::callbacks::TID;
 use crate::jit::gfp::Entry as GFPEntry;
 use crate::jit::gfp::State as GFPState;
@@ -163,9 +165,14 @@ pub struct JIT<CBs: Callbacks, Alloc: Allocator> {
     /// Global Symbol Table
     symbol_table: RWTicketLock<BTreeMap<SymbolID, Address<c_void>>, CBs>,
 
+    /// Interpreter stack
     stacks: TicketLock<BTreeMap<TID, BumpAllocatorFactory<CBs>>, CBs>,
 
+    // `Global Function Pointer` table
     gfp: TicketLock<BTreeMap<SymbolID, GFPEntry>, CBs>,
+
+    // Outstanding `ExecutableBuffer` to be reclaimed which may be still referenced
+    reclaim: TicketLock<VecDeque<(Epoch, ExecutableBuffer)>, CBs>,
 
     /// `Buffer` for Global Sybmols
     global_symbols: TicketLock<BTreeMap<SymbolID, WritableBuffer>, CBs>,
@@ -726,6 +733,27 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
         panic!();
     }
 
+    /// Try to reclaim stale `ExecutableBuffer`
+    #[cfg(feature = "std")]
+    pub fn reclaim(&self) {
+        let min_epoch = CBs::oldest_epoch();
+
+        self.reclaim.cs(|buffers| {
+            assert!(buffers
+                .iter()
+                .is_sorted_by(|(epoch_a, _), (epoch_b, _)| epoch_a <= epoch_b));
+            while let Some((epoch, _)) = buffers.front() {
+                if *epoch >= min_epoch {
+                    let (_, buffer) = buffers.pop_front().unwrap();
+                    JIT.allocator.deallocate_executable_buffer(buffer);
+                    continue;
+                }
+
+                break;
+            }
+        });
+    }
+
     #[cfg(feature = "std")]
     extern "C" fn daemon() {
         while let Some(symbol_id) = INTERPRETER_REQUESTS.pop() {
@@ -786,6 +814,9 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
                 }
             };
 
+            // Check if quiescence
+            let quiescence = state.is_quiescence_required();
+
             // Save analysis results
             JIT.gfp.cs(|gfp| {
                 let entry = gfp.get_mut(&target).unwrap();
@@ -802,7 +833,15 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
                 let entry = gfp.get_mut(&target).unwrap();
                 entry.finished_compiling(cap_compile, buffer)
             }) {
-                JIT.allocator.deallocate_executable_buffer(old_buffer);
+                if quiescence {
+                    CBs::stop_the_world();
+                    JIT.allocator.deallocate_executable_buffer(old_buffer);
+                    CBs::resume_the_world();
+                } else {
+                    Epoch::advance();
+                    JIT.reclaim
+                        .cs(|buffers| buffers.push_back((Epoch::current(), old_buffer)));
+                }
             }
         }
     }
@@ -947,6 +986,9 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
             }
         };
 
+        // Check if quiescence
+        let quiescence = state.is_quiescence_required();
+
         // Save analysis results
         JIT.gfp.cs(|gfp| {
             let entry = gfp.get_mut(&target).unwrap();
@@ -963,7 +1005,15 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
             let entry = gfp.get_mut(&target).unwrap();
             entry.finished_compiling(cap_compile, buffer)
         }) {
-            JIT.allocator.deallocate_executable_buffer(old_buffer);
+            if quiescence {
+                CBs::stop_the_world();
+                JIT.allocator.deallocate_executable_buffer(old_buffer);
+                CBs::resume_the_world();
+            } else {
+                Epoch::advance();
+                JIT.reclaim
+                    .cs(|buffers| buffers.push_back((Epoch::current(), old_buffer)));
+            }
         }
 
         // Make speculative execution happy ;-)
@@ -1100,6 +1150,7 @@ pub mod userspace {
                     symbols: TicketLock::new(Symbols::new()),
                     symbol_table: RWTicketLock::new(BTreeMap::new()),
                     stacks: TicketLock::new(BTreeMap::new()),
+                    reclaim: TicketLock::new(VecDeque::new()),
                     gfp: TicketLock::new(BTreeMap::new()),
                     global_symbols: TicketLock::new(BTreeMap::new()),
                     const_global_symbols: TicketLock::new(BTreeMap::new()),
