@@ -17,7 +17,7 @@ int __test_printf(const char *format, ...) {
 		return -1;
 	}
 
-	__test_write(-1, buffer, ret);
+	__test_write(fileno(stdout), buffer, ret);
 
 	return ret < BUFFER_SIZE ? ret : BUFFER_SIZE;
 }
@@ -36,7 +36,7 @@ int __test_fprintf(void *file, const char *format, ...) {
 		return -1;
 	}
 
-	__test_write(-1, buffer, ret);
+	__test_write(fileno(file), buffer, ret);
 
 	return ret < BUFFER_SIZE ? ret : BUFFER_SIZE;
 }

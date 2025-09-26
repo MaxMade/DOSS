@@ -22,27 +22,30 @@ pub mod test_output {
     /// Capture of `stdout`, and `stderr`.
     pub static TEST_OUTPUT: TicketLock<String, UserspaceCallbacks> = TicketLock::new(String::new());
 
+    /// Redirection for `write`.
+    #[unsafe(no_mangle)]
+    pub extern "C" fn __test_write(fd: c_int, buf: *const c_void, nbyte: c_size_t) -> c_ssize_t {
+        let _ = fd;
+
+        if fd == libc::STDOUT_FILENO {
+            let slice: &[u8] = unsafe { slice::from_raw_parts(buf.cast(), nbyte) };
+
+            let mut output = TEST_OUTPUT.lock();
+
+            for c in slice.iter() {
+                output.push(char::from_u32(*c as _).unwrap());
+            }
+        }
+
+        nbyte as _
+    }
+
     /// Redirection for `putc`.
     #[unsafe(no_mangle)]
     pub extern "C" fn __test_putc(c: c_int) -> c_int {
         let mut output = TEST_OUTPUT.lock();
         output.push(char::from_u32(c as _).unwrap());
         c
-    }
-
-    /// Redirection for `write`.
-    #[unsafe(no_mangle)]
-    pub extern "C" fn __test_write(fd: c_int, buf: *const c_void, nbyte: c_size_t) -> c_ssize_t {
-        let _ = fd;
-        let slice: &[u8] = unsafe { slice::from_raw_parts(buf.cast(), nbyte) };
-
-        let mut output = TEST_OUTPUT.lock();
-
-        for c in slice.iter() {
-            output.push(char::from_u32(*c as _).unwrap());
-        }
-
-        nbyte as _
     }
 
     /// Redirection for `puts`.
