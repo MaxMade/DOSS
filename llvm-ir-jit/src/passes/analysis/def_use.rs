@@ -41,7 +41,7 @@ impl DefinitionUses {
     }
 
     /// Get [`Position`] for definition of `virt_reg`.
-    pub fn get_uses(&self, virt_reg: &VirtualRegister) -> Iter<Position> {
+    pub fn get_uses(&self, virt_reg: &VirtualRegister) -> Iter<'_, Position> {
         static EMPTY_MAP: BTreeSet<Position> = BTreeSet::new();
         match self.uses.get(virt_reg) {
             Some(uses) => uses.iter(),

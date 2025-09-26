@@ -404,7 +404,7 @@ impl Symbols {
     }
 
     /// Get an [`Iterator`] over all registered [`Symbol`]s.
-    pub fn iter(&self) -> Iter<Symbol> {
+    pub fn iter(&self) -> Iter<'_, Symbol> {
         self.symbols_by_id.iter()
     }
 }
