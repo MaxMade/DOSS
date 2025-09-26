@@ -14,7 +14,6 @@ use crate::lowered::function::Function;
 use crate::lowered::instruction::Instruction;
 use crate::lowered::instruction::LoweredInstruction;
 use crate::lowered::jmp::Jmp;
-use crate::lowered::lea::Lea;
 use crate::lowered::mov::Mov;
 use crate::lowered::mov::MovAbs;
 use crate::lowered::operand::Immediate;
@@ -22,7 +21,6 @@ use crate::lowered::operand::Operand;
 use crate::lowered::operand::PhysicalRegister;
 use crate::lowered::operand::PhysicalRegisterIndirect;
 use crate::lowered::operand::VirtualRegister;
-use crate::lowered::pop::Pop;
 use crate::lowered::position::Position;
 use crate::lowered::push::Push;
 use crate::lowered::sub::Sub;
@@ -288,37 +286,13 @@ impl PreSimplificationPass {
                     };
 
                     if let Some(external_symbol) = external_symbol {
-                        // push %r10
-                        let instruction = Instruction::Push(Push::new(Operand::PhysicalRegister(
-                            PhysicalRegister::R10,
-                        )));
-                        let insertion = Insertion::new(position, instruction);
-                        state.patching.add_update(Update::Insertion(insertion));
-
-                        // movabs TARGET, %r10
+                        // movabs TARGET, dst
                         let instruction = Instruction::MovAbs(MovAbs::new(
                             Operand::Symbol(external_symbol.clone()),
-                            Operand::PhysicalRegister(PhysicalRegister::R10),
-                        ));
-                        let insertion = Insertion::new(position, instruction);
-                        state.patching.add_update(Update::Insertion(insertion));
-
-                        let instruction = Instruction::Lea(Lea::new(
-                            Operand::PhysicalRegister(PhysicalRegister::R10),
                             lea.get_dst().clone(),
-                            lea.get_index().cloned(),
-                            lea.get_scale().cloned(),
-                            lea.get_displacement().cloned(),
                         ));
                         let replacement = Replacement::new(position, instruction);
                         state.patching.add_update(Update::Replacement(replacement));
-
-                        // pop %r10
-                        let instruction = Instruction::Pop(Pop::new(Operand::PhysicalRegister(
-                            PhysicalRegister::R10,
-                        )));
-                        let insertion = Insertion::new(position + 1, instruction);
-                        state.patching.add_update(Update::Insertion(insertion));
                     }
                 }
             }

@@ -505,7 +505,6 @@ impl CompilerState {
         self.static_call
     }
 
-
     /// Enable/disable JiT mode.
     pub fn set_jit_enabled(&mut self, enabled: bool) -> bool {
         let prev = self.jit;
