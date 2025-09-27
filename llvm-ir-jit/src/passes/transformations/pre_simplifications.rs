@@ -21,6 +21,7 @@ use crate::lowered::operand::Operand;
 use crate::lowered::operand::PhysicalRegister;
 use crate::lowered::operand::PhysicalRegisterIndirect;
 use crate::lowered::operand::VirtualRegister;
+use crate::lowered::operand::VirtualRegisterIndirect;
 use crate::lowered::position::Position;
 use crate::lowered::push::Push;
 use crate::lowered::sub::Sub;
@@ -270,7 +271,9 @@ impl PreSimplificationPass {
         let symbol_id = symbol.id();
         for basic_block in function.basic_blocks_mut() {
             let basic_block_id = basic_block.get_id();
-            for instruction in basic_block.instructions_mut() {
+            let mut instructions = basic_block.instructions_mut().peekable();
+            while let Some(instruction) = instructions.next() {
+                let next_instruction = instructions.peek();
                 let instruction_idx = instruction.get_idx();
                 let position = Position::new(symbol_id, basic_block_id, instruction_idx);
 
@@ -280,18 +283,37 @@ impl PreSimplificationPass {
                             if compiler_state.is_jit_enabled()
                                 && Compiler::external_abs(symbol) =>
                         {
-                            Some(symbol)
+                            symbol
                         }
-                        _ => None,
+                        _ => continue,
                     };
 
-                    if let Some(external_symbol) = external_symbol {
-                        // movabs TARGET, dst
-                        let instruction = Instruction::MovAbs(MovAbs::new(
-                            Operand::Symbol(external_symbol.clone()),
-                            lea.get_dst().clone(),
-                        ));
-                        let replacement = Replacement::new(position, instruction);
+                    // movabs TARGET, dst
+                    let dst = lea.get_dst();
+                    let instruction = Instruction::MovAbs(MovAbs::new(
+                        Operand::Symbol(external_symbol.clone()),
+                        dst.clone(),
+                    ));
+                    let replacement = Replacement::new(position, instruction);
+                    state.patching.add_update(Update::Replacement(replacement));
+
+                    if let Some(Instruction::Mov(mov)) = next_instruction {
+                        let src = match mov.get_src() {
+                            Operand::VirtualRegisterIndirect(VirtualRegisterIndirect {
+                                virt_reg: src,
+                                size: _,
+                            }) => src,
+                            _ => continue,
+                        };
+
+                        if !matches!(dst, Operand::VirtualRegister(dst) if dst == src) {
+                            continue;
+                        }
+
+                        // mov dst, copy
+                        let copy = mov.get_dst();
+                        let instruction = Instruction::Mov(Mov::new(dst.clone(), copy.clone()));
+                        let replacement = Replacement::new(position + 1, instruction);
                         state.patching.add_update(Update::Replacement(replacement));
                     }
                 }
