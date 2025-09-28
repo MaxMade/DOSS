@@ -21,6 +21,7 @@ use crate::assembler::state::State;
 use crate::assembly::function::Function;
 use crate::compiler::compiler::Compiler;
 use crate::compiler::compiler::CompilerState;
+use crate::compiler::symbol::Symbol;
 use crate::compiler::symbol::SymbolID;
 use crate::compiler::symbol::SymbolType;
 use crate::compiler::symbol::Symbols;
@@ -169,7 +170,7 @@ pub struct JIT<CBs: Callbacks, Alloc: Allocator> {
     stacks: TicketLock<BTreeMap<TID, BumpAllocatorFactory<CBs>>, CBs>,
 
     // `Global Function Pointer` table
-    gfp: TicketLock<BTreeMap<SymbolID, GFPEntry>, CBs>,
+    gfp: RWTicketLock<BTreeMap<SymbolID, GFPEntry>, CBs>,
 
     // Outstanding `ExecutableBuffer` to be reclaimed which may be still referenced
     reclaim: TicketLock<VecDeque<(Epoch, ExecutableBuffer)>, CBs>,
@@ -185,6 +186,8 @@ pub struct JIT<CBs: Callbacks, Alloc: Allocator> {
 }
 
 impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
+    const GFP_TRAMPOLINE_ENTRY_OFFSET: u64 = 0x0d;
+
     #[cfg(feature = "std")]
     fn initialize_gfp(&mut self) -> Result<(), JITError> {
         // Add external symbols
@@ -352,9 +355,8 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
             trampoline.write_bytes(&(raw_symbol_id as u64).to_le_bytes());
 
             // Initialize entry.destination (L2)
-            let offset = 0x0d;
             entry.destination().store(
-                trampoline.get_start().as_ptr() as u64 + offset,
+                trampoline.get_start().as_ptr() as u64 + Self::GFP_TRAMPOLINE_ENTRY_OFFSET,
                 AtomicOrdering::Release,
             );
 
@@ -675,6 +677,48 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
         address
     }
 
+    /// Try to lookup [`Symbol`] by instruction pointer.
+    pub fn symbol_by_ip(&self, ip: *const c_void) -> Option<Symbol> {
+        let symbol = self.gfp.cs_shared(|gfp| {
+            let mut closest_match: (Option<SymbolID>, Option<*const c_void>) = (None, None);
+            for (symbol, entry) in gfp.iter() {
+                let function = match entry.get_function() {
+                    Some(function) => function,
+                    None => continue,
+                };
+                let start_address = function.get_start().as_ptr();
+
+                // Ignore all non-matching addresses
+                if start_address > ip as _ {
+                    continue;
+                }
+
+                match closest_match {
+                    (Some(_), Some(closest_start_address)) => {
+                        let offset = unsafe { ip.byte_offset_from_unsigned(start_address) };
+                        let closest_offset =
+                            unsafe { ip.byte_offset_from_unsigned(closest_start_address) };
+
+                        if offset < closest_offset {
+                            closest_match = (Some(*symbol), Some(start_address));
+                        }
+                    }
+                    (None, None) => {
+                        closest_match = (Some(*symbol), Some(start_address));
+                    }
+                    _ => panic!(),
+                }
+            }
+
+            closest_match.0
+        });
+
+        match symbol {
+            Some(symbol) => Some(self.compiler.symbols.get_by_id(symbol)),
+            None => None,
+        }
+    }
+
     /// Get underlying [`Compiler`] instance.
     pub fn compiler(&self) -> &Compiler {
         &self.compiler
@@ -754,6 +798,17 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
         });
     }
 
+    /// Trigger recompilation of symbol
+    pub fn recompile(&self, symbol: Symbol) {
+        log::debug!("Re-compiling {} ({})", symbol, symbol.id());
+
+        self.gfp.cs_exclusive(|gfp| {
+            if let Some(entry) = gfp.get_mut(&symbol.id()) {
+                entry.reset_state(Self::GFP_TRAMPOLINE_ENTRY_OFFSET as _);
+            }
+        });
+    }
+
     #[cfg(feature = "std")]
     extern "C" fn daemon() {
         while let Some(symbol_id) = INTERPRETER_REQUESTS.pop() {
@@ -764,7 +819,7 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
             let symbol = JIT.compiler.symbols.get_by_id(target);
 
             // Get request GFP entry
-            let request = JIT.gfp.cs(|gfp| {
+            let request = JIT.gfp.cs_exclusive(|gfp| {
                 let entry = gfp.get_mut(&target).unwrap();
                 entry.try_compiling::<CBs>()
             });
@@ -783,7 +838,7 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
 
             // Get (or create) compiler state from GFP
             let blocked = CBs::mask_preemption(true);
-            let state = JIT.gfp.cs(|gfp| {
+            let state = JIT.gfp.cs_exclusive(|gfp| {
                 let entry = gfp.get_mut(&target).unwrap();
                 entry.take_compiler_state()
             });
@@ -816,7 +871,7 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
             let quiescence = state.is_quiescence_required();
 
             // Save analysis results
-            JIT.gfp.cs(|gfp| {
+            JIT.gfp.cs_exclusive(|gfp| {
                 let entry = gfp.get_mut(&target).unwrap();
                 entry.set_compiler_state(state);
             });
@@ -827,7 +882,7 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
             });
 
             // Signal finished compilation
-            if let Some(old_buffer) = JIT.gfp.cs(|gfp| {
+            if let Some(old_buffer) = JIT.gfp.cs_exclusive(|gfp| {
                 let entry = gfp.get_mut(&target).unwrap();
                 entry.finished_compiling(cap_compile, buffer)
             }) {
@@ -846,10 +901,12 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
 
     /// Dump [`GFPState`] of each [`GFPEntry`].
     pub fn dump_gfp<F: Fn(&str, GFPState)>(&self, f: F) {
-        for (symbol_id, entry) in self.gfp.lock().iter() {
-            let symbol = self.compiler().symbols.get_by_id(*symbol_id);
-            f(symbol.identifier(), entry.state());
-        }
+        self.gfp.cs_shared(|gfp| {
+            for (symbol_id, entry) in gfp.iter() {
+                let symbol = self.compiler().symbols.get_by_id(*symbol_id);
+                f(symbol.identifier(), entry.state());
+            }
+        });
     }
 
     /// Low-level wrapper for [`compile`] routine of [`JIT`].
@@ -885,7 +942,7 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
         }
 
         // Get request GFP entry
-        let (request, state) = JIT.gfp.cs(|gfp| {
+        let (request, state) = JIT.gfp.cs_exclusive(|gfp| {
             let entry = gfp.get_mut(&target).unwrap();
             match blocked {
                 true => {
@@ -986,7 +1043,7 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
         let quiescence = state.is_quiescence_required();
 
         // Save analysis results
-        JIT.gfp.cs(|gfp| {
+        JIT.gfp.cs_exclusive(|gfp| {
             let entry = gfp.get_mut(&target).unwrap();
             entry.set_compiler_state(state);
         });
@@ -997,7 +1054,7 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
         });
 
         // Signal finished compilation
-        if let Some(old_buffer) = JIT.gfp.cs(|gfp| {
+        if let Some(old_buffer) = JIT.gfp.cs_exclusive(|gfp| {
             let entry = gfp.get_mut(&target).unwrap();
             entry.finished_compiling(cap_compile, buffer)
         }) {
@@ -1039,10 +1096,6 @@ impl<CBs: Callbacks, Alloc: Allocator> Drop for JIT<CBs, Alloc> {
             }
 
             if let Some(function) = entry.take_function() {
-                self.allocator.deallocate_executable_buffer(function);
-            }
-
-            if let Some(function) = entry.take_alternative() {
                 self.allocator.deallocate_executable_buffer(function);
             }
         }
@@ -1147,7 +1200,7 @@ pub mod userspace {
                     symbol_table: RWTicketLock::new(BTreeMap::new()),
                     stacks: TicketLock::new(BTreeMap::new()),
                     reclaim: TicketLock::new(VecDeque::new()),
-                    gfp: TicketLock::new(BTreeMap::new()),
+                    gfp: RWTicketLock::new(BTreeMap::new()),
                     global_symbols: TicketLock::new(BTreeMap::new()),
                     const_global_symbols: TicketLock::new(BTreeMap::new()),
                     gdb_interface: TicketLock::new(GDBInterface::new()),
@@ -1217,10 +1270,9 @@ unsafe extern "C" {
 /// Helper to trigger recompilation to optimize calling function
 #[unsafe(no_mangle)]
 pub extern "C" fn __jit_optimize_helper(ip: *const c_void) {
-    todo!(
-        "Implement recompilation for optimisation target function at {:p}",
-        ip
-    );
+    if let Some(symbol) = JIT.symbol_by_ip(ip) {
+        JIT.recompile(symbol);
+    }
 }
 
 #[cfg(feature = "std")]

@@ -80,7 +80,6 @@ pub struct Entry {
     trampoline: Option<ExecutableBuffer>,
     function: Option<ExecutableBuffer>,
     compiler_state: Option<CompilerState>,
-    alternative: Option<ExecutableBuffer>,
 }
 
 impl Display for Entry {
@@ -109,13 +108,6 @@ impl Drop for Entry {
                 function
             );
         }
-
-        if let Some(alternative) = &self.function {
-            panic!(
-                "An in-use active executable buffer {} (function) must never be dropped!",
-                alternative
-            );
-        }
     }
 }
 
@@ -129,7 +121,6 @@ impl Entry {
             trampoline: None,
             function: None,
             compiler_state: None,
-            alternative: None,
         }
     }
 
@@ -235,26 +226,14 @@ impl Entry {
         self.trampoline = Some(trampoline);
     }
 
+    /// Get underlying [`ExecutableBuffer`] from trampoline.
+    pub fn get_trampoline(&self) -> Option<&ExecutableBuffer> {
+        self.trampoline.as_ref()
+    }
+
     /// Take underlying [`ExecutableBuffer`] from trampoline.
     pub fn take_trampoline(&mut self) -> Option<ExecutableBuffer> {
         self.trampoline.take()
-    }
-
-    /// Prepare potential alternative for existing function.
-    ///
-    /// # Panics
-    /// This function will panic, if an existing alternative will be overwritten.
-    pub fn alterantive(&mut self) {
-        if self.alternative.is_some() {
-            panic!("Existing alterantive must not be overwritten!");
-        }
-
-        self.alternative = self.function.take();
-    }
-
-    /// Take alternative underlying [`ExecutableBuffer`] from function.
-    pub fn take_alternative(&mut self) -> Option<ExecutableBuffer> {
-        self.alternative.take()
     }
 
     /// Set function associated with GFP entry.
@@ -267,6 +246,11 @@ impl Entry {
         }
 
         self.function = Some(function);
+    }
+
+    /// Get underlying [`ExecutableBuffer`] from function.
+    pub fn get_function(&self) -> Option<&ExecutableBuffer> {
+        self.function.as_ref()
     }
 
     /// Take underlying [`ExecutableBuffer`] from function.
