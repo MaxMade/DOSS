@@ -463,8 +463,8 @@ impl Pass for StaticCallPass {
         &[]
     }
 
-    fn invalidate_state(&self, _: &mut CompilerState) {
-        // Nothing to do here!
+    fn invalidate_state(&self, state: &mut CompilerState) {
+        state.invalidate_static_call_info();
     }
 
     fn cleanup_state(&self, _: &mut CompilerState) {

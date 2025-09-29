@@ -208,7 +208,7 @@ impl CompilerState {
     /// This function will panic, if another [`StaticCallInfo`] is already set.
     pub fn set_static_call_info(&mut self, static_call: StaticCallInfo) {
         if self.static_call_info.is_some() {
-            panic!("Existing lowered function must not be overwritten");
+            panic!("Existing static-call info must not be overwritten");
         }
 
         self.static_call_info = Some(static_call);
@@ -236,7 +236,7 @@ impl CompilerState {
     /// This function will panic, if another [`StaticCallResults`] is already set.
     pub fn set_static_call_results(&mut self, static_call: StaticCallResults) {
         if self.static_call_results.is_some() {
-            panic!("Existing lowered function must not be overwritten");
+            panic!("Existing static-call results must not be overwritten");
         }
 
         self.static_call_results = Some(static_call);

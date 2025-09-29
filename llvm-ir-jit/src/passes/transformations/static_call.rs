@@ -171,6 +171,42 @@ impl StaticCall {
         }
     }
 
+    fn apply(&self, results: &StaticCallResults, function: &Function) {
+        for basic_block in function.basic_blocks() {
+            for instruction in basic_block.instructions() {
+                let call = match instruction {
+                    Instruction::Call(call) => call,
+                    _ => {
+                        // Nothing to do here!
+                        continue;
+                    }
+                };
+
+                let info = match call.get_static_call_info() {
+                    Some(info) => info,
+                    None => {
+                        // Nothing to do here!
+                        continue;
+                    }
+                };
+                panic!();
+
+                let result = match results.iter().find(|result| {
+                    log::error!("{} == {}", result.identifier.0, *info.paramter());
+                    result.identifier.0 == *info.paramter() /* && result.identifier.1 == info.base_offset() + info.callback_offset() */
+                }) {
+                    Some(result) => result,
+                    None => {
+                        // Nothing to do here!
+                        continue;
+                    }
+                };
+
+                panic!("{}", result.symbol());
+            }
+        }
+    }
+
     fn prepare_results(&mut self, function: &Function) {
         for basic_block in function.basic_blocks() {
             for instruction in basic_block.instructions() {
@@ -362,6 +398,16 @@ impl Pass for StaticCallPass {
 
         let mut state = StaticCall::new();
         let mut function = compiler_state.take_assembly_function();
+
+        if let Some(results) = compiler_state.static_call_results() {
+            state.apply(results, &mut function);
+
+            // Re-add function
+            compiler_state.set_assembly_function(function);
+
+            return Ok(target);
+        }
+
 
         log::trace!("Prepare results");
         state.prepare_results(&function);
