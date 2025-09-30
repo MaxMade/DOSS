@@ -1,6 +1,7 @@
 //! Just-in-Time Compiler Interface
 
 use core::alloc::Layout;
+use core::borrow::Borrow;
 use core::error::Error;
 use core::ffi::c_void;
 use core::sync::atomic::Ordering as AtomicOrdering;
@@ -161,7 +162,7 @@ pub struct JIT<CBs: Callbacks, Alloc: Allocator> {
     allocator: Alloc,
 
     /// JIT-specific symbols (e.g., instrumentation results)
-    symbols: TicketLock<Symbols, CBs>,
+    symbols: RWTicketLock<Symbols, CBs>,
 
     /// Global Symbol Table
     symbol_table: RWTicketLock<BTreeMap<SymbolID, Address<c_void>>, CBs>,
@@ -228,6 +229,23 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
             }
 
             if let Some(symbol) = self.compiler.symbols.get_by_identifier("__jit_deoptimize") {
+                let ptr = __jit_deoptimize as *const c_void;
+                self.symbol_table
+                    .get_mut()
+                    .insert(symbol.id(), Address::new(ptr));
+            } else {
+                use alloc::string::ToString;
+
+                use crate::compiler::symbol::TemporarySymbol;
+
+                let tmp_symbol = TemporarySymbol::create(
+                    SymbolType::Function,
+                    "__jit_deoptimize".to_string(),
+                    16,
+                    0,
+                    false,
+                );
+                let symbol = self.symbols.get_mut().promote_temporary(tmp_symbol);
                 let ptr = __jit_deoptimize as *const c_void;
                 self.symbol_table
                     .get_mut()
@@ -360,6 +378,8 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
                 AtomicOrdering::Release,
             );
 
+            log::trace!("{}: {:p} (Trampoline)", symbol, trampoline.get_start());
+
             let trampoline = self.allocator.promote_executable(trampoline);
             entry.set_trampoline(trampoline);
 
@@ -482,6 +502,8 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
             assert!(state.buffer_len() == buffer.get_size());
             buffer.set_cursor_position(0);
             buffer.write_bytes(state.buffer());
+
+            log::trace!("{}: {:?}", symbol, buffer.get_start());
 
             if global_var.constant() {
                 let buffer = self.allocator.promote_read_only(buffer);
@@ -618,9 +640,15 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
         if let Some(results) = state.static_call_results() {
             for result in results.iter() {
                 let tmp_symbol = result.symbol();
-                let symbol = self
-                    .symbols
-                    .cs(|symbols| symbols.promote_temporary(tmp_symbol.clone()));
+                let symbol = match self.symbols.cs_exclusive(|symbols| {
+                    match symbols.try_get_by_id(tmp_symbol.clone()) {
+                        Some(_) => None,
+                        None => Some(symbols.promote_temporary(tmp_symbol.clone())),
+                    }
+                }) {
+                    Some(symbol) => symbol,
+                    None => continue,
+                };
 
                 let size = symbol.size();
                 let alignment = symbol.alignment();
@@ -666,15 +694,44 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
         Ok(())
     }
 
+    /// Try to get [`Symbol`] for identifier
+    pub fn symbol(&self, identifier: &str) -> Option<Symbol> {
+        if let Some(symbol) = self.compiler.symbols.get_by_identifier(identifier) {
+            return Some(symbol);
+        }
+
+        if let Some(symbol) = self
+            .symbols
+            .cs_shared(|symbols| symbols.get_by_identifier(identifier))
+        {
+            return Some(symbol);
+        }
+
+        None
+    }
+
     /// Try to lookup [`Address`] for identifier.
     pub fn address(&self, identifier: &str) -> Option<Address<c_void>> {
-        let symbol = self.compiler.symbols.get_by_identifier(identifier)?;
+        if let Some(symbol) = self.compiler.symbols.get_by_identifier(identifier) {
+            let address = self
+                .symbol_table
+                .cs_shared(|symbol_table| symbol_table.get(&symbol.id()).cloned());
 
-        let address = self
-            .symbol_table
-            .cs_shared(|symbol_table| symbol_table.get(&symbol.id()).cloned());
+            return address;
+        }
 
-        address
+        if let Some(symbol) = self
+            .symbols
+            .cs_shared(|symbols| symbols.get_by_identifier(identifier))
+        {
+            let address = self
+                .symbol_table
+                .cs_shared(|symbol_table| symbol_table.get(&symbol.id()).cloned());
+
+            return address;
+        }
+
+        None
     }
 
     /// Try to lookup [`Symbol`] by instruction pointer.
@@ -719,6 +776,51 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
         }
     }
 
+    /// Try to lookup [`Symbol`] by instruction pointer.
+    pub fn symbol_by_addr(&self, addr: *const c_void) -> Option<Symbol> {
+        let mut closest_match: (Option<&Symbol>, Option<*const c_void>) = (None, None);
+        for symbol in self.compiler.symbols.iter() {
+            let start_addr = match self
+                .symbol_table
+                .cs_shared(|symbol_table| symbol_table.get(&symbol.id()).cloned())
+            {
+                Some(start_addr) => start_addr.as_ptr(),
+                None => continue,
+            };
+
+            // Ignore all non-matching addresses
+            if start_addr > addr as _ {
+                continue;
+            }
+
+            match closest_match {
+                (Some(_), Some(closest_start_address)) => {
+                    let offset = unsafe { addr.byte_offset_from_unsigned(start_addr) };
+                    let closest_offset =
+                        unsafe { addr.byte_offset_from_unsigned(closest_start_address) };
+
+                    if offset < closest_offset {
+                        closest_match = (Some(symbol), Some(start_addr));
+                    }
+                }
+                (None, None) => {
+                    closest_match = (Some(symbol), Some(start_addr));
+                }
+                _ => panic!(),
+            }
+        }
+
+        match closest_match {
+            (Some(symbol), Some(start_addr))
+                if (start_addr as usize) <= (addr as usize)
+                    && (addr as usize) < (start_addr as usize + symbol.size()) =>
+            {
+                Some(symbol.clone())
+            }
+            _ => None,
+        }
+    }
+
     /// Get underlying [`Compiler`] instance.
     pub fn compiler(&self) -> &Compiler {
         &self.compiler
@@ -750,31 +852,31 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
     }
 
     /// Read value of `symbol`
-    pub fn read(&self, symbol: SymbolID) -> &[u8] {
+    pub fn read<ID: Borrow<SymbolID>>(&self, symbol: &ID) -> &[u8] {
         let address = self
             .symbol_table
-            .cs_shared(|symbol_table| symbol_table.get(&symbol).unwrap().as_ptr());
+            .cs_shared(|symbol_table| symbol_table.get(symbol.borrow()).unwrap().as_ptr());
 
         // Search temporary symbols
-        if let Some(size) = self
-            .symbols
-            .cs(|symbols| match symbols.try_get_by_id(symbol) {
-                Some(symbol) => Some(symbol.size()),
-                None => None,
-            })
+        if let Some(size) =
+            self.symbols
+                .cs_shared(|symbols| match symbols.try_get_by_id(*symbol.borrow()) {
+                    Some(symbol) => Some(symbol.size()),
+                    None => None,
+                })
         {
             let slice: &[u8] = unsafe { slice::from_raw_parts(address.cast(), size) };
             return slice;
         }
 
         // Search for regular symbols
-        if let Some(symbol) = self.compiler.symbols.try_get_by_id(symbol) {
+        if let Some(symbol) = self.compiler.symbols.try_get_by_id(*symbol.borrow()) {
             let size = symbol.size();
             let slice: &[u8] = unsafe { slice::from_raw_parts(address.cast(), size) };
             return slice;
         }
 
-        panic!();
+        &[]
     }
 
     /// Try to reclaim stale `ExecutableBuffer`
@@ -874,11 +976,6 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
             JIT.gfp.cs_exclusive(|gfp| {
                 let entry = gfp.get_mut(&target).unwrap();
                 entry.set_compiler_state(state);
-            });
-
-            // Add symbol
-            JIT.symbol_table.cs_exclusive(|symbol_table| {
-                symbol_table.insert(target, buffer.get_start().into());
             });
 
             // Signal finished compilation
@@ -1048,11 +1145,6 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
             entry.set_compiler_state(state);
         });
 
-        // Add symbol
-        JIT.symbol_table.cs_exclusive(|symbols| {
-            symbols.insert(target, buffer.get_start().into());
-        });
-
         // Signal finished compilation
         if let Some(old_buffer) = JIT.gfp.cs_exclusive(|gfp| {
             let entry = gfp.get_mut(&target).unwrap();
@@ -1196,7 +1288,7 @@ pub mod userspace {
                 let jit = jit.write(JIT {
                     compiler,
                     allocator,
-                    symbols: TicketLock::new(Symbols::new()),
+                    symbols: RWTicketLock::new(Symbols::new()),
                     symbol_table: RWTicketLock::new(BTreeMap::new()),
                     stacks: TicketLock::new(BTreeMap::new()),
                     reclaim: TicketLock::new(VecDeque::new()),
@@ -1263,6 +1355,8 @@ unsafe extern "C" {
     pub fn __jit_optimize();
 
     /// Trigger recompilation to deoptimize calling function.
+    ///
+    /// # Stat
     pub fn __jit_deoptimize();
 }
 

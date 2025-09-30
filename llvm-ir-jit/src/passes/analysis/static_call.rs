@@ -58,7 +58,7 @@ impl StaticCallInfoEntry {
     /// struct state {
     ///     int x;
     ///     int y;
-    ///     struct ops ops;
+    ///     struct ops *ops;
     /// };
     ///
     /// struct state *state = ...;
@@ -81,7 +81,7 @@ impl StaticCallInfoEntry {
     /// struct state {
     ///     int x;
     ///     int y;
-    ///     struct ops ops;
+    ///     struct ops *ops;
     /// };
     ///
     /// struct state *state = ...;
@@ -281,6 +281,7 @@ impl StaticCall {
     fn def_use<'a, Iter: Iterator<Item = &'a InstructionRef>>(
         &mut self,
         target: &mut Operand,
+        indirect: &mut Option<bool>,
         offset: &mut usize,
         callback_offset: &mut Option<usize>,
         instructions: Iter,
@@ -290,15 +291,34 @@ impl StaticCall {
         for instruction in instructions {
             let new_target = match instruction.as_ref() {
                 Instruction::Store(store) if store.dst_operand == *target => {
+                    if *indirect == None {
+                        *indirect = Some(false);
+                        return Err(());
+                    }
+
                     store.src_operand.clone()
                 }
                 Instruction::Load(load) if load.get_destination_operand() == *target => {
+                    if *indirect == None {
+                        *indirect = Some(true);
+                    }
+
                     load.get_src_operand()
                 }
                 Instruction::CastOp(cast_op) if cast_op.get_destination_operand() == *target => {
+                    if *indirect == None {
+                        *indirect = Some(false);
+                        return Err(());
+                    }
+
                     cast_op.get_src_operand()
                 }
                 Instruction::Gep(gep) if gep.get_destination_operand() == *target => {
+                    if *indirect == None {
+                        *indirect = Some(false);
+                        return Err(());
+                    }
+
                     let offsets = &gep.offsets[..];
                     let src_operand = gep.src_operand.clone();
                     let base_ty = gep.base_ty.clone();
@@ -410,11 +430,21 @@ impl StaticCall {
                     gep.get_src_operand()
                 }
                 Instruction::Select(select) if select.get_destination_operand() == *target => {
+                    if *indirect == None {
+                        *indirect = Some(false);
+                        return Err(());
+                    }
+
                     select.get_src_operand()
                 }
                 Instruction::ExtractValue(extract_value)
                     if extract_value.get_destination_operand() == *target =>
                 {
+                    if *indirect == None {
+                        *indirect = Some(false);
+                        return Err(());
+                    }
+
                     extract_value.get_src_operand()
                 }
                 _ => {
@@ -463,12 +493,12 @@ impl Pass for StaticCallPass {
         &[]
     }
 
-    fn invalidate_state(&self, state: &mut CompilerState) {
-        state.invalidate_static_call_info();
+    fn invalidate_state(&self, _: &mut CompilerState) {
+        // Nothing to do here!
     }
 
-    fn cleanup_state(&self, _: &mut CompilerState) {
-        // XXX: Nothing to do here CURRENTLY as the bitcode is CURRENTLY immutable!
+    fn cleanup_state(&self, state: &mut CompilerState) {
+        state.invalidate_static_call_info();
     }
 
     fn run_pass(
@@ -542,9 +572,6 @@ impl Pass for StaticCallPass {
                     }
                 };
 
-                let mut offset = 0;
-                let mut callback_offset = None;
-
                 log::trace!("Found indirect call using {}: {}", target, call);
 
                 //
@@ -566,13 +593,25 @@ impl Pass for StaticCallPass {
                 //
 
                 // Step 1: Examine remaining basic block
+
+                let mut indirect = None;
+                let mut offset = 0;
+                let mut callback_offset = None;
                 let prev_instructions = basic_block.instructions[0..i].iter().rev();
                 if let Err(_) = state.def_use(
                     &mut target,
+                    &mut indirect,
                     &mut offset,
                     &mut callback_offset,
                     prev_instructions,
                 ) {
+                    // Unable to proceed with analysis
+                    i += 1;
+                    continue 'next_instruction;
+                }
+
+                // Check if `struct ops *` was used
+                if matches!(indirect, Some(false)) {
                     // Unable to proceed with analysis
                     i += 1;
                     continue 'next_instruction;
@@ -612,6 +651,7 @@ impl Pass for StaticCallPass {
 
                     let updated = match state.def_use(
                         &mut target,
+                        &mut indirect,
                         &mut offset,
                         &mut callback_offset,
                         prev_basic_block.instructions.iter().rev(),
@@ -623,6 +663,13 @@ impl Pass for StaticCallPass {
                             continue 'next_instruction;
                         }
                     };
+
+                    // Check if `struct ops *` was used.
+                    if matches!(indirect, Some(false)) {
+                        // Unable to proceed with analysis
+                        i += 1;
+                        continue 'next_instruction;
+                    }
 
                     if updated {
                         // Check whether prev_basic_block dominates basic_block... Othewise
