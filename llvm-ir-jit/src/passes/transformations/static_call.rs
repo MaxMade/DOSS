@@ -2,13 +2,16 @@
 
 use core::borrow::Borrow;
 use core::cmp::Ordering;
+use core::ffi::c_void;
 use core::fmt::Display;
 
 use alloc::collections::btree_set::BTreeSet;
 use alloc::collections::btree_set::Iter;
 
 use crate::arch::arch;
+use crate::assembly::add::Add;
 use crate::assembly::basic_block::BasicBlock;
+use crate::assembly::call::Call;
 use crate::assembly::call::StaticCallSource;
 use crate::assembly::cmp::Cmp;
 use crate::assembly::condition::Condition;
@@ -21,11 +24,14 @@ use crate::assembly::operand::Immediate;
 use crate::assembly::operand::Memory;
 use crate::assembly::operand::Operand;
 use crate::assembly::operand::Register;
+use crate::assembly::pop::Pop;
+use crate::assembly::sub::Sub;
 use crate::compiler::compiler::Compiler;
 use crate::compiler::compiler::CompilerState;
 use crate::compiler::symbol::SymbolID;
 use crate::compiler::symbol::SymbolType;
 use crate::compiler::symbol::TemporarySymbol;
+use crate::jit::jit::JIT;
 use crate::passes::pass::Pass;
 use crate::passes::pass::PassError;
 use crate::passes::pass::PassIdentifier;
@@ -171,9 +177,11 @@ impl StaticCall {
         }
     }
 
-    fn apply(&self, results: &StaticCallResults, function: &Function) {
-        for basic_block in function.basic_blocks() {
-            for instruction in basic_block.instructions() {
+    #[cfg(feature = "std")]
+    fn apply(&self, results: &StaticCallResults, function: &mut Function) {
+        let mut checks = BTreeSet::new();
+        for basic_block in function.basic_blocks_mut() {
+            for instruction in basic_block.instructions_mut() {
                 let call = match instruction {
                     Instruction::Call(call) => call,
                     _ => {
@@ -189,11 +197,10 @@ impl StaticCall {
                         continue;
                     }
                 };
-                panic!();
 
                 let result = match results.iter().find(|result| {
-                    log::error!("{} == {}", result.identifier.0, *info.paramter());
-                    result.identifier.0 == *info.paramter() /* && result.identifier.1 == info.base_offset() + info.callback_offset() */
+                    result.identifier.0 == *info.paramter()
+                        && result.identifier.1 == info.base_offset()
                 }) {
                     Some(result) => result,
                     None => {
@@ -202,8 +209,262 @@ impl StaticCall {
                     }
                 };
 
-                panic!("{}", result.symbol());
+                // Try to read value of symbol
+                let value: u64 = match JIT.read(result.symbol()).try_into() {
+                    Ok(value) => u64::from_ne_bytes(value),
+                    Err(_) => continue,
+                };
+
+                match value {
+                    StaticCallResult::NO_RESULT => {
+                        log::debug!(
+                            "Found no results for static-call instrumentation {}",
+                            result.symbol()
+                        );
+                        continue;
+                    }
+                    StaticCallResult::CONFLICTING_RESULT => {
+                        log::debug!(
+                            "Found conflicting results found for static-call instrumentation {}",
+                            result.symbol()
+                        );
+                        continue;
+                    }
+                    _ => {
+                        // Procced with applying optimisation
+                    }
+                }
+
+                let ptr = (value as usize + info.callback_offset()) as *const *const c_void;
+
+                // Sanity check: ptr must belong to valid symbol
+                let symbol = match JIT.symbol_by_addr(ptr as _) {
+                    Some(symbol) => symbol,
+                    None => panic!(),
+                };
+                log::trace!("Found surrounding symbol for inlining: {}", symbol);
+
+                let ptr = unsafe { ptr.read_unaligned() };
+
+                let symbol = match JIT.symbol_by_addr(ptr as _) {
+                    Some(symbol) => symbol,
+                    None => panic!(),
+                };
+                log::trace!("Inlining symbol: {}", symbol);
+
+                call.set_target(Operand::Symbol(symbol));
+
+                // Inlined target must be checked
+                checks.insert(result);
             }
+        }
+
+        for check in checks {
+            let reg = check.identifier.0;
+            let offset = Immediate::smallest_imm(check.identifier.1 as _);
+            let symbol = check.symbol();
+
+            let label_0 = CodeGenerationPass::allocate_label();
+            let label_1 = CodeGenerationPass::allocate_label();
+            let label_2 = CodeGenerationPass::allocate_label();
+
+            // 0:
+            //   mov    <offset>(%<reg>),%rax
+            //   cmp    <symbol>(%rip),%r10
+            //   cmp    %rax,%r10
+            //   je     2f
+            let mut basic_block_0 = BasicBlock::new();
+
+            basic_block_0.append_instruction(Instruction::Label(label_0));
+
+            let mov = Instruction::Mov(Mov::new(
+                Operand::Memory(Memory::base_displacement(8, reg, offset)),
+                Operand::Register(Register::RAX),
+            ));
+            basic_block_0.append_instruction(mov);
+
+            let lea = Instruction::Lea(Lea::new(
+                Operand::Memory(Memory::tmp_symbol(arch::WORD_SIZE as _, symbol.clone())),
+                Operand::Register(Register::R10),
+            ));
+            basic_block_0.append_instruction(lea);
+
+            let cmp = Instruction::Cmp(Cmp::new(
+                Operand::Register(Register::RAX),
+                Operand::Register(Register::R10),
+            ));
+            basic_block_0.append_instruction(cmp);
+
+            let je = Instruction::Jmp(Jmp::new(Operand::Label(label_2), Some(Condition::E)));
+            basic_block_0.append_instruction(je);
+
+            function.insert_basic_block(1, basic_block_0);
+
+            // 1:
+            //   // Save registers...
+            //   movabs __jit_deoptimize,%rax
+            //   call   *%rax
+            //   // Restore registers
+            //
+            //   mov    %rbp,%rsp
+            //   pop    %rbp
+            //   jmp    <function>(%rip)
+            let mut basic_block_1 = BasicBlock::new();
+
+            basic_block_1.append_instruction(Instruction::Label(label_1));
+
+            let sub = Instruction::Sub(Sub::new(
+                Operand::Immediate(Immediate::Immediate8(0x30)),
+                Operand::Register(Register::RSP),
+            ));
+            basic_block_1.append_instruction(sub);
+
+            let mov = Instruction::Mov(Mov::new(
+                Operand::Register(Register::RDI),
+                Operand::Memory(Memory::base(arch::WORD_SIZE as _, Register::RSP)),
+            ));
+            basic_block_1.append_instruction(mov);
+
+            let mov = Instruction::Mov(Mov::new(
+                Operand::Register(Register::RSI),
+                Operand::Memory(Memory::base_displacement(
+                    arch::WORD_SIZE as _,
+                    Register::RSP,
+                    Immediate::Immediate8(1 * arch::WORD_SIZE as i8),
+                )),
+            ));
+            basic_block_1.append_instruction(mov);
+
+            let mov = Instruction::Mov(Mov::new(
+                Operand::Register(Register::RDX),
+                Operand::Memory(Memory::base_displacement(
+                    arch::WORD_SIZE as _,
+                    Register::RSP,
+                    Immediate::Immediate8(2 * arch::WORD_SIZE as i8),
+                )),
+            ));
+            basic_block_1.append_instruction(mov);
+
+            let mov = Instruction::Mov(Mov::new(
+                Operand::Register(Register::RCX),
+                Operand::Memory(Memory::base_displacement(
+                    arch::WORD_SIZE as _,
+                    Register::RSP,
+                    Immediate::Immediate8(3 * arch::WORD_SIZE as i8),
+                )),
+            ));
+            basic_block_1.append_instruction(mov);
+
+            let mov = Instruction::Mov(Mov::new(
+                Operand::Register(Register::R8),
+                Operand::Memory(Memory::base_displacement(
+                    arch::WORD_SIZE as _,
+                    Register::RSP,
+                    Immediate::Immediate8(4 * arch::WORD_SIZE as i8),
+                )),
+            ));
+            basic_block_1.append_instruction(mov);
+
+            let mov = Instruction::Mov(Mov::new(
+                Operand::Register(Register::R9),
+                Operand::Memory(Memory::base_displacement(
+                    arch::WORD_SIZE as _,
+                    Register::RSP,
+                    Immediate::Immediate8(5 * arch::WORD_SIZE as i8),
+                )),
+            ));
+            basic_block_1.append_instruction(mov);
+
+            let jit_deoptimize = JIT.symbol("__jit_deoptimize").unwrap();
+            let mov = Instruction::Mov(Mov::new(
+                Operand::Symbol(jit_deoptimize),
+                Operand::Register(Register::RAX),
+            ));
+            basic_block_1.append_instruction(mov);
+
+            let call = Instruction::Call(Call::new(Operand::Register(Register::RAX)));
+            basic_block_1.append_instruction(call);
+
+            let mov = Instruction::Mov(Mov::new(
+                Operand::Memory(Memory::base(arch::WORD_SIZE as _, Register::RSP)),
+                Operand::Register(Register::RDI),
+            ));
+            basic_block_1.append_instruction(mov);
+
+            let mov = Instruction::Mov(Mov::new(
+                Operand::Memory(Memory::base_displacement(
+                    arch::WORD_SIZE as _,
+                    Register::RSP,
+                    Immediate::Immediate8(1 * arch::WORD_SIZE as i8),
+                )),
+                Operand::Register(Register::RSI),
+            ));
+            basic_block_1.append_instruction(mov);
+
+            let mov = Instruction::Mov(Mov::new(
+                Operand::Memory(Memory::base_displacement(
+                    arch::WORD_SIZE as _,
+                    Register::RSP,
+                    Immediate::Immediate8(2 * arch::WORD_SIZE as i8),
+                )),
+                Operand::Register(Register::RDX),
+            ));
+            basic_block_1.append_instruction(mov);
+
+            let mov = Instruction::Mov(Mov::new(
+                Operand::Memory(Memory::base_displacement(
+                    arch::WORD_SIZE as _,
+                    Register::RSP,
+                    Immediate::Immediate8(3 * arch::WORD_SIZE as i8),
+                )),
+                Operand::Register(Register::RCX),
+            ));
+            basic_block_1.append_instruction(mov);
+
+            let mov = Instruction::Mov(Mov::new(
+                Operand::Memory(Memory::base_displacement(
+                    arch::WORD_SIZE as _,
+                    Register::RSP,
+                    Immediate::Immediate8(4 * arch::WORD_SIZE as i8),
+                )),
+                Operand::Register(Register::R8),
+            ));
+            basic_block_1.append_instruction(mov);
+
+            let mov = Instruction::Mov(Mov::new(
+                Operand::Memory(Memory::base_displacement(
+                    arch::WORD_SIZE as _,
+                    Register::RSP,
+                    Immediate::Immediate8(5 * arch::WORD_SIZE as i8),
+                )),
+                Operand::Register(Register::R9),
+            ));
+            basic_block_1.append_instruction(mov);
+
+            let add = Instruction::Add(Add::new(
+                Operand::Immediate(Immediate::Immediate8(0x30)),
+                Operand::Register(Register::RSP),
+            ));
+            basic_block_1.append_instruction(add);
+
+            let mov = Instruction::Mov(Mov::new(
+                Operand::Register(Register::RBP),
+                Operand::Register(Register::RSP),
+            ));
+            basic_block_1.append_instruction(mov);
+
+            let pop = Instruction::Pop(Pop::new(Operand::Register(Register::RBP)));
+            basic_block_1.append_instruction(pop);
+
+            let jmp = Instruction::Jmp(Jmp::new(Operand::Symbol(function.symbol()), None));
+            basic_block_1.append_instruction(jmp);
+
+            // 2:
+            let mut basic_block_2 = BasicBlock::new();
+
+            basic_block_2.append_instruction(Instruction::Label(label_2));
+
+            function.insert_basic_block(3, basic_block_2);
         }
     }
 
@@ -245,19 +506,19 @@ impl StaticCall {
             let label_4 = CodeGenerationPass::allocate_label();
 
             // 0:
-            //   lea    <offset>(%<reg>),%rax
-            //   lea    <symbol>(%ip),%r10
+            //   mov    <offset>(%<reg>),%rax
+            //   lea    <symbol>(%rip),%r10
             //   cmpq   $0x0,(%rax)
             //   jne    2f
             let mut basic_block_0 = BasicBlock::new();
 
             basic_block_0.append_instruction(Instruction::Label(label_0));
 
-            let lea = Instruction::Lea(Lea::new(
+            let mov = Instruction::Mov(Mov::new(
                 Operand::Memory(Memory::base_displacement(8, reg, offset)),
                 Operand::Register(Register::RAX),
             ));
-            basic_block_0.append_instruction(lea);
+            basic_block_0.append_instruction(mov);
 
             let lea = Instruction::Lea(Lea::new(
                 Operand::Memory(Memory::tmp_symbol(arch::WORD_SIZE as _, symbol.clone())),
@@ -399,6 +660,7 @@ impl Pass for StaticCallPass {
         let mut state = StaticCall::new();
         let mut function = compiler_state.take_assembly_function();
 
+        #[cfg(feature = "std")]
         if let Some(results) = compiler_state.static_call_results() {
             state.apply(results, &mut function);
 
@@ -407,7 +669,6 @@ impl Pass for StaticCallPass {
 
             return Ok(target);
         }
-
 
         log::trace!("Prepare results");
         state.prepare_results(&function);

@@ -5935,13 +5935,5 @@ mod static_call {
         true
     );
 
-    jit!(
-        btree,
-        "btree",
-        Version::Default,
-        &[],
-        0,
-        false,
-        true
-    );
+    jit!(btree, "btree", Version::Default, &[], 0, false, true);
 }

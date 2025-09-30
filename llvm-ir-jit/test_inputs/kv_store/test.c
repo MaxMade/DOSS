@@ -241,7 +241,7 @@ static void benchmark(const char *cfg) {
 			ops++;
 		}
 
-		fprintf(stderr, "%s;%lu\n", cfg, ops);
+		fprintf(stdout, "%s;%lu\n", cfg, ops);
 
 		pthread_join(timer_thread, NULL);
 

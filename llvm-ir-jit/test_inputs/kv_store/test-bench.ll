@@ -18,7 +18,7 @@ target triple = "x86_64-unknown-linux-gnu"
 @.str.2 = private unnamed_addr constant [10 x i8] c"optimized\00", align 1
 @.str.3 = private unnamed_addr constant [20 x i8] c"Key: %d, Value: %d\0A\00", align 1
 @running = internal global i8 0, align 1
-@stderr = external global ptr, align 8
+@stdout = external global ptr, align 8
 @.str.4 = private unnamed_addr constant [8 x i8] c"%s;%lu\0A\00", align 1
 
 ; Function Attrs: noinline nounwind optnone uwtable
@@ -462,7 +462,7 @@ define internal void @benchmark(ptr noundef %0) #0 {
   br label %15, !llvm.loop !10
 
 26:                                               ; preds = %15
-  %27 = load ptr, ptr @stderr, align 8
+  %27 = load ptr, ptr @stdout, align 8
   %28 = load ptr, ptr %2, align 8
   %29 = load i64, ptr %6, align 8
   %30 = call i32 (ptr, ptr, ...) @fprintf(ptr noundef %27, ptr noundef @.str.4, ptr noundef %28, i64 noundef %29)

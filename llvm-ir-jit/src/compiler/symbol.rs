@@ -382,10 +382,11 @@ impl Symbols {
     }
 
     /// Get [`Symbol`] by [`SymbolID`].
-    pub fn get_by_id(&self, symbol_id: SymbolID) -> Symbol {
+    pub fn get_by_id<ID: Borrow<SymbolID>>(&self, symbol_id: ID) -> Symbol {
+        let symbol_id = symbol_id.borrow();
         match self
             .symbols_by_id
-            .binary_search_by(|other| other.id().cmp(&symbol_id))
+            .binary_search_by(|other| other.id().cmp(symbol_id))
         {
             Ok(idx) => self.symbols_by_id[idx].clone(),
             Err(_) => panic!("Found SymbolID without symbol: {}", symbol_id),
@@ -393,10 +394,11 @@ impl Symbols {
     }
 
     /// Try to get [`Symbol`] by [`SymbolID`].
-    pub fn try_get_by_id(&self, symbol_id: SymbolID) -> Option<Symbol> {
+    pub fn try_get_by_id<ID: Borrow<SymbolID>>(&self, symbol_id: ID) -> Option<Symbol> {
+        let symbol_id = symbol_id.borrow();
         match self
             .symbols_by_id
-            .binary_search_by(|other| other.id().cmp(&symbol_id))
+            .binary_search_by(|other| other.id().cmp(symbol_id))
         {
             Ok(idx) => Some(self.symbols_by_id[idx].clone()),
             Err(_) => None,
