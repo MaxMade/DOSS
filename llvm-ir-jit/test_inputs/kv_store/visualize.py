@@ -36,8 +36,15 @@ axes[0].set_ylabel('Performance [ops/ms]')
 axes[0].set_xlabel('Time [ms]')
 
 # Boxplot
-axes[1].boxplot(list(box_plot.values()), labels=list(box_plot.keys()))
+box_plot = axes[1].boxplot(list(box_plot.values()), tick_labels=list(box_plot.keys()))
 axes[1].set_xlabel("Phase")
+
+for i, median_line in enumerate(box_plot['medians']):
+    x, y = median_line.get_xdata(), median_line.get_ydata()
+    median_val = y[0]
+    axes[1].text(x= (x[0] + x[1]) / 2, y=median_val + 1,
+                 s=f'{median_val:.2f}', ha='center', va='bottom', fontsize=9, color='black')
+
 
 # Show the plot
 plt.tight_layout()

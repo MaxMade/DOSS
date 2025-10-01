@@ -160,6 +160,11 @@ impl Symbol {
     pub fn is_global_var(&self) -> bool {
         self.0.ty == SymbolType::GlobalVariable
     }
+
+    /// Downgrade [`Symbol`] to [`TemporarySymbol`].
+    pub fn downgrade(self) -> TemporarySymbol {
+        TemporarySymbol(self)
+    }
 }
 
 impl Display for Symbol {

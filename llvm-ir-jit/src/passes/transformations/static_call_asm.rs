@@ -1,18 +1,14 @@
 //! Transformation pass to optimize (potential) static calls.
 
-use core::borrow::Borrow;
-use core::cmp::Ordering;
-use core::ffi::c_void;
+use core::error::Error;
 use core::fmt::Display;
 
 use alloc::collections::btree_set::BTreeSet;
-use alloc::collections::btree_set::Iter;
 
 use crate::arch::arch;
 use crate::assembly::add::Add;
 use crate::assembly::basic_block::BasicBlock;
 use crate::assembly::call::Call;
-use crate::assembly::call::StaticCallSource;
 use crate::assembly::cmp::Cmp;
 use crate::assembly::condition::Condition;
 use crate::assembly::function::Function;
@@ -29,100 +25,24 @@ use crate::assembly::sub::Sub;
 use crate::compiler::compiler::Compiler;
 use crate::compiler::compiler::CompilerState;
 use crate::compiler::symbol::SymbolID;
-use crate::compiler::symbol::SymbolType;
-use crate::compiler::symbol::TemporarySymbol;
 use crate::jit::jit::JIT;
 use crate::passes::pass::Pass;
 use crate::passes::pass::PassError;
 use crate::passes::pass::PassIdentifier;
 use crate::passes::transformations::code_generation::CodeGenerationPass;
 
-/// Results of static call instrumentation.
-#[derive(Debug)]
-pub struct StaticCallResult {
-    identifier: (Register, usize),
-    symbol: TemporarySymbol,
-}
-
-impl PartialEq for StaticCallResult {
-    fn eq(&self, other: &Self) -> bool {
-        self.identifier.0 == other.identifier.0 && self.identifier.1 == other.identifier.1
-    }
-}
-
-impl Eq for StaticCallResult {}
-
-impl PartialOrd for StaticCallResult {
-    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
-        match self.identifier.0.partial_cmp(&other.identifier.0) {
-            Some(core::cmp::Ordering::Equal) => {}
-            ord => return ord,
-        }
-
-        match self.identifier.1.partial_cmp(&other.identifier.1) {
-            Some(core::cmp::Ordering::Equal) => {}
-            ord => return ord,
-        }
-
-        Some(Ordering::Equal)
-    }
-}
-
-impl Ord for StaticCallResult {
-    fn cmp(&self, other: &Self) -> Ordering {
-        match self.identifier.0.cmp(&other.identifier.0) {
-            Ordering::Greater => { /* Check next member */ }
-            ord => return ord,
-        }
-
-        match self.identifier.1.cmp(&other.identifier.1) {
-            Ordering::Greater => { /* Check next member */ }
-            ord => return ord,
-        }
-
-        Ordering::Equal
-    }
-}
-
-impl Borrow<(Register, usize)> for StaticCallResult {
-    fn borrow(&self) -> &(Register, usize) {
-        &self.identifier
-    }
-}
-
-impl StaticCallResult {
-    const NO_RESULT: u64 = 0;
-    const CONFLICTING_RESULT: u64 = u64::MAX;
-
-    fn new(function: &Function, reg: Register, base_offset: usize) -> Self {
-        let mut identifier = alloc::format!(
-            "__static_call_{}_{}_{}",
-            function.symbol().identifier(),
-            reg,
-            base_offset
-        );
-        identifier.retain(|c| c != '%');
-
-        Self {
-            symbol: TemporarySymbol::create(SymbolType::GlobalVariable, identifier, 8, 8, false),
-            identifier: (reg, base_offset),
-        }
-    }
-
-    /// Get [`TemporarySymbol`].
-    pub fn symbol(&self) -> &TemporarySymbol {
-        &self.symbol
-    }
-}
-
 /// Errors associated with static call instrumentation.
 #[derive(Debug)]
+#[repr(u64)]
 pub enum StaticCallError {
-    /// No result was procuded.
-    NoResult,
+    /// No result was procuded yet.
+    NoResult = 0u64,
+
+    /// Static call information are not yet available (e.g., during code generation).
+    Unavailable,
 
     /// Conflicting results were found.
-    ConflictingResults,
+    ConflictingResults = u64::MAX,
 }
 
 impl Display for StaticCallError {
@@ -130,55 +50,36 @@ impl Display for StaticCallError {
         match self {
             StaticCallError::NoResult => write!(f, "No Result"),
             StaticCallError::ConflictingResults => write!(f, "Conflicting Results"),
+            StaticCallError::Unavailable => write!(f, "Unavailable"),
         }
     }
 }
 
-/// Results of static call instrumentation.
-#[derive(Debug)]
-pub struct StaticCallResults(BTreeSet<StaticCallResult>);
-
-impl StaticCallResults {
-    /// Create new, empty [`StaticCallResults`].
-    pub const fn new() -> Self {
-        Self(BTreeSet::new())
+impl Error for StaticCallError {
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        None
     }
 
-    /// Prepare result for [`StaticCallSource`].
-    pub fn prepare(&mut self, function: &Function, src: &StaticCallSource) {
-        let identifier = (src.paramter().clone(), src.base_offset());
-        if !self.0.contains(&identifier) {
-            let result = StaticCallResult::new(function, src.paramter().clone(), src.base_offset());
-            self.0.insert(result);
-        }
+    fn description(&self) -> &str {
+        "description() is deprecated; use Display"
     }
 
-    /// Try to get result for [`StaticCallSource`].
-    pub fn get(&self, src: &StaticCallSource) -> Option<&StaticCallResult> {
-        let identifier = (src.paramter().clone(), src.base_offset());
-        self.0.get(&identifier)
-    }
-
-    /// Get [`Iterator`] over all [`StaticCallResult`].
-    pub fn iter(&self) -> Iter<'_, StaticCallResult> {
-        self.0.iter()
+    fn cause(&self) -> Option<&dyn Error> {
+        self.source()
     }
 }
 
 #[derive(Debug)]
-struct StaticCall {
-    results: StaticCallResults,
-}
+struct StaticCall {}
 
 impl StaticCall {
     fn new() -> Self {
-        Self {
-            results: StaticCallResults::new(),
-        }
+        Self {}
     }
 
     #[cfg(feature = "std")]
-    fn apply(&self, results: &StaticCallResults, function: &mut Function) {
+    fn apply(&self, function: &mut Function) -> bool {
+        let mut applied = false;
         let mut checks = BTreeSet::new();
         for basic_block in function.basic_blocks_mut() {
             for instruction in basic_block.instructions_mut() {
@@ -191,77 +92,34 @@ impl StaticCall {
                 };
 
                 let info = match call.get_static_call_info() {
-                    Some(info) => info,
+                    Some(info) => info.clone(),
                     None => {
                         // Nothing to do here!
                         continue;
                     }
                 };
 
-                let result = match results.iter().find(|result| {
-                    result.identifier.0 == *info.paramter()
-                        && result.identifier.1 == info.base_offset()
-                }) {
-                    Some(result) => result,
-                    None => {
-                        // Nothing to do here!
-                        continue;
-                    }
-                };
-
-                // Try to read value of symbol
-                let value: u64 = match JIT.read(result.symbol()).try_into() {
-                    Ok(value) => u64::from_ne_bytes(value),
-                    Err(_) => continue,
-                };
-
-                match value {
-                    StaticCallResult::NO_RESULT => {
-                        log::debug!(
-                            "Found no results for static-call instrumentation {}",
-                            result.symbol()
-                        );
-                        continue;
-                    }
-                    StaticCallResult::CONFLICTING_RESULT => {
-                        log::debug!(
-                            "Found conflicting results found for static-call instrumentation {}",
-                            result.symbol()
-                        );
-                        continue;
-                    }
+                // Check if target was already inlined
+                let target = match call.get_target() {
+                    Operand::Symbol(symbol) => symbol,
                     _ => {
-                        // Procced with applying optimisation
+                        // Nothing to do here!
+                        continue;
                     }
-                }
-
-                let ptr = (value as usize + info.callback_offset()) as *const *const c_void;
-
-                // Sanity check: ptr must belong to valid symbol
-                let symbol = match JIT.symbol_by_addr(ptr as _) {
-                    Some(symbol) => symbol,
-                    None => panic!(),
                 };
-                log::trace!("Found surrounding symbol for inlining: {}", symbol);
 
-                let ptr = unsafe { ptr.read_unaligned() };
-
-                let symbol = match JIT.symbol_by_addr(ptr as _) {
-                    Some(symbol) => symbol,
-                    None => panic!(),
-                };
-                log::trace!("Inlining symbol: {}", symbol);
-
-                call.set_target(Operand::Symbol(symbol));
+                log::trace!("Found inlined target {}", target);
 
                 // Inlined target must be checked
-                checks.insert(result);
+                checks.insert(info);
             }
         }
 
         for check in checks {
-            let reg = check.identifier.0;
-            let offset = Immediate::smallest_imm(check.identifier.1 as _);
+            applied = true;
+
+            let reg = *check.paramter();
+            let offset = Immediate::smallest_imm(check.base_offset() as _);
             let symbol = check.symbol();
 
             let label_0 = CodeGenerationPass::allocate_label();
@@ -375,7 +233,7 @@ impl StaticCall {
             ));
             basic_block_1.append_instruction(mov);
 
-            let jit_deoptimize = JIT.symbol("__jit_deoptimize").unwrap();
+            let jit_deoptimize = JIT.symbol_by_identifier("__jit_deoptimize").unwrap();
             let mov = Instruction::Mov(Mov::new(
                 Operand::Symbol(jit_deoptimize),
                 Operand::Register(Register::RAX),
@@ -466,9 +324,12 @@ impl StaticCall {
 
             function.insert_basic_block(3, basic_block_2);
         }
+
+        applied
     }
 
-    fn prepare_results(&mut self, function: &Function) {
+    fn instrument(&self, function: &mut Function) {
+        let mut infos = BTreeSet::new();
         for basic_block in function.basic_blocks() {
             for instruction in basic_block.instructions() {
                 let call = match instruction {
@@ -487,17 +348,14 @@ impl StaticCall {
                     }
                 };
 
-                self.results.prepare(function, info);
+                infos.insert(info.clone());
             }
         }
-    }
 
-    fn instrument(&self, function: &mut Function) {
-        for result in self.results.0.iter() {
-            let (reg, offset) = &result.identifier;
-            let reg = reg.clone();
-            let offset = Immediate::smallest_imm(*offset as _);
-            let symbol = &result.symbol;
+        for info in infos {
+            let reg = *info.paramter();
+            let offset = Immediate::smallest_imm(info.base_offset() as _);
+            let symbol = info.symbol();
 
             let label_0 = CodeGenerationPass::allocate_label();
             let label_1 = CodeGenerationPass::allocate_label();
@@ -610,12 +468,12 @@ impl StaticCallPass {
 
 impl Pass for StaticCallPass {
     fn pass_identifiers(&self) -> &[PassIdentifier] {
-        return &[PassIdentifier::StaticCallPost];
+        return &[PassIdentifier::StaticCallAsm];
     }
 
     fn required_passes(&self) -> &[PassIdentifier] {
         return &[
-            PassIdentifier::StaticCallPre,
+            PassIdentifier::StaticCallLLVM,
             PassIdentifier::CodeGeneration,
         ];
     }
@@ -653,17 +511,15 @@ impl Pass for StaticCallPass {
 
         log::debug!(
             "Running {} pass on function '{}'",
-            PassIdentifier::StaticCallPost,
+            PassIdentifier::StaticCallAsm,
             symbol.identifier()
         );
 
-        let mut state = StaticCall::new();
+        let state = StaticCall::new();
         let mut function = compiler_state.take_assembly_function();
 
         #[cfg(feature = "std")]
-        if let Some(results) = compiler_state.static_call_results() {
-            state.apply(results, &mut function);
-
+        if state.apply(&mut function) {
             // Re-add function
             compiler_state.set_assembly_function(function);
 
@@ -671,15 +527,7 @@ impl Pass for StaticCallPass {
         }
 
         log::trace!("Prepare results");
-        state.prepare_results(&function);
-
-        log::trace!("Prepare results");
         state.instrument(&mut function);
-
-        // Propagate results
-        let mut results = StaticCallResults::new();
-        core::mem::swap(&mut results, &mut state.results);
-        compiler_state.set_static_call_results(results);
 
         // Re-add function
         compiler_state.set_assembly_function(function);

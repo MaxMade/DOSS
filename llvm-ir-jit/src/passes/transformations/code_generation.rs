@@ -1210,11 +1210,13 @@ impl Pass for CodeGenerationPass {
                             if let Some(parameter) = state.parameters.get(&info.paramter()) {
                                 let base_offset = info.base_offset();
                                 let callback_offset = info.callback_offset();
+                                let symbol = info.symbol().clone();
 
                                 let info = AsmStaticCallSource::new(
                                     parameter.clone(),
                                     base_offset,
                                     callback_offset,
+                                    symbol,
                                 );
                                 asm_call.set_static_call_info(Some(info));
                             }

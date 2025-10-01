@@ -6,6 +6,8 @@ use crate::arch::arch;
 use crate::compiler::compiler::Compiler;
 use crate::compiler::compiler::CompilerState;
 use crate::compiler::symbol::SymbolID;
+use crate::compiler::symbol::SymbolType;
+use crate::compiler::symbol::TemporarySymbol;
 
 use crate::passes::pass::Pass;
 use crate::passes::pass::PassError;
@@ -37,6 +39,7 @@ pub struct StaticCallInfoEntry {
     source: LocalVariableRef,
     base_offset: usize,
     callback_offset: usize,
+    symbol: TemporarySymbol,
     pc: PC,
 }
 
@@ -44,6 +47,11 @@ impl StaticCallInfoEntry {
     /// Get input parameter.
     pub fn source(&self) -> LocalVariableRef {
         self.source.clone()
+    }
+
+    /// Get [`TemporarySymbol`].
+    pub fn symbol(&self) -> &TemporarySymbol {
+        &self.symbol
     }
 
     /// Get byte offset of callback structure relative to beginning.
@@ -132,6 +140,224 @@ impl StaticCall {
     const ENTRY_BASIC_BLOCK_ID: BasicBlockID = BasicBlockID::MAX - 1;
     const EXIT_BASIC_BLOCK_ID: BasicBlockID = BasicBlockID::MAX - 2;
 
+    #[cfg(feature = "std")]
+    fn analyze(&mut self, function: FunctionRef) -> StaticCallInfo {
+        // Iterate over instructions
+        for basic_block in function.basic_blocks.iter() {
+            let mut i = 0;
+            'next_instruction: while i < basic_block.instructions.len() {
+                let instruction = &basic_block.instructions[i];
+
+                //
+                // Identify call instructions
+                //
+                let call = match instruction.as_ref() {
+                    Instruction::Call(call) => call,
+                    _ => {
+                        // Nothing to do here!
+                        i += 1;
+                        continue 'next_instruction;
+                    }
+                };
+
+                //
+                //Identify (indirect) call target
+                //
+                let mut target = match &call.func {
+                    operand @ Operand::LocalVariable(_) => operand.clone(),
+                    _ => {
+                        // Nothing to do here!
+                        i += 1;
+                        continue 'next_instruction;
+                    }
+                };
+
+                log::trace!("Found indirect call using {}: {}", target, call);
+
+                //
+                // Calculate CFG (if necessary)
+                //
+                if self.successors.is_empty() {
+                    self.cfg(function.clone());
+                }
+
+                //
+                // Calculate dominators (if necessary)
+                //
+                if self.dominators.is_empty() {
+                    self.dom(function.clone());
+                }
+
+                //
+                // Search for definition of target
+                //
+
+                // Step 1: Examine remaining basic block
+
+                let mut indirect = None;
+                let mut offset = 0;
+                let mut callback_offset = None;
+                let prev_instructions = basic_block.instructions[0..i].iter().rev();
+                if let Err(_) = self.def_use(
+                    &mut target,
+                    &mut indirect,
+                    &mut offset,
+                    &mut callback_offset,
+                    prev_instructions,
+                ) {
+                    // Unable to proceed with analysis
+                    i += 1;
+                    continue 'next_instruction;
+                }
+
+                // Check if `struct ops *` was used
+                if matches!(indirect, Some(false)) {
+                    // Unable to proceed with analysis
+                    i += 1;
+                    continue 'next_instruction;
+                }
+
+                // Step 2: Iterate over predecessors
+                let mut visited = BTreeSet::new();
+                visited.insert(basic_block.get_id());
+
+                // Exclude artifical ENTRY node
+                visited.insert(StaticCall::ENTRY_BASIC_BLOCK_ID);
+
+                let mut working_queue = LinkedList::new();
+                for predecessor in self.predecessors.get(&basic_block.get_id()).unwrap().iter() {
+                    if visited.contains(predecessor) {
+                        continue;
+                    }
+
+                    working_queue.push_back(*predecessor);
+                }
+
+                // Step 2: Examine predecessors
+                while let Some(prev_basic_block_id) = working_queue.pop_front() {
+                    // Mark as visisted
+                    visited.insert(prev_basic_block_id);
+
+                    let prev_basic_block = function
+                        .basic_blocks
+                        .iter()
+                        .find(|basic_block| basic_block.get_id() == prev_basic_block_id)
+                        .unwrap();
+
+                    let updated = match self.def_use(
+                        &mut target,
+                        &mut indirect,
+                        &mut offset,
+                        &mut callback_offset,
+                        prev_basic_block.instructions.iter().rev(),
+                    ) {
+                        Ok(updated) => updated,
+                        Err(_) => {
+                            // Unable to proceed with analysis
+                            i += 1;
+                            continue 'next_instruction;
+                        }
+                    };
+
+                    // Check if `struct ops *` was used.
+                    if matches!(indirect, Some(false)) {
+                        // Unable to proceed with analysis
+                        i += 1;
+                        continue 'next_instruction;
+                    }
+
+                    if updated {
+                        // Check whether prev_basic_block dominates basic_block... Othewise
+                        let dominators = self.dominators.get(&basic_block.get_id()).unwrap();
+                        if !dominators.contains(&prev_basic_block_id) {
+                            // Nothing to do here!
+                            i += 1;
+                            continue 'next_instruction;
+                        }
+                    }
+
+                    for pre_predecessor in
+                        self.predecessors.get(&prev_basic_block_id).unwrap().iter()
+                    {
+                        if visited.contains(pre_predecessor) {
+                            continue;
+                        }
+
+                        working_queue.push_back(*pre_predecessor);
+                    }
+                }
+
+                //
+                // Check if target is parameter
+                //
+                let target = match target {
+                    Operand::LocalVariable(target) => target,
+                    _ => {
+                        // Nothing to do here!
+                        i += 1;
+                        continue 'next_instruction;
+                    }
+                };
+                if !function.parameters.contains(&target) {
+                    // Nothing to do here!
+                    i += 1;
+                    continue 'next_instruction;
+                }
+
+                use crate::jit::jit::JIT;
+
+                let callback_offset = callback_offset.unwrap_or(0);
+                let base_offset = offset - callback_offset;
+                let mut identifier = alloc::format!(
+                    "__static_call_{}_{}_{}_{}",
+                    function.identifier,
+                    target,
+                    base_offset,
+                    callback_offset
+                );
+                identifier.retain(|c| c != '%');
+
+                let symbol = match self.info.iter().find(|info| {
+                    info.source == target
+                        && info.base_offset == base_offset
+                        && info.callback_offset == callback_offset
+                }) {
+                    Some(info) => info.symbol.clone(),
+                    None => match JIT.symbol_by_identifier(&identifier) {
+                        Some(symbol) => symbol.downgrade(),
+                        None => TemporarySymbol::create(
+                            SymbolType::GlobalVariable,
+                            identifier,
+                            arch::WORD_SIZE,
+                            arch::WORD_SIZE,
+                            false,
+                        ),
+                    },
+                };
+
+                let info = StaticCallInfoEntry {
+                    source: target,
+                    base_offset,
+                    callback_offset,
+                    pc: instruction.get_pc(),
+                    symbol,
+                };
+
+                log::trace!(
+                    "Found suitable candidate for static call optimisation: {}",
+                    info
+                );
+
+                self.info.push(info);
+
+                // Continue with next instruction
+                i += 1;
+            }
+        }
+
+        StaticCallInfo(core::mem::take(&mut self.info))
+    }
+
     fn new() -> Self {
         Self {
             predecessors: BTreeMap::new(),
@@ -149,7 +375,7 @@ impl StaticCall {
         successors.insert(to);
     }
 
-    fn cfg(&mut self, function: &FunctionRef) {
+    fn cfg(&mut self, function: FunctionRef) {
         // initialize sets
         for basic_block in function.basic_blocks.iter() {
             self.predecessors
@@ -216,7 +442,7 @@ impl StaticCall {
         }
     }
 
-    fn dom(&mut self, function: &FunctionRef) {
+    fn dom(&mut self, function: FunctionRef) {
         // DOM(ENTRY) = { ENTRY }
         let mut tmp = BTreeSet::new();
         tmp.insert(Self::ENTRY_BASIC_BLOCK_ID);
@@ -482,7 +708,7 @@ impl StaticCallPass {
 
 impl Pass for StaticCallPass {
     fn pass_identifiers(&self) -> &[PassIdentifier] {
-        return &[PassIdentifier::StaticCallPre];
+        return &[PassIdentifier::StaticCallLLVM];
     }
 
     fn required_passes(&self) -> &[PassIdentifier] {
@@ -522,7 +748,7 @@ impl Pass for StaticCallPass {
 
         log::debug!(
             "Running {} pass on function '{}'",
-            PassIdentifier::StaticCallPre,
+            PassIdentifier::StaticCallLLVM,
             symbol.identifier()
         );
 
@@ -540,201 +766,12 @@ impl Pass for StaticCallPass {
         }
 
         // Create function state
-        let mut state = StaticCall::new();
-
-        // Iterate over instructions
-        for basic_block in function.basic_blocks.iter() {
-            let mut i = 0;
-            'next_instruction: while i < basic_block.instructions.len() {
-                let instruction = &basic_block.instructions[i];
-
-                //
-                // Identify call instructions
-                //
-                let call = match instruction.as_ref() {
-                    Instruction::Call(call) => call,
-                    _ => {
-                        // Nothing to do here!
-                        i += 1;
-                        continue 'next_instruction;
-                    }
-                };
-
-                //
-                //Identify (indirect) call target
-                //
-                let mut target = match &call.func {
-                    operand @ Operand::LocalVariable(_) => operand.clone(),
-                    _ => {
-                        // Nothing to do here!
-                        i += 1;
-                        continue 'next_instruction;
-                    }
-                };
-
-                log::trace!("Found indirect call using {}: {}", target, call);
-
-                //
-                // Calculate CFG (if necessary)
-                //
-                if state.successors.is_empty() {
-                    state.cfg(function);
-                }
-
-                //
-                // Calculate dominators (if necessary)
-                //
-                if state.dominators.is_empty() {
-                    state.dom(function);
-                }
-
-                //
-                // Search for definition of target
-                //
-
-                // Step 1: Examine remaining basic block
-
-                let mut indirect = None;
-                let mut offset = 0;
-                let mut callback_offset = None;
-                let prev_instructions = basic_block.instructions[0..i].iter().rev();
-                if let Err(_) = state.def_use(
-                    &mut target,
-                    &mut indirect,
-                    &mut offset,
-                    &mut callback_offset,
-                    prev_instructions,
-                ) {
-                    // Unable to proceed with analysis
-                    i += 1;
-                    continue 'next_instruction;
-                }
-
-                // Check if `struct ops *` was used
-                if matches!(indirect, Some(false)) {
-                    // Unable to proceed with analysis
-                    i += 1;
-                    continue 'next_instruction;
-                }
-
-                // Step 2: Iterate over predecessors
-                let mut visited = BTreeSet::new();
-                visited.insert(basic_block.get_id());
-
-                // Exclude artifical ENTRY node
-                visited.insert(StaticCall::ENTRY_BASIC_BLOCK_ID);
-
-                let mut working_queue = LinkedList::new();
-                for predecessor in state
-                    .predecessors
-                    .get(&basic_block.get_id())
-                    .unwrap()
-                    .iter()
-                {
-                    if visited.contains(predecessor) {
-                        continue;
-                    }
-
-                    working_queue.push_back(*predecessor);
-                }
-
-                // Step 2: Examine predecessors
-                while let Some(prev_basic_block_id) = working_queue.pop_front() {
-                    // Mark as visisted
-                    visited.insert(prev_basic_block_id);
-
-                    let prev_basic_block = function
-                        .basic_blocks
-                        .iter()
-                        .find(|basic_block| basic_block.get_id() == prev_basic_block_id)
-                        .unwrap();
-
-                    let updated = match state.def_use(
-                        &mut target,
-                        &mut indirect,
-                        &mut offset,
-                        &mut callback_offset,
-                        prev_basic_block.instructions.iter().rev(),
-                    ) {
-                        Ok(updated) => updated,
-                        Err(_) => {
-                            // Unable to proceed with analysis
-                            i += 1;
-                            continue 'next_instruction;
-                        }
-                    };
-
-                    // Check if `struct ops *` was used.
-                    if matches!(indirect, Some(false)) {
-                        // Unable to proceed with analysis
-                        i += 1;
-                        continue 'next_instruction;
-                    }
-
-                    if updated {
-                        // Check whether prev_basic_block dominates basic_block... Othewise
-                        let dominators = state.dominators.get(&basic_block.get_id()).unwrap();
-                        if !dominators.contains(&prev_basic_block_id) {
-                            // Nothing to do here!
-                            i += 1;
-                            continue 'next_instruction;
-                        }
-                    }
-
-                    for pre_predecessor in
-                        state.predecessors.get(&prev_basic_block_id).unwrap().iter()
-                    {
-                        if visited.contains(pre_predecessor) {
-                            continue;
-                        }
-
-                        working_queue.push_back(*pre_predecessor);
-                    }
-                }
-
-                //
-                // Check if target is parameter
-                //
-                let target = match target {
-                    Operand::LocalVariable(target) => target,
-                    _ => {
-                        // Nothing to do here!
-                        i += 1;
-                        continue 'next_instruction;
-                    }
-                };
-                if !function.parameters.contains(&target) {
-                    // Nothing to do here!
-                    i += 1;
-                    continue 'next_instruction;
-                }
-
-                let callback_offset = callback_offset.unwrap_or(0);
-                let base_offset = offset - callback_offset;
-                let info = StaticCallInfoEntry {
-                    source: target,
-                    base_offset,
-                    callback_offset,
-                    pc: instruction.get_pc(),
-                };
-
-                log::trace!(
-                    "Found suitable candidate for static call optimisation: {}",
-                    info
-                );
-
-                state.info.push(info);
-
-                // Continue with next instruction
-                i += 1;
-            }
+        #[cfg(feature = "std")]
+        {
+            let mut state = StaticCall::new();
+            let info = state.analyze(function.clone());
+            compiler_state.set_static_call_info(info);
         }
-
-        // Commit results
-        let mut info = Vec::new();
-        core::mem::swap(&mut state.info, &mut info);
-        let info = StaticCallInfo(info);
-        compiler_state.set_static_call_info(info);
 
         return Ok(target);
     }

@@ -139,7 +139,10 @@ impl Drop for ExecutableBuffer {
     /// implementation *must* use [`destroy`](ExecutableBuffer::destroy). Otherwise, [`drop`] will
     /// trigger [`panic`].
     fn drop(&mut self) {
-        panic!("ExecutableBuffers must never be droped! Use ExecutableBuffer::destroy instead!")
+        panic!(
+            "ExecutableBuffers {} must never be droped! Use ExecutableBuffer::destroy instead!",
+            self
+        )
     }
 }
 
@@ -275,7 +278,10 @@ impl Drop for ReadOnlyBuffer {
     /// implementation *must* use [`destroy`](ReadOnlyBuffer::destroy). Otherwise, [`drop`] will
     /// trigger [`panic`].
     fn drop(&mut self) {
-        panic!("ReadOnlyBuffers must never be droped! Use ReadOnlyBuffer::destroy instead!")
+        panic!(
+            "ReadOnlyBuffers {} must never be droped! Use ReadOnlyBuffer::destroy instead!",
+            self
+        )
     }
 }
 
@@ -595,7 +601,10 @@ impl Drop for WritableBuffer {
     /// implementation *must* use [`destroy`](WritableBuffer::destroy). Otherwise, [`drop`] will
     /// trigger [`panic`].
     fn drop(&mut self) {
-        panic!("WritableBuffers must never be droped! Use WritableBuffer::destroy instead!")
+        panic!(
+            "WritableBuffers {} must never be droped! Use WritableBuffer::destroy instead!",
+            self
+        )
     }
 }
 

@@ -560,6 +560,7 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
                     *self.symbol_table.lock_shared().get(symbol_id).unwrap(),
                     false,
                 ),
+
                 RelocationType::External(symbol_id) => (
                     *self.symbol_table.lock_shared().get(symbol_id).unwrap(),
                     true,
@@ -637,18 +638,19 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
     }
 
     fn static_call(&self, state: &CompilerState) -> Result<(), JITError> {
-        if let Some(results) = state.static_call_results() {
-            for result in results.iter() {
-                let tmp_symbol = result.symbol();
-                let symbol = match self.symbols.cs_exclusive(|symbols| {
-                    match symbols.try_get_by_id(tmp_symbol.clone()) {
-                        Some(_) => None,
-                        None => Some(symbols.promote_temporary(tmp_symbol.clone())),
-                    }
-                }) {
-                    Some(symbol) => symbol,
-                    None => continue,
-                };
+        if let Some(info) = state.static_call_info() {
+            for info in info.as_slice() {
+                let tmp_symbol = info.symbol();
+                let symbol = self
+                    .symbols
+                    .cs_exclusive(|symbols| symbols.promote_temporary(tmp_symbol.clone()));
+
+                if self
+                    .symbol_table
+                    .cs_shared(|symbol_table| symbol_table.contains_key(&symbol.id()))
+                {
+                    continue;
+                }
 
                 let size = symbol.size();
                 let alignment = symbol.alignment();
@@ -695,7 +697,7 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
     }
 
     /// Try to get [`Symbol`] for identifier
-    pub fn symbol(&self, identifier: &str) -> Option<Symbol> {
+    pub fn symbol_by_identifier(&self, identifier: &str) -> Option<Symbol> {
         if let Some(symbol) = self.compiler.symbols.get_by_identifier(identifier) {
             return Some(symbol);
         }
@@ -852,31 +854,34 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
     }
 
     /// Read value of `symbol`
-    pub fn read<ID: Borrow<SymbolID>>(&self, symbol: &ID) -> &[u8] {
-        let address = self
+    pub fn read<ID: Borrow<SymbolID>>(&self, symbol: &ID) -> Option<&[u8]> {
+        if let Some(address) = self
             .symbol_table
-            .cs_shared(|symbol_table| symbol_table.get(symbol.borrow()).unwrap().as_ptr());
-
-        // Search temporary symbols
-        if let Some(size) =
-            self.symbols
-                .cs_shared(|symbols| match symbols.try_get_by_id(*symbol.borrow()) {
-                    Some(symbol) => Some(symbol.size()),
-                    None => None,
-                })
+            .cs_shared(|symbol_table| symbol_table.get(symbol.borrow()).cloned())
         {
-            let slice: &[u8] = unsafe { slice::from_raw_parts(address.cast(), size) };
-            return slice;
+            let ptr = address.as_ptr();
+
+            // Search temporary symbols
+            if let Some(size) =
+                self.symbols
+                    .cs_shared(|symbols| match symbols.try_get_by_id(*symbol.borrow()) {
+                        Some(symbol) => Some(symbol.size()),
+                        None => None,
+                    })
+            {
+                let slice: &[u8] = unsafe { slice::from_raw_parts(ptr.cast(), size) };
+                return Some(slice);
+            }
+
+            // Search for regular symbols
+            if let Some(symbol) = self.compiler.symbols.try_get_by_id(*symbol.borrow()) {
+                let size = symbol.size();
+                let slice: &[u8] = unsafe { slice::from_raw_parts(ptr.cast(), size) };
+                return Some(slice);
+            }
         }
 
-        // Search for regular symbols
-        if let Some(symbol) = self.compiler.symbols.try_get_by_id(*symbol.borrow()) {
-            let size = symbol.size();
-            let slice: &[u8] = unsafe { slice::from_raw_parts(address.cast(), size) };
-            return slice;
-        }
-
-        &[]
+        None
     }
 
     /// Try to reclaim stale `ExecutableBuffer`
@@ -1343,8 +1348,8 @@ pub extern "C" fn __jit_enable_spectrev1_mitigation(enabled: bool) -> bool {
 }
 
 #[cfg(feature = "std")]
-/// Enable/disable [`StaticCallPass (Analysis)`](crate::passes::analysis::static_call::StaticCallPass))
-/// and [`StaticCallPass (Transformations)`](crate::passes::transformations::static_call::StaticCallPass)).
+/// Enable/disable [`StaticCallPass (Analysis)`](crate::passes::analysis::static_call_llvm::StaticCallPass))
+/// and [`StaticCallPass (Transformations)`](crate::passes::transformations::static_call_asm::StaticCallPass)).
 #[unsafe(no_mangle)]
 pub extern "C" fn __jit_enable_static_call(enabled: bool) -> bool {
     JIT.compiler().set_static_call_enabled(enabled)

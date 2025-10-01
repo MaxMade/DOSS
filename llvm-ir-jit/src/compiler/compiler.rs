@@ -39,12 +39,11 @@ use crate::passes::analysis::dfn::DFN;
 use crate::passes::analysis::dom::DomTree;
 use crate::passes::analysis::lifetime::Lifetimes;
 use crate::passes::analysis::loops::Loops;
-use crate::passes::analysis::static_call::StaticCallInfo;
+use crate::passes::analysis::static_call_llvm::StaticCallInfo;
 use crate::passes::manager::PassManager;
 use crate::passes::pass::PassError;
 use crate::passes::transformations::code_generation::CodeGenerationPass;
 use crate::passes::transformations::lowering::LoweringPass;
-use crate::passes::transformations::static_call::StaticCallResults;
 
 use llvm_ir_parser::bitcode::instructions::instruction::Instruction;
 use llvm_ir_parser::bitcode::{bitcode::Bitcode, operand::Operand};
@@ -98,9 +97,6 @@ pub struct CompilerState {
     /// Information for static-call optimisation.
     static_call_info: Option<StaticCallInfo>,
 
-    /// Results of static-call optimisation.
-    static_call_results: Option<StaticCallResults>,
-
     /// Definition and Uses of each [`VirtualRegister`](crate::lowered::operand::VirtualRegister).
     def_uses: Option<DefinitionUses>,
 
@@ -129,8 +125,8 @@ pub struct CompilerState {
     /// [`SpectreV1MitigationPass`](crate::passes::transformations::spectrev1_mitigation::SpectreV1MitigationPass).
     spectrev1_mitigation: bool,
 
-    /// Enable flag for [`StaticCallPass (Analysis)`](crate::passes::analysis::static_call::StaticCallPass))
-    /// and [`StaticCallPass (Transformations)`](crate::passes::transformations::static_call::StaticCallPass)).
+    /// Enable flag for [`StaticCallPass (Analysis: LLVm)`](crate::passes::analysis::static_call_llvm::StaticCallPass))
+    /// and [`StaticCallPass (Transformations: Assembler)`](crate::passes::transformations::static_call_asm::StaticCallPass)).
     static_call: bool,
 
     /// JIT mode.
@@ -156,7 +152,6 @@ impl CompilerState {
             lifetimes: None,
             assembly_function: None,
             static_call_info: None,
-            static_call_results: None,
             label_mappings: None,
 
             spectrev1_mitigation: false,
@@ -227,37 +222,6 @@ impl CompilerState {
     /// Invalidate [`StaticCallInfo`].
     pub fn invalidate_static_call_info(&mut self) {
         self.static_call_info = None;
-    }
-
-    /// Set [`StaticCallResults`].
-    ///
-    /// # Panics
-    ///
-    /// This function will panic, if another [`StaticCallResults`] is already set.
-    pub fn set_static_call_results(&mut self, static_call: StaticCallResults) {
-        if self.static_call_results.is_some() {
-            panic!("Existing static-call results must not be overwritten");
-        }
-
-        self.static_call_results = Some(static_call);
-    }
-
-    /// Get [`StaticCallResults`].
-    pub fn static_call_results(&self) -> Option<&StaticCallResults> {
-        self.static_call_results.as_ref()
-    }
-
-    /// Take [`StaticCallResults`].
-    /// # Panics
-    ///
-    /// This function will panic, if no [`StaticCallResults`] is currently set.
-    pub fn take_static_call_results(&mut self) -> StaticCallResults {
-        self.static_call_results.take().unwrap()
-    }
-
-    /// Invalidate [`StaticCallResults`].
-    pub fn invalidate_static_call_results(&mut self) {
-        self.static_call_results = None;
     }
 
     /// Set [`DefinitionUses`].
@@ -489,8 +453,8 @@ impl CompilerState {
     }
 
     /// Enable/disable
-    /// [`StaticCallPass (Analysis)`](crate::passes::analysis::static_call::StaticCallPass))
-    /// and [`StaticCallPass (Transformations)`](crate::passes::transformations::static_call::StaticCallPass))
+    /// [`StaticCallPass (Analysis)`](crate::passes::analysis::static_call_llvm::StaticCallPass))
+    /// and [`StaticCallPass (Transformations)`](crate::passes::transformations::static_call_asm::StaticCallPass))
     pub fn set_static_call_enabled(&mut self, enabled: bool) -> bool {
         let prev = self.static_call;
         self.static_call = enabled;
@@ -498,8 +462,8 @@ impl CompilerState {
     }
 
     /// Check if
-    /// [`StaticCallPass (Analysis)`](crate::passes::analysis::static_call::StaticCallPass))
-    /// and [`StaticCallPass (Transformations)`](crate::passes::transformations::static_call::StaticCallPass))
+    /// [`StaticCallPass (Analysis)`](crate::passes::analysis::static_call_llvm::StaticCallPass))
+    /// and [`StaticCallPass (Transformations)`](crate::passes::transformations::static_call_asm::StaticCallPass))
     /// is enabled
     pub fn is_static_call_enabled(&self) -> bool {
         self.static_call
@@ -664,8 +628,8 @@ impl Compiler {
         }
 
         for state in states {
-            if let Some(static_call) = state.static_call_results() {
-                for result in static_call.iter() {
+            if let Some(static_call) = state.static_call_info() {
+                for result in static_call.as_slice() {
                     let symbol = compiler.promote_temporary(result.symbol().clone());
 
                     let global_var = compiler
@@ -748,8 +712,8 @@ impl Compiler {
 
         // Assemble function
         for state in states.iter_mut() {
-            if let Some(static_call_results) = state.static_call_results() {
-                for static_call in static_call_results.iter() {
+            if let Some(static_call_results) = state.static_call_info() {
+                for static_call in static_call_results.as_slice() {
                     let tmp_symbol = static_call.symbol();
                     let symbol = compiler.promote_temporary(tmp_symbol.clone());
 
@@ -1033,15 +997,15 @@ impl Compiler {
     }
 
     /// Enable/disable
-    /// [`StaticCallPass (Analysis)`](crate::passes::analysis::static_call::StaticCallPass))
-    /// and [`StaticCallPass (Transformations)`](crate::passes::transformations::static_call::StaticCallPass)) is enabled.
+    /// [`StaticCallPass (Analysis)`](crate::passes::analysis::static_call_llvm::StaticCallPass))
+    /// and [`StaticCallPass (Transformations)`](crate::passes::transformations::static_call_asm::StaticCallPass)) is enabled.
     pub fn set_static_call_enabled(&self, enabled: bool) -> bool {
         self.static_call.swap(enabled, AtomicOrdering::Relaxed)
     }
 
     /// Check if [`StaticCallPass
-    /// (Analysis)`](crate::passes::analysis::static_call::StaticCallPass)) and [`StaticCallPass
-    /// (Transformations)`](crate::passes::transformations::static_call::StaticCallPass)) is
+    /// (Analysis)`](crate::passes::analysis::static_call_llvm::StaticCallPass)) and [`StaticCallPass
+    /// (Transformations)`](crate::passes::transformations::static_call_asm::StaticCallPass)) is
     /// enabled.
     pub fn is_static_call_enabled(&self) -> bool {
         self.static_call.load(AtomicOrdering::Relaxed)

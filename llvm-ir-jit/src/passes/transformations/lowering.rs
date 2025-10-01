@@ -1329,7 +1329,7 @@ impl Pass for LoweringPass {
     }
 
     fn required_passes(&self) -> &[PassIdentifier] {
-        &[PassIdentifier::StaticCallPre]
+        &[PassIdentifier::StaticCallLLVM]
     }
 
     fn invalidated_passes(&self) -> &[PassIdentifier] {
@@ -1803,8 +1803,9 @@ impl Pass for LoweringPass {
                                 };
                                 let base_offset = old.base_offset();
                                 let callback_offset = old.callback_offset();
+                                let symbol = old.symbol().clone();
 
-                                let new = StaticCallSource::new(lir_parameter, base_offset, callback_offset);
+                                let new = StaticCallSource::new(lir_parameter, base_offset, callback_offset, symbol);
                                 call.set_static_call_info(Some(new));
                             };
                         }

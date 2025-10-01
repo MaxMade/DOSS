@@ -8,6 +8,7 @@ use crate::assembly::instruction::Prefix;
 use crate::assembly::operand::Operand;
 use crate::assembly::operand::Register;
 use crate::assembly::status_flags::StatusFlags;
+use crate::compiler::symbol::TemporarySymbol;
 use crate::debug::location::Location;
 
 /// `CALL` instruction
@@ -68,16 +69,28 @@ pub struct StaticCallSource {
     parameter: Register,
     base_offset: usize,
     callback_offset: usize,
+    symbol: TemporarySymbol,
 }
 
 impl StaticCallSource {
     /// Create a new [`StaticCallSource`].
-    pub fn new(parameter: Register, base_offset: usize, callback_offset: usize) -> Self {
+    pub fn new(
+        parameter: Register,
+        base_offset: usize,
+        callback_offset: usize,
+        symbol: TemporarySymbol,
+    ) -> Self {
         Self {
             parameter,
             base_offset,
             callback_offset,
+            symbol,
         }
+    }
+
+    /// Get [`TemporarySymbol`].
+    pub fn symbol(&self) -> &TemporarySymbol {
+        &self.symbol
     }
 
     /// Get source parameter.
