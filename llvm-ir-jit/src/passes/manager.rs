@@ -15,7 +15,7 @@ use crate::passes::analysis::dfn::DFNPass;
 use crate::passes::analysis::dom::DomTreePass;
 use crate::passes::analysis::lifetime::LifetimePass;
 use crate::passes::analysis::loops::LoopsPass;
-use crate::passes::analysis::static_call::StaticCallPass as StaticCallPrePass;
+use crate::passes::analysis::static_call_llvm::StaticCallPass as StaticCallLLVM;
 use crate::passes::pass::Pass;
 use crate::passes::pass::PassError;
 use crate::passes::transformations::calling_convention::CallingConventionPass;
@@ -26,7 +26,8 @@ use crate::passes::transformations::lowering::LoweringPass;
 use crate::passes::transformations::post_simplifications::PostSimplificationPass;
 use crate::passes::transformations::pre_simplifications::PreSimplificationPass;
 use crate::passes::transformations::spectrev1_mitigation::SpectreV1MitigationPass;
-use crate::passes::transformations::static_call::StaticCallPass as StaticCallPostPass;
+use crate::passes::transformations::static_call_asm::StaticCallPass as StaticCallAsm;
+use crate::passes::transformations::static_call_lowered::StaticCallPass as StaticCallLowered;
 
 /// [`Pass`] manager.
 ///
@@ -115,10 +116,13 @@ impl PassManager {
     fn base() -> Self {
         let mut pass_manager = Self::new();
 
-        let static_call_pass = StaticCallPrePass::new();
+        let static_call_pass = StaticCallLLVM::new();
         pass_manager.register_pass(static_call_pass);
 
-        let static_call_pass = StaticCallPostPass::new();
+        let static_call_pass = StaticCallLowered::new();
+        pass_manager.register_pass(static_call_pass);
+
+        let static_call_pass = StaticCallAsm::new();
         pass_manager.register_pass(static_call_pass);
 
         let lowering_pass = LoweringPass::new();

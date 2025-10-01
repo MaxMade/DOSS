@@ -5,6 +5,7 @@ use core::slice::Iter;
 
 use alloc::vec::Vec;
 
+use crate::compiler::symbol::TemporarySymbol;
 use crate::debug::location::Location;
 use crate::lowered::instruction::InstructionIndex;
 use crate::lowered::instruction::LoweredInstruction;
@@ -40,6 +41,7 @@ pub struct StaticCallSource {
     parameter: VirtualRegister,
     base_offset: usize,
     callback_offset: usize,
+    symbol: TemporarySymbol,
 }
 
 impl Display for StaticCallSource {
@@ -54,12 +56,23 @@ impl Display for StaticCallSource {
 
 impl StaticCallSource {
     /// Create a new [`StaticCallSource`].
-    pub fn new(parameter: VirtualRegister, base_offset: usize, callback_offset: usize) -> Self {
+    pub fn new(
+        parameter: VirtualRegister,
+        base_offset: usize,
+        callback_offset: usize,
+        symbol: TemporarySymbol,
+    ) -> Self {
         Self {
             parameter,
             base_offset,
             callback_offset,
+            symbol,
         }
+    }
+
+    /// Get [`TemporarySymbol`].
+    pub fn symbol(&self) -> &TemporarySymbol {
+        &self.symbol
     }
 
     /// Get source parameter.
