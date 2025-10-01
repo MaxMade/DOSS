@@ -9,32 +9,38 @@ if len(sys.argv) == 1:
 else:
     f = open(sys.argv[1])
 
-input = []
+# Preprocess CSV for graph and boxplot
+graph = []
+box_plot = {}
 for line in f:
-    (_, value) = line.split(";")
-    input.append(int(value))
+    (version, value) = line.split(";")
+    if version not in box_plot:
+        box_plot[version] = []
+    box_plot[version].append(int(value))
+    graph.append(int(value))
 
-
-input.insert(0, 0)
-
-# Sample data: dates and corresponding values
-data = {
-    'Time': range(len(input)),
-    'Value': input
+# Postprocess graph
+graph.insert(0, 0)
+graph = {
+    'Time': range(len(graph)),
+    'Value': graph
 }
+graph = pd.DataFrame(graph)
 
-# Create DataFrame
-df = pd.DataFrame(data)
+# Create subplots: 1 row, 2 columns
+fig, axes = plt.subplots(1, 2, figsize=(10, 5))
 
-# Plotting
-plt.figure(figsize=(10, 5))
-plt.plot(df['Time'], df['Value'], drawstyle="steps-post", linestyle='-', color='blue')
+# Graph
+axes[0].plot(graph['Time'], graph['Value'], drawstyle="steps-post", linestyle='-', color='blue')
+# axes[0].ylabel('Performance [ops/ms]')
+# axes[0].xlabel('Time [ms]')
+# axes[0].grid(True)
 
-# Customize plot
-plt.ylabel('Performance [ops/ms]')
-plt.xlabel('Time [ms]')
-plt.grid(True)
-plt.tight_layout()
+# Boxplot
+axes[1].boxplot(list(box_plot.values()), labels=list(box_plot.keys()))
+# axes[1].set_title("Box Plot")
+# axes[1].set_ylabel("Values")
 
 # Show the plot
+plt.tight_layout()
 plt.show()

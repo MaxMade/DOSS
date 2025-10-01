@@ -223,7 +223,7 @@ static void *benchmark_timer(void *arg) {
 	return NULL;
 }
 
-static void benchmark(const char *cfg) {
+static void benchmark(const char *cfg, FILE *output) {
 	for (size_t i = 0; i < 1000; i++) {
 		struct kv_store_int store;
 		kv_store_int_init(&store);
@@ -241,7 +241,9 @@ static void benchmark(const char *cfg) {
 			ops++;
 		}
 
-		fprintf(stdout, "%s;%lu\n", cfg, ops);
+		if (output != NULL) {
+			fprintf(output, "%s;%lu\n", cfg, ops);
+		}
 
 		pthread_join(timer_thread, NULL);
 
@@ -256,15 +258,17 @@ int main (int argc, char *argv[])
 	(void) argv;
 
 #if BENCHMARK
+	benchmark("default", NULL);
+
 	__jit_enable_static_call(false);
-	benchmark("default");
+	benchmark("default", stdout);
 
 	optimize = true;
 	__jit_enable_static_call(true);
-	benchmark("instrumented");
+	benchmark("instrumented", stdout);
 
 	optimize = true;
-	benchmark("optimized");
+	benchmark("optimized", stdout);
 
 #else
 	struct kv_store_int store;

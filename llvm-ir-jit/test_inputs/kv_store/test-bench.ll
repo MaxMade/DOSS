@@ -14,11 +14,11 @@ target triple = "x86_64-unknown-linux-gnu"
 @optimize = internal global i8 0, align 1
 @KV_STORE_INT_OPS = internal constant %struct.kv_store_ops { ptr @kv_store_int_alloc, ptr @kv_store_int_hash, ptr @kv_store_int_eq, ptr @kv_store_int_free }, align 8
 @.str = private unnamed_addr constant [8 x i8] c"default\00", align 1
+@stdout = external global ptr, align 8
 @.str.1 = private unnamed_addr constant [13 x i8] c"instrumented\00", align 1
 @.str.2 = private unnamed_addr constant [10 x i8] c"optimized\00", align 1
 @.str.3 = private unnamed_addr constant [20 x i8] c"Key: %d, Value: %d\0A\00", align 1
 @running = internal global i8 0, align 1
-@stdout = external global ptr, align 8
 @.str.4 = private unnamed_addr constant [8 x i8] c"%s;%lu\0A\00", align 1
 
 ; Function Attrs: noinline nounwind optnone uwtable
@@ -401,85 +401,99 @@ define dso_local i32 @main(i32 noundef %0, ptr noundef %1) #0 {
   store ptr %1, ptr %5, align 8
   %6 = load i32, ptr %4, align 4
   %7 = load ptr, ptr %5, align 8
+  call void @benchmark(ptr noundef @.str, ptr noundef null)
   %8 = call zeroext i1 @__jit_enable_static_call(i1 noundef zeroext false)
-  call void @benchmark(ptr noundef @.str)
+  %9 = load ptr, ptr @stdout, align 8
+  call void @benchmark(ptr noundef @.str, ptr noundef %9)
   store volatile i8 1, ptr @optimize, align 1
-  %9 = call zeroext i1 @__jit_enable_static_call(i1 noundef zeroext true)
-  call void @benchmark(ptr noundef @.str.1)
+  %10 = call zeroext i1 @__jit_enable_static_call(i1 noundef zeroext true)
+  %11 = load ptr, ptr @stdout, align 8
+  call void @benchmark(ptr noundef @.str.1, ptr noundef %11)
   store volatile i8 1, ptr @optimize, align 1
-  call void @benchmark(ptr noundef @.str.2)
+  %12 = load ptr, ptr @stdout, align 8
+  call void @benchmark(ptr noundef @.str.2, ptr noundef %12)
   ret i32 0
 }
 
-declare zeroext i1 @__jit_enable_static_call(i1 noundef zeroext) #2
-
 ; Function Attrs: noinline nounwind optnone uwtable
-define internal void @benchmark(ptr noundef %0) #0 {
-  %2 = alloca ptr, align 8
-  %3 = alloca i64, align 8
-  %4 = alloca %struct.kv_store_int, align 8
+define internal void @benchmark(ptr noundef %0, ptr noundef %1) #0 {
+  %3 = alloca ptr, align 8
+  %4 = alloca ptr, align 8
   %5 = alloca i64, align 8
-  %6 = alloca i64, align 8
-  store ptr %0, ptr %2, align 8
-  store i64 0, ptr %3, align 8
-  br label %7
+  %6 = alloca %struct.kv_store_int, align 8
+  %7 = alloca i64, align 8
+  %8 = alloca i64, align 8
+  store ptr %0, ptr %3, align 8
+  store ptr %1, ptr %4, align 8
+  store i64 0, ptr %5, align 8
+  br label %9
 
-7:                                                ; preds = %33, %1
-  %8 = load i64, ptr %3, align 8
-  %9 = icmp ult i64 %8, 1000
-  br i1 %9, label %10, label %36
+9:                                                ; preds = %39, %2
+  %10 = load i64, ptr %5, align 8
+  %11 = icmp ult i64 %10, 1000
+  br i1 %11, label %12, label %42
 
-10:                                               ; preds = %7
-  call void @kv_store_int_init(ptr noundef %4)
+12:                                               ; preds = %9
+  call void @kv_store_int_init(ptr noundef %6)
   store volatile i8 1, ptr @running, align 1
-  %11 = call i32 @pthread_create(ptr noundef %5, ptr noundef null, ptr noundef @benchmark_timer, ptr noundef null) #6
-  %12 = icmp ne i32 %11, 0
-  br i1 %12, label %13, label %14
+  %13 = call i32 @pthread_create(ptr noundef %7, ptr noundef null, ptr noundef @benchmark_timer, ptr noundef null) #6
+  %14 = icmp ne i32 %13, 0
+  br i1 %14, label %15, label %16
 
-13:                                               ; preds = %10
+15:                                               ; preds = %12
   call void @abort() #7
   unreachable
 
-14:                                               ; preds = %10
-  store i64 0, ptr %6, align 8
-  br label %15
+16:                                               ; preds = %12
+  store i64 0, ptr %8, align 8
+  br label %17
 
-15:                                               ; preds = %18, %14
-  %16 = load volatile i8, ptr @running, align 1
-  %17 = trunc i8 %16 to i1
-  br i1 %17, label %18, label %26
+17:                                               ; preds = %20, %16
+  %18 = load volatile i8, ptr @running, align 1
+  %19 = trunc i8 %18 to i1
+  br i1 %19, label %20, label %28
 
-18:                                               ; preds = %15
-  %19 = load i64, ptr %6, align 8
-  %20 = trunc i64 %19 to i32
-  %21 = load i64, ptr %6, align 8
-  %22 = add i64 %21, 1
-  %23 = trunc i64 %22 to i32
-  call void @kv_store_int_insert(ptr noundef %4, i32 noundef %20, i32 noundef %23)
-  %24 = load i64, ptr %6, align 8
-  %25 = add i64 %24, 1
-  store i64 %25, ptr %6, align 8
-  br label %15, !llvm.loop !10
+20:                                               ; preds = %17
+  %21 = load i64, ptr %8, align 8
+  %22 = trunc i64 %21 to i32
+  %23 = load i64, ptr %8, align 8
+  %24 = add i64 %23, 1
+  %25 = trunc i64 %24 to i32
+  call void @kv_store_int_insert(ptr noundef %6, i32 noundef %22, i32 noundef %25)
+  %26 = load i64, ptr %8, align 8
+  %27 = add i64 %26, 1
+  store i64 %27, ptr %8, align 8
+  br label %17, !llvm.loop !10
 
-26:                                               ; preds = %15
-  %27 = load ptr, ptr @stdout, align 8
-  %28 = load ptr, ptr %2, align 8
-  %29 = load i64, ptr %6, align 8
-  %30 = call i32 (ptr, ptr, ...) @fprintf(ptr noundef %27, ptr noundef @.str.4, ptr noundef %28, i64 noundef %29)
-  %31 = load i64, ptr %5, align 8
-  %32 = call i32 @pthread_join(i64 noundef %31, ptr noundef null)
-  call void @kv_store_int_destory(ptr noundef %4)
-  br label %33
+28:                                               ; preds = %17
+  %29 = load ptr, ptr %4, align 8
+  %30 = icmp ne ptr %29, null
+  br i1 %30, label %31, label %36
 
-33:                                               ; preds = %26
-  %34 = load i64, ptr %3, align 8
-  %35 = add i64 %34, 1
-  store i64 %35, ptr %3, align 8
-  br label %7, !llvm.loop !11
+31:                                               ; preds = %28
+  %32 = load ptr, ptr %4, align 8
+  %33 = load ptr, ptr %3, align 8
+  %34 = load i64, ptr %8, align 8
+  %35 = call i32 (ptr, ptr, ...) @fprintf(ptr noundef %32, ptr noundef @.str.4, ptr noundef %33, i64 noundef %34)
+  br label %36
 
-36:                                               ; preds = %7
+36:                                               ; preds = %31, %28
+  %37 = load i64, ptr %7, align 8
+  %38 = call i32 @pthread_join(i64 noundef %37, ptr noundef null)
+  call void @kv_store_int_destory(ptr noundef %6)
+  br label %39
+
+39:                                               ; preds = %36
+  %40 = load i64, ptr %5, align 8
+  %41 = add i64 %40, 1
+  store i64 %41, ptr %5, align 8
+  br label %9, !llvm.loop !11
+
+42:                                               ; preds = %9
   ret void
 }
+
+declare zeroext i1 @__jit_enable_static_call(i1 noundef zeroext) #2
 
 ; Function Attrs: noinline nounwind optnone uwtable
 define internal ptr @kv_store_int_alloc(ptr noundef %0) #0 {
