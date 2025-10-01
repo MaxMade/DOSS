@@ -32,14 +32,12 @@ fig, axes = plt.subplots(1, 2, figsize=(10, 5))
 
 # Graph
 axes[0].plot(graph['Time'], graph['Value'], drawstyle="steps-post", linestyle='-', color='blue')
-# axes[0].ylabel('Performance [ops/ms]')
-# axes[0].xlabel('Time [ms]')
-# axes[0].grid(True)
+axes[0].set_ylabel('Performance [ops/ms]')
+axes[0].set_xlabel('Time [ms]')
 
 # Boxplot
 axes[1].boxplot(list(box_plot.values()), labels=list(box_plot.keys()))
-# axes[1].set_title("Box Plot")
-# axes[1].set_ylabel("Values")
+axes[1].set_xlabel("Phase")
 
 # Show the plot
 plt.tight_layout()
