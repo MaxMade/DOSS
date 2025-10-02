@@ -135,7 +135,7 @@ pub struct Patching {
 
 impl Patching {
     /// Create a new [`Update`] instance.
-    pub fn new() -> Self {
+    pub const fn new() -> Self {
         Self {
             updates: VecDeque::new(),
         }
@@ -190,7 +190,16 @@ impl Patching {
             // Apply update
             let basic_block = function.basic_block_by_id_mut(position.basic_block());
             match &update {
-                Update::Removal(_) => todo!(),
+                Update::Removal(_) => {
+                    let position = position + offset;
+                    log::trace!(
+                        "Remove instruction at {} (offset: {})",
+                        position,
+                        offset
+                    );
+                    basic_block.remove_instruction(position);
+                    offset -= 1;
+                }
                 Update::Insertion(insertion) => {
                     let position = position + offset;
                     log::trace!(
