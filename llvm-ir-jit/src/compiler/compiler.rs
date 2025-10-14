@@ -974,6 +974,50 @@ impl Compiler {
                                 // Nothing to do here!
                             }
                         }
+
+                        for parameter in call.parameters.iter() {
+                            let weak_reference = match parameter {
+                                Operand::Function(weak_reference) => weak_reference,
+                                _ => {
+                                    // Nothing to do here!
+                                    continue;
+                                }
+                            };
+
+                            let callee = weak_reference.upgrade().unwrap();
+                            let callee_symbol =
+                                match self.symbols.get_by_identifier(&callee.identifier) {
+                                    Some(callee_symbol) => callee_symbol,
+                                    None => continue,
+                                };
+                            let callee_symbol_id = callee_symbol.id();
+
+                            if filter(callee_symbol_id, indirect) {
+                                continue;
+                            }
+
+                            let unprocessed = match indirect {
+                                true => {
+                                    if !reachable.contains(&callee_symbol_id) {
+                                        indirect_reachable.insert(callee_symbol_id)
+                                    } else {
+                                        false
+                                    }
+                                }
+                                false => {
+                                    if !indirect_reachable.contains(&callee_symbol_id) {
+                                        reachable.insert(callee_symbol_id)
+                                    } else {
+                                        false
+                                    }
+                                }
+                            };
+
+                            if unprocessed {
+                                callback(callee_symbol_id, indirect);
+                                working_set.push(callee_symbol_id);
+                            }
+                        }
                     }
                 }
             }
