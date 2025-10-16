@@ -251,6 +251,30 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
                     .get_mut()
                     .insert(symbol.id(), Address::new(ptr));
             }
+
+            if let Some(symbol) = self.compiler.symbols.get_by_identifier("__jit_recompile") {
+                let ptr = __jit_recompile as *const c_void;
+                self.symbol_table
+                    .get_mut()
+                    .insert(symbol.id(), Address::new(ptr));
+            } else {
+                use alloc::string::ToString;
+
+                use crate::compiler::symbol::TemporarySymbol;
+
+                let tmp_symbol = TemporarySymbol::create(
+                    SymbolType::Function,
+                    "__jit_recompile".to_string(),
+                    16,
+                    0,
+                    false,
+                );
+                let symbol = self.symbols.get_mut().promote_temporary(tmp_symbol);
+                let ptr = __jit_recompile as *const c_void;
+                self.symbol_table
+                    .get_mut()
+                    .insert(symbol.id(), Address::new(ptr));
+            }
         }
 
         // Get relevant pointers
@@ -1353,6 +1377,23 @@ pub extern "C" fn __jit_enable_spectrev1_mitigation(enabled: bool) -> bool {
 #[unsafe(no_mangle)]
 pub extern "C" fn __jit_enable_static_call(enabled: bool) -> bool {
     JIT.compiler().set_static_call_enabled(enabled)
+}
+
+#[cfg(feature = "std")]
+/// Recompile the complete bitcode.
+#[unsafe(no_mangle)]
+pub extern "C" fn __jit_recompile() {
+    JIT.gfp.cs_exclusive(|gfp| {
+        for (_, entry) in gfp.iter_mut() {
+            #[cfg(feature = "std")]
+            {
+                use crate::jit::user_callbacks::UserspaceCallbacks;
+                use crate::jit::user_allocator::DefaultUserspaceAllocator;
+
+                entry.reset_state(JIT::<UserspaceCallbacks, DefaultUserspaceAllocator>::GFP_TRAMPOLINE_ENTRY_OFFSET as _);
+            }
+        }
+    });
 }
 
 unsafe extern "C" {
