@@ -1,9 +1,11 @@
 //! Late simplication pass operating on assembly code.
 
+use crate::assembly::condition::Condition;
 use crate::assembly::function::Function;
 use crate::assembly::instruction::AssemblyInstruction;
 use crate::assembly::instruction::Instruction;
 use crate::assembly::jmp::Jmp;
+use crate::assembly::nop::Nop;
 use crate::assembly::operand::Operand;
 use crate::compiler::compiler::Compiler;
 use crate::compiler::compiler::CompilerState;
@@ -121,7 +123,7 @@ impl PostSimplificationPass {
         }
     }
 
-    fn eliminate_jumps(&self, function: &mut Function) {
+    fn eliminate_unconditional_jumps(&self, function: &mut Function) {
         let mut basic_blocks = function.basic_blocks_mut().iter_mut().peekable();
         while let Some(curr_basic_block) = basic_blocks.next() {
             let next_basic_block = match basic_blocks.peek() {
@@ -149,6 +151,87 @@ impl PostSimplificationPass {
 
             log::trace!("Optimize flow of control! Remove {}", jmp,);
             curr_basic_block.remove_instruction(curr_basic_block.instructions().len() - 1);
+        }
+    }
+
+    fn eliminate_conditional_jumps(&self, function: &mut Function) {
+        let basic_blocks = function.basic_blocks_mut();
+        let num_basic_blocks = basic_blocks.len();
+
+        for idx in 0..num_basic_blocks {
+            // Sanity check
+            if idx + 2 >= num_basic_blocks {
+                continue;
+            }
+
+            let basic_block = &basic_blocks[idx];
+            let next_basic_block = &basic_blocks[idx + 1];
+            let next_next_basic_block = &basic_blocks[idx + 2];
+
+            let (condition, conditional_jmp, conditional_label) =
+                match basic_block.instructions().last() {
+                    Some(Instruction::Jmp(jmp)) => {
+                        let condition = match jmp.get_condition() {
+                            Some(condition) => condition,
+                            None => continue,
+                        };
+
+                        let label = match jmp.get_src() {
+                            Some(Operand::Label(label)) => label,
+                            _ => continue,
+                        };
+
+                        (condition, jmp, label)
+                    }
+                    _ => continue,
+                };
+
+            let (unconditional_jmp, uncondtional_label) = match next_basic_block.instructions() {
+                [Instruction::Label(_), Instruction::Jmp(jmp)] => {
+                    if let Some(Operand::Label(label)) = jmp.get_src() {
+                        (jmp, label)
+                    } else {
+                        continue;
+                    }
+                }
+                _ => continue,
+            };
+
+            let label = match next_next_basic_block.instructions().first() {
+                Some(Instruction::Label(label)) => label,
+                _ => continue,
+            };
+
+            if conditional_label != label {
+                continue;
+            }
+
+            let new_conditional_jmp = Jmp::new(
+                Operand::Label(*uncondtional_label),
+                Some(Condition::invert(condition)),
+            );
+            log::trace!(
+                "Optimize flow of control! Before: {} - After: {}",
+                conditional_jmp,
+                new_conditional_jmp
+            );
+
+            let new_unconditional_jmp = Nop::new();
+            log::trace!(
+                "Optimize flow of control! Before: {} - After: {}",
+                unconditional_jmp,
+                new_unconditional_jmp
+            );
+
+            basic_blocks[idx].replace_instruction(
+                basic_blocks[idx].instructions().len() - 1,
+                Instruction::Jmp(new_conditional_jmp),
+            );
+
+            basic_blocks[idx + 1].replace_instruction(
+                basic_blocks[idx + 1].instructions().len() - 1,
+                Instruction::Nop(new_unconditional_jmp),
+            );
         }
     }
 }
@@ -200,8 +283,9 @@ impl Pass for PostSimplificationPass {
         self.eliminate_redundant_loads_stores(&mut function);
 
         log::trace!("Optimize flow of control");
+        self.eliminate_conditional_jumps(&mut function);
+        self.eliminate_unconditional_jumps(&mut function);
         self.chain_jumps(&mut function);
-        self.eliminate_jumps(&mut function);
 
         // Re-add function
         compiler_state.set_assembly_function(function);

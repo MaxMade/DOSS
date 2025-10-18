@@ -3,9 +3,9 @@
 //! Definition and use of variables.
 
 use alloc::collections::btree_map::BTreeMap;
+use alloc::collections::btree_map::Iter as MapIter;
 use alloc::collections::btree_set::BTreeSet;
 use alloc::collections::btree_set::Iter as SetIter;
-use alloc::collections::btree_map::Iter as MapIter;
 
 use crate::compiler::compiler::Compiler;
 use crate::compiler::compiler::CompilerState;
@@ -42,8 +42,13 @@ impl DefinitionUses {
     }
 
     /// Get [`Iterator`] over all uses.
-    pub fn uses<'a>(&'a self) -> impl Iterator<Item = (&'a VirtualRegister, impl Iterator<Item = &'a Position> + 'a)> + 'a {
-        self.uses.iter().map(|(reg, positions)| (reg, positions.iter()))
+    pub fn uses<'a>(
+        &'a self,
+    ) -> impl Iterator<Item = (&'a VirtualRegister, impl Iterator<Item = &'a Position> + 'a)> + 'a
+    {
+        self.uses
+            .iter()
+            .map(|(reg, positions)| (reg, positions.iter()))
     }
 
     /// Get [`Position`] for definition of `virt_reg`.

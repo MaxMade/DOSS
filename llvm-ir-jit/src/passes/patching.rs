@@ -192,11 +192,7 @@ impl Patching {
             match &update {
                 Update::Removal(_) => {
                     let position = position + offset;
-                    log::trace!(
-                        "Remove instruction at {} (offset: {})",
-                        position,
-                        offset
-                    );
+                    log::trace!("Remove instruction at {} (offset: {})", position, offset);
                     basic_block.remove_instruction(position);
                     offset -= 1;
                 }

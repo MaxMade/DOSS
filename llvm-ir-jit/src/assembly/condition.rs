@@ -62,6 +62,41 @@ pub enum Condition {
     Z,
 }
 
+impl Condition {
+    /// Invert the condition
+    pub fn invert(self) -> Self {
+        match self {
+            Condition::A => Condition::BE,
+            Condition::AE => Condition::B,
+            Condition::B => Condition::AE,
+            Condition::BE => Condition::A,
+            Condition::E => Condition::NE,
+            Condition::NE => Condition::E,
+            Condition::G => Condition::LE,
+            Condition::GE => Condition::L,
+            Condition::NG => Condition::G,
+            Condition::NGE => Condition::GE,
+            Condition::L => Condition::GE,
+            Condition::LE => Condition::G,
+            Condition::NL => Condition::L,
+            Condition::NLE => Condition::LE,
+            Condition::C => Condition::NC,
+            Condition::NC => Condition::C,
+            Condition::ECXZ => todo!(),
+            Condition::RCXZ => todo!(),
+            Condition::NO => Condition::O,
+            Condition::NP => todo!(),
+            Condition::NS => Condition::S,
+            Condition::NZ => Condition::Z,
+            Condition::O => Condition::NO,
+            Condition::PE => todo!(),
+            Condition::PO => todo!(),
+            Condition::S => Condition::NS,
+            Condition::Z => Condition::NZ,
+        }
+    }
+}
+
 impl Display for Condition {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
