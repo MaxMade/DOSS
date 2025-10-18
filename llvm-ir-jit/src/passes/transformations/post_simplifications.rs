@@ -120,6 +120,37 @@ impl PostSimplificationPass {
             }
         }
     }
+
+    fn eliminate_jumps(&self, function: &mut Function) {
+        let mut basic_blocks = function.basic_blocks_mut().iter_mut().peekable();
+        while let Some(curr_basic_block) = basic_blocks.next() {
+            let next_basic_block = match basic_blocks.peek() {
+                Some(next_basic_block) => next_basic_block,
+                _ => continue,
+            };
+
+            let jmp = match curr_basic_block.instructions().last() {
+                Some(Instruction::Jmp(jmp)) => jmp,
+                _ => continue,
+            };
+
+            if jmp.get_condition().is_some() {
+                continue;
+            }
+
+            let next_label = match next_basic_block.instructions().first() {
+                Some(Instruction::Label(next_label)) => next_label,
+                _ => continue,
+            };
+
+            if !matches!(jmp.get_src(), Some(Operand::Label(label)) if label == next_label) {
+                continue;
+            }
+
+            log::trace!("Optimize flow of control! Remove {}", jmp,);
+            curr_basic_block.remove_instruction(curr_basic_block.instructions().len() - 1);
+        }
+    }
 }
 
 impl Pass for PostSimplificationPass {
@@ -170,6 +201,7 @@ impl Pass for PostSimplificationPass {
 
         log::trace!("Optimize flow of control");
         self.chain_jumps(&mut function);
+        self.eliminate_jumps(&mut function);
 
         // Re-add function
         compiler_state.set_assembly_function(function);
