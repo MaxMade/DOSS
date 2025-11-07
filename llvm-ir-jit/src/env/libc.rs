@@ -101,12 +101,22 @@ lazy_static! {
         ("puts", Address::from(test_output::__test_puts as *const c_void)),
 
         #[cfg(not(all(test, feature = "std")))]
-        ("stderr", Address::from(unsafe { libc::fdopen(libc::STDERR_FILENO, c"w".as_ptr()) } as *const c_void)),
+        ("stderr", {
+            let ptr = unsafe { libc::fdopen(libc::STDERR_FILENO, c"w".as_ptr()) } as *const c_void;
+            let tmp = alloc::boxed::Box::new(ptr);
+            // TODO: Fix memory leak here...
+            Address::from(alloc::boxed::Box::into_raw(tmp) as *const c_void)
+        }),
         #[cfg(all(test, feature = "std"))]
         ("stderr", Address::from(core::ptr::null_mut())),
 
         #[cfg(not(all(test, feature = "std")))]
-        ("stdout", Address::from(unsafe { libc::fdopen(libc::STDOUT_FILENO, c"w".as_ptr()) } as *const c_void)),
+        ("stdout", {
+            let ptr = unsafe { libc::fdopen(libc::STDERR_FILENO, c"w".as_ptr()) } as *const c_void;
+            let tmp = alloc::boxed::Box::new(ptr);
+            // TODO: Fix memory leak here...
+            Address::from(alloc::boxed::Box::into_raw(tmp) as *const c_void)
+        }),
         #[cfg(all(test, feature = "std"))]
         ("stdout", Address::from(core::ptr::null_mut())),
 
