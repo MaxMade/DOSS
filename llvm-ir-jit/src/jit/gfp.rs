@@ -305,4 +305,9 @@ impl Entry {
     pub fn take_compiler_state(&mut self) -> Option<CompilerState> {
         self.compiler_state.take()
     }
+
+    /// Get [`CompilerState`] from [`Entry`].
+    pub fn get_compiler_state(&self) -> &Option<CompilerState> {
+        &self.compiler_state
+    }
 }

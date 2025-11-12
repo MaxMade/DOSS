@@ -955,7 +955,46 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
             .daemon_counter
             .tick(SUCCESS.load(AtomicOrdering::Relaxed))
         {
+            use alloc::vec::Vec;
+
             log::info!("Checking analysis results");
+
+            let mut optimisable_symbols = Vec::with_capacity(64);
+            let optimisable = JIT.gfp.cs_shared(|gfp| {
+                for (symbol, entry) in gfp.iter() {
+                    if JIT.compiler.pass_manager.optimisable(
+                        *symbol,
+                        &JIT.compiler,
+                        entry.get_compiler_state(),
+                    ) {
+                        optimisable_symbols.push(*symbol);
+                    }
+                }
+
+                !optimisable_symbols.is_empty()
+            });
+
+            for symbol in optimisable_symbols.iter() {
+                log::info!("Potential optimisation for {}", symbol);
+            }
+
+            if optimisable {
+                JIT.gfp.cs_exclusive(|gfp| {
+                    for symbol in optimisable_symbols.iter() {
+                        if let Some(entry) = gfp.get_mut(symbol) {
+                            #[cfg(feature = "std")]
+                            {
+                                use crate::jit::user_callbacks::UserspaceCallbacks;
+                                use crate::jit::user_allocator::DefaultUserspaceAllocator;
+
+                                entry.reset_state(JIT::<UserspaceCallbacks, DefaultUserspaceAllocator>::GFP_TRAMPOLINE_ENTRY_OFFSET as _);
+                            }
+                        }
+                    }
+                });
+            }
+
+            SUCCESS.store(optimisable, AtomicOrdering::Relaxed);
         }
 
         // Process outstanding requests

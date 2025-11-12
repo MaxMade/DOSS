@@ -463,6 +463,59 @@ impl Pass for StaticCallPass {
         // Nothing to do here!
     }
 
+    fn optimisable(
+        &self,
+        target: SymbolID,
+        compiler: &Compiler,
+        compiler_state: &Option<CompilerState>,
+    ) -> bool {
+        if let Some(compiler_state) = compiler_state {
+            // Check if option is active
+            if !compiler_state.is_static_call_enabled() {
+                return false;
+            }
+
+            // Find function associated with target
+            let symbol = compiler.symbols.get_by_id(target);
+
+            // Early Out: do not perform any analysis on external functions
+            if symbol.external() {
+                return false;
+            }
+
+            if let Some(function) = compiler_state.get_lowered_function() {
+                for basic_block in function.basic_blocks() {
+                    for instruction in basic_block.instructions() {
+                        let call = match instruction {
+                            Instruction::Call(call) => call,
+                            _ => {
+                                // Nothing to do here!
+                                continue;
+                            }
+                        };
+
+                        let info = match call.get_static_call_info() {
+                            Some(info) => info,
+                            _ => {
+                                // Nothing to do here!
+                                continue;
+                            }
+                        };
+
+                        // Found optimisation candidate
+                        #[cfg(feature = "std")]
+                        if let Ok(addr) = StaticCall::try_interpret(info) {
+                            log::debug!("Found static-call target: {} - {:p}", call, addr);
+                            return true;
+                        };
+                    }
+                }
+            }
+        }
+
+        false
+    }
+
     fn run_pass(
         &self,
         target: SymbolID,

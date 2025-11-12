@@ -181,6 +181,24 @@ impl PassManager {
         pass_manager
     }
 
+    /// Check if `target` function may be subject to optimizations.
+    ///
+    /// For more details, see [`Pass::optimisable`].
+    pub fn optimisable(
+        &self,
+        target: SymbolID,
+        compiler: &Compiler,
+        compiler_state: &Option<CompilerState>,
+    ) -> bool {
+        let mut optimisable = false;
+
+        for pass in self.passes.iter() {
+            optimisable |= pass.optimisable(target, compiler, compiler_state);
+        }
+
+        optimisable
+    }
+
     /// Try to compute dependency graph and run all register passes in topological order.
     pub fn run_passes(
         &self,
