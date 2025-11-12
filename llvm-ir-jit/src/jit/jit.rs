@@ -372,15 +372,6 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
             ];
             let raw_entry_destination_ptr = entry.destination().as_ptr();
 
-            let identifier = format!("{}@gfp", symbol.identifier());
-            let gdb = self.gdb_interface.get_mut();
-            gdb.register_function(
-                identifier.as_str(),
-                true,
-                trampoline.get_start(),
-                trampoline.get_size(),
-            );
-
             // Write code skeletton
             trampoline.set_cursor_position(0);
             trampoline.write_bytes(&code);
@@ -409,6 +400,16 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
             log::trace!("{}: {:p} (Trampoline)", symbol, trampoline.get_start());
 
             let trampoline = self.allocator.promote_executable(trampoline);
+
+            let identifier = format!("{}@gfp", symbol.identifier());
+            let gdb = self.gdb_interface.get_mut();
+            gdb.register_function(
+                identifier.as_str(),
+                true,
+                trampoline.get_start(),
+                trampoline.get_size(),
+            );
+
             entry.set_trampoline(trampoline);
 
             self.symbol_table.get_mut().insert(symbol.id(), addr.into());
@@ -950,7 +951,10 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
 
         // Check for updated analysis results
         static SUCCESS: AtomicBool = AtomicBool::new(true);
-        if JIT.daemon_counter.tick(SUCCESS.load(AtomicOrdering::Relaxed)) {
+        if JIT
+            .daemon_counter
+            .tick(SUCCESS.load(AtomicOrdering::Relaxed))
+        {
             log::info!("Checking analysis results");
         }
 

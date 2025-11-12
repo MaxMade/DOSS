@@ -13,4 +13,7 @@ fn main() {
     cc::Build::new()
         .file("src/jit/optimize.S")
         .compile("optimize");
+
+    println!("cargo::rerun-if-changed=src/debug/gdb.S");
+    cc::Build::new().file("src/debug/gdb.S").compile("gdb");
 }
