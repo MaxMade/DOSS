@@ -42,22 +42,13 @@ struct JITDescriptor {
     first_entry: *mut JITCodeEntry,
 }
 
-/// Raw callback to (un)register symbol/debugging information.
-#[no_mangle]
-pub unsafe extern "C" fn __jit_debug_register_code() {}
+extern "C" {
+    /// Raw callback to (un)register symbol/debugging information.
+    fn __jit_debug_register_code();
 
-/// Raw global variable to share symbol/debugging information with GDB.
-///
-/// # Important
-#[no_mangle]
-#[allow(private_interfaces)]
-#[allow(non_upper_case_globals)]
-pub static mut __jit_debug_descriptor: UnsafeCell<JITDescriptor> = UnsafeCell::new(JITDescriptor {
-    version: 1,
-    action_flag: 0,
-    relevant_entry: ptr::null_mut(),
-    first_entry: ptr::null_mut(),
-});
+    /// Raw global variable to share symbol/debugging information with GDB.
+    static __jit_debug_descriptor: UnsafeCell<JITDescriptor>;
+}
 
 /// GDB Interface for JIT compilers.
 #[derive(Debug)]
@@ -100,7 +91,7 @@ impl GDBInterface {
 
         // Update link list
         unsafe {
-            let old_head = __jit_debug_descriptor.get_mut().first_entry;
+            let old_head = __jit_debug_descriptor.get().as_mut().unwrap().first_entry;
 
             new_head.as_mut().unwrap().next_entry = old_head;
             if let Some(old_head) = old_head.as_mut() {
@@ -148,7 +139,7 @@ impl GDBInterface {
 
         // Update link list
         unsafe {
-            let old_head = __jit_debug_descriptor.get_mut().first_entry;
+            let old_head = __jit_debug_descriptor.get().as_mut().unwrap().first_entry;
 
             new_head.as_mut().unwrap().next_entry = old_head;
             if let Some(old_head) = old_head.as_mut() {
