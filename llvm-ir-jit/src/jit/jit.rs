@@ -39,6 +39,7 @@ use crate::jit::gfp::State as GFPState;
 use crate::jit::interpreter::interpreter::interpret;
 use crate::jit::ticketlock::RWTicketLock;
 use crate::jit::ticketlock::TicketLock;
+use crate::utils::adaptive_counter::AdaptiverCounter;
 use crate::utils::addr::Address;
 use crate::utils::bump_allocator::BumpAllocatorFactory;
 
@@ -181,6 +182,9 @@ pub struct JIT<CBs: Callbacks, Alloc: Allocator> {
 
     /// `Buffer` for Constant Global Sybmols
     const_global_symbols: TicketLock<BTreeMap<SymbolID, ReadOnlyBuffer>, CBs>,
+
+    /// Logical Counter of daemon
+    daemon_counter: AdaptiverCounter<1, 60>,
 
     /// GDB Interface
     gdb_interface: TicketLock<GDBInterface, CBs>,
@@ -942,6 +946,15 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
 
     #[cfg(feature = "std")]
     extern "C" fn daemon() {
+        use core::sync::atomic::AtomicBool;
+
+        // Check for updated analysis results
+        static SUCCESS: AtomicBool = AtomicBool::new(true);
+        if JIT.daemon_counter.tick(SUCCESS.load(AtomicOrdering::Relaxed)) {
+            log::info!("Checking analysis results");
+        }
+
+        // Process outstanding requests
         while let Some(symbol_id) = INTERPRETER_REQUESTS.pop() {
             let target = unsafe { SymbolID::from_raw(symbol_id) };
 
@@ -1190,7 +1203,7 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
             }
         }
 
-        // Make speculative execution happy ;-)
+        // Make speculative execution happy ;-
         //
         // For more details, see `8.1.3 Handling Self- and Cross-Modifying Code` of `Intel® 64 and
         // IA-32 Architectures Software Developer’s Manual Volume 3`
@@ -1238,6 +1251,7 @@ pub mod userspace {
     use crate::compiler::compiler::CompilerConfiguration;
     use crate::jit::user_allocator::DefaultUserspaceAllocator;
     use crate::jit::user_callbacks::UserspaceCallbacks;
+    use crate::utils::adaptive_counter::Strategy as CounterStrategy;
     use crate::utils::bump_allocator::BumpAllocatorFactory;
     use crate::utils::initcell::InitCell;
 
@@ -1325,6 +1339,7 @@ pub mod userspace {
                     global_symbols: TicketLock::new(BTreeMap::new()),
                     const_global_symbols: TicketLock::new(BTreeMap::new()),
                     gdb_interface: TicketLock::new(GDBInterface::new()),
+                    daemon_counter: AdaptiverCounter::new(CounterStrategy::Factor(2)),
                 });
 
                 if let Err(error) = jit.initialize_gfp() {
