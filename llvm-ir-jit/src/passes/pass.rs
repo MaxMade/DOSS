@@ -52,6 +52,25 @@ pub trait Pass {
     /// Before re-running the compiler passes, every [`Pass`] must remove its own volatile state.
     fn cleanup_state(&self, state: &mut CompilerState);
 
+    /// Check if `target` function may be subject to optimizations.
+    ///
+    /// [Transformations](crate::passes::transformations) may insert additional
+    /// instrumentation/tracing code as a preparation phase for potential optimisations. The
+    /// [optimisable](crate::passes::pass::Pass::optimisable) function will indicate those results
+    /// became available.
+    fn optimisable(
+        &self,
+        target: SymbolID,
+        compiler: &Compiler,
+        state: &Option<CompilerState>,
+    ) -> bool {
+        let _ = target;
+        let _ = compiler;
+        let _ = state;
+
+        false
+    }
+
     /// Run transformation pass on [`SymbolID`].
     fn run_pass(
         &self,
