@@ -10,13 +10,13 @@
 #endif
 
 #if BENCHMARK
-#include "../../jit.h"
+bool __jit_enable_static_call(bool enabled);
+void __jit_recompile(void);
 
 #include <time.h>
 #include <pthread.h>
 
 static volatile bool running = false;
-static volatile bool optimize = false;
 #endif
 
 #define STORE_SIZE 1021
@@ -43,13 +43,6 @@ void kv_store_init(struct kv_store *store, const struct kv_store_ops *ops) {
 }
 
 void kv_store_insert(struct kv_store *store, void *value) {
-#if BENCHMARK
-	if (optimize) {
-		optimize = false;
-		__jit_optimize();
-	}
-#endif
-
 	struct kv_store_node *node = store->ops->alloc(value);
 	size_t hash = store->ops->hash(node);
 
@@ -60,13 +53,6 @@ void kv_store_insert(struct kv_store *store, void *value) {
 }
 
 const struct kv_store_node *kv_store_get(struct kv_store *store, void *value) {
-#if BENCHMARK
-	if (optimize) {
-		optimize = false;
-		// __jit_optimize();
-	}
-#endif
-
 	struct kv_store_node *node = store->ops->alloc(value);
 	size_t hash = store->ops->hash(node);
 
@@ -258,16 +244,10 @@ int main (int argc, char *argv[])
 	(void) argv;
 
 #if BENCHMARK
-	benchmark("default", NULL);
-
-	__jit_enable_static_call(false);
 	benchmark("default", stdout);
 
-	optimize = true;
 	__jit_enable_static_call(true);
-	benchmark("instrumented", stdout);
-
-	optimize = true;
+	__jit_recompile();
 	benchmark("optimized", stdout);
 
 #else

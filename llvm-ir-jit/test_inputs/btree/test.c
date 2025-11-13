@@ -8,21 +8,21 @@
 #endif
 
 #if BENCHMARK
-#include "../../jit.h"
+#include <stdbool.h>
+bool __jit_enable_static_call(bool enabled);
+void __jit_recompile(void);
 
 #include <time.h>
 #include <pthread.h>
 
 static volatile bool running = false;
-static volatile bool optimize = false;
 #endif
 
 
 struct btree_ops {
 	struct btree_node *(*alloc)(void *);
 	int (*cmp)(const struct btree_node *, const struct btree_node *);
-	void (*free)(struct btree_node *);
-};
+	void (*free)(struct btree_node *); };
 
 struct btree {
 	struct btree_node *root;
@@ -46,13 +46,6 @@ struct btree_int_node {
 };
 
 void btree_insert(struct btree *tree, void *value) {
-#if BENCHMARK
-	if (optimize) {
-		optimize = false;
-		__jit_optimize();
-	}
-#endif
-
 	struct btree_node *node = tree->ops->alloc(value);
 	node->parent = NULL;
 	node->left = NULL;
@@ -196,16 +189,11 @@ int main (int argc, char *argv[])
 	(void) argv;
 
 #if BENCHMARK
-	__jit_enable_static_call(false);
 	benchmark("default");
 
-	optimize = true;
 	__jit_enable_static_call(true);
-	benchmark("instrumented");
-
-	optimize = true;
+	__jit_recompile();
 	benchmark("optimized");
-
 #else
 	static int values[ITERATIONS];
 	srand(42);
