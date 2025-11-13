@@ -40,7 +40,6 @@ impl StaticCall {
         }
     }
 
-    #[cfg(feature = "std")]
     pub fn try_interpret(info: &StaticCallSource) -> Result<*const c_void, StaticCallError> {
         use crate::jit::jit::JIT;
 
@@ -65,7 +64,6 @@ impl StaticCall {
         Ok(value as _)
     }
 
-    #[cfg(feature = "std")]
     pub fn try_apply(&mut self, function: &mut Function) {
         for basic_block in function.basic_blocks_mut() {
             for instruction in basic_block.instructions_mut() {
@@ -125,7 +123,6 @@ impl StaticCall {
         }
     }
 
-    #[cfg(feature = "std")]
     fn remove_stale_instructions(&mut self, function: &mut Function) {
         // Early out
         if self.updated_targets.is_empty() {
@@ -475,7 +472,6 @@ impl Pass for StaticCallPass {
 
         let mut optimisible = false;
 
-        #[cfg(feature = "std")]
         if let Some(compiler_state) = compiler_state {
             // Check if option is active
             if !compiler_state.is_static_call_enabled() {
@@ -552,17 +548,14 @@ impl Pass for StaticCallPass {
             symbol.identifier()
         );
 
-        #[cfg(feature = "std")]
-        {
-            let mut function = compiler_state.take_lowered_function();
+        let mut function = compiler_state.take_lowered_function();
 
-            let mut state = StaticCall::new();
-            state.try_apply(&mut function);
+        let mut state = StaticCall::new();
+        state.try_apply(&mut function);
 
-            state.remove_stale_instructions(&mut function);
+        state.remove_stale_instructions(&mut function);
 
-            compiler_state.set_lowered_function(function);
-        }
+        compiler_state.set_lowered_function(function);
 
         return Ok(target);
     }

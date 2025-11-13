@@ -1,6 +1,6 @@
 # LLVM IR JIT
 
-A jit targeting LLVM IR with minimal dependencies written in Rust.
+A JIT compiler targeting LLVM IR with minimal dependencies written in Rust.
 
 The *LLVM IR JIT* compiles the functions of an LLVM bitcode module to x86_64 machine
 code at runtime, using `llvm-ir-parser` as its front end and no part of the LLVM
@@ -42,14 +42,14 @@ Therefore, the following should serve as a short introduction.
 To comfortably build the *LLVM IR JIT* project, the `cargo build` subcommand may be invoked.
 This may automatically create a new directory `target` in the project root.
 By default, `cargo` will compile the local package and all of its dependencies as a debug build.
-The final binary will be located at `target/debug/llvm-ir-jit`.
+The final binary will be located at `target/debug/llvm-ir-jit` or `target/release/llvm-ir-jit`.
 For an optimized build, the `--release` flag may be passed.
 
 ```sh
-# Debug build
-cargo build
-# Release build
-cargo build --release
+# Build static library
+cargo build --lib
+# Build freestanding static library
+cargo build-freestanding
 ```
 
 ### Running `llvm-ir-jit`
@@ -59,7 +59,10 @@ Either the output file (e.g. `target/debug/llvm-ir-jit`) may be invoked directly
 The second approach has the major advantage that any change to the sources will automatically trigger a new build process.
 
 ```sh
-cargo run -- -v --dump-ir test_inputs/main_return_argc/test.bc
+# Build binary
+cargo build --bin llvm-ir-jit --no-default-features --features=bin
+# Run binary directly
+cargo run --bin llvm-ir-jit --no-default-features --features=bin -- -v ./test_inputs/main_return_42/test.bc
 ```
 
 ### Running the Tests

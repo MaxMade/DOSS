@@ -1,2 +1,8 @@
+[alias]
+build-freestanding  = "build --lib --target ./x86_64-freestanding.json -Z build-std=core,alloc,compiler_builtins -Z build-std-features=compiler-builtins-mem"
+
+[env]
+CFLAGS = "-mno-red-zone -mno-mmx -mno-sse -mno-sse2 -ffreestanding -fno-stack-protector"
+
 [net]
 git-fetch-with-cli = true

@@ -4,9 +4,9 @@ use std::path;
 use std::process;
 use std::process::ExitCode;
 
-use llvm_ir_jit::compiler::compiler::Compiler;
-use llvm_ir_jit::compiler::compiler::CompilerConfiguration;
-use llvm_ir_jit::jit;
+use doss::compiler::compiler::Compiler;
+use doss::compiler::compiler::CompilerConfiguration;
+use doss::jit::jit;
 use llvm_ir_parser::parser::bit_reader::BitReader;
 use llvm_ir_parser::parser::bitcode_reader::BitcodeReader;
 
@@ -208,7 +208,7 @@ fn main() -> process::ExitCode {
     };
 
     // Run JIT compiler
-    match jit::jit::userspace::execute(bitcode, &args[..], &compiler_config) {
+    match jit::userspace::execute(bitcode, &args[..], &compiler_config) {
         Ok(exit_code) => ExitCode::from(exit_code as u8),
         Err(error) => {
             eprintln!("Unable to run JIT compiler: {}", error);

@@ -32,6 +32,11 @@ impl Epoch {
     pub const fn raw(&self) -> usize {
         self.0
     }
+
+    /// Create [`Epoch from raw value`].
+    pub unsafe fn from_raw(raw: usize) -> Epoch {
+        Self(raw)
+    }
 }
 
 impl Display for Epoch {

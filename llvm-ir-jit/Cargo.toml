@@ -3,6 +3,10 @@ name = "llvm-ir-jit"
 version = "0.1.0"
 edition = "2021"
 
+[lib]
+name = "doss"
+crate-type = ["lib", "staticlib"]
+
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 [[bin]]
 name = "llvm-ir-jit"
@@ -20,14 +24,18 @@ libc = { version = "0.2", optional = true }
 
 [build-dependencies]
 cc = { version = "1.2.38" }
+cbindgen = { version = "0.29.0" }
+shellexpand = { version = "3.1" }
+builder = { path = "./builder" }
+log = { version = "0.4" }
+env_logger = { version = "0.11.0" }
 
 [features]
-default = [ "std", "bin" ]
+default = [ "freestanding" ]
 std = [ "dep:env_logger", "dep:libc", "dep:clap" ]
 bin = [ "std" ]
 freestanding = []
-precompile-all = []
-precompile-init = []
+precompile = []
 
 [profile.dev]
 panic = "abort"

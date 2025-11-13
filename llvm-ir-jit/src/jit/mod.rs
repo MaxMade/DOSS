@@ -18,3 +18,9 @@ pub mod user_allocator;
 
 #[cfg(feature = "std")]
 pub mod user_callbacks;
+
+#[cfg(feature = "freestanding")]
+pub mod freestanding_callbacks;
+
+#[cfg(feature = "freestanding")]
+pub mod freestanding_allocator;

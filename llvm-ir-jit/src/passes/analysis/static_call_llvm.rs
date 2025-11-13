@@ -140,7 +140,6 @@ impl StaticCall {
     const ENTRY_BASIC_BLOCK_ID: BasicBlockID = BasicBlockID::MAX - 1;
     const EXIT_BASIC_BLOCK_ID: BasicBlockID = BasicBlockID::MAX - 2;
 
-    #[cfg(feature = "std")]
     fn analyze(&mut self, function: FunctionRef) -> StaticCallInfo {
         // Iterate over instructions
         for basic_block in function.basic_blocks.iter() {
@@ -766,12 +765,9 @@ impl Pass for StaticCallPass {
         }
 
         // Create function state
-        #[cfg(feature = "std")]
-        {
-            let mut state = StaticCall::new();
-            let info = state.analyze(function.clone());
-            compiler_state.set_static_call_info(info);
-        }
+        let mut state = StaticCall::new();
+        let info = state.analyze(function.clone());
+        compiler_state.set_static_call_info(info);
 
         return Ok(target);
     }
