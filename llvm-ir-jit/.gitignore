@@ -1,4 +1,8 @@
-test_outputs
 **/target
-*.o
-*.elf
+**/*.elf
+**/*.o
+jit.h
+src/env/bitcode.rs
+src/env/flat_call_graph.rs
+test_outputs
+test_outputs

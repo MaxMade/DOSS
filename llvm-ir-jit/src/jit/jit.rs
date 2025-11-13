@@ -3,10 +3,12 @@
 use core::alloc::Layout;
 use core::borrow::Borrow;
 use core::error::Error;
+use core::ffi::c_ulonglong;
 use core::ffi::c_void;
 use core::sync::atomic::Ordering as AtomicOrdering;
 
 use alloc::collections::btree_map::BTreeMap;
+use alloc::collections::btree_set::BTreeSet;
 use alloc::collections::VecDeque;
 use alloc::fmt;
 use alloc::format;
@@ -27,6 +29,7 @@ use crate::compiler::symbol::SymbolID;
 use crate::compiler::symbol::SymbolType;
 use crate::compiler::symbol::Symbols;
 use crate::debug::gdb::GDBInterface;
+use crate::env::flat_call_graph::FLATCALLGRAPH;
 use crate::jit::allocator::Allocator;
 use crate::jit::allocator::ExecutableBuffer;
 use crate::jit::allocator::ReadOnlyBuffer;
@@ -39,7 +42,6 @@ use crate::jit::gfp::State as GFPState;
 use crate::jit::interpreter::interpreter::interpret;
 use crate::jit::ticketlock::RWTicketLock;
 use crate::jit::ticketlock::TicketLock;
-use crate::utils::adaptive_counter::AdaptiverCounter;
 use crate::utils::addr::Address;
 use crate::utils::bump_allocator::BumpAllocatorFactory;
 
@@ -183,9 +185,6 @@ pub struct JIT<CBs: Callbacks, Alloc: Allocator> {
     /// `Buffer` for Constant Global Sybmols
     const_global_symbols: TicketLock<BTreeMap<SymbolID, ReadOnlyBuffer>, CBs>,
 
-    /// Logical Counter of daemon
-    daemon_counter: AdaptiverCounter<1, 60>,
-
     /// GDB Interface
     gdb_interface: TicketLock<GDBInterface, CBs>,
 }
@@ -193,7 +192,6 @@ pub struct JIT<CBs: Callbacks, Alloc: Allocator> {
 impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
     const GFP_TRAMPOLINE_ENTRY_OFFSET: u64 = 0x0d;
 
-    #[cfg(feature = "std")]
     fn initialize_gfp(&mut self) -> Result<(), JITError> {
         // Add external symbols
         if cfg!(feature = "std") {
@@ -202,83 +200,90 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
                     self.symbol_table.get_mut().insert(symbol.id(), *addr);
                 }
             }
+        }
 
-            if let Some(symbol) = self
-                .compiler
-                .symbols
-                .get_by_identifier("__jit_enable_spectrev1_mitigation")
-            {
-                let ptr = __jit_enable_spectrev1_mitigation as *const c_void;
-                self.symbol_table
-                    .get_mut()
-                    .insert(symbol.id(), Address::new(ptr));
+        if cfg!(feature = "freestanding") {
+            for (identifier, addr) in crate::env::bitcode::SYMBOLS.iter() {
+                if let Some(symbol) = self.compiler.symbols.get_by_identifier(identifier) {
+                    self.symbol_table.get_mut().insert(symbol.id(), *addr);
+                }
             }
+        }
 
-            if let Some(symbol) = self
-                .compiler
-                .symbols
-                .get_by_identifier("__jit_enable_static_call")
-            {
-                let ptr = __jit_enable_static_call as *const c_void;
-                self.symbol_table
-                    .get_mut()
-                    .insert(symbol.id(), Address::new(ptr));
-            }
+        if let Some(symbol) = self
+            .compiler
+            .symbols
+            .get_by_identifier("__jit_enable_spectrev1_mitigation")
+        {
+            let ptr = __jit_enable_spectrev1_mitigation as *const c_void;
+            self.symbol_table
+                .get_mut()
+                .insert(symbol.id(), Address::new(ptr));
+        }
 
-            if let Some(symbol) = self.compiler.symbols.get_by_identifier("__jit_optimize") {
-                let ptr = __jit_optimize as *const c_void;
-                self.symbol_table
-                    .get_mut()
-                    .insert(symbol.id(), Address::new(ptr));
-            }
+        if let Some(symbol) = self
+            .compiler
+            .symbols
+            .get_by_identifier("__jit_enable_static_call")
+        {
+            let ptr = __jit_enable_static_call as *const c_void;
+            self.symbol_table
+                .get_mut()
+                .insert(symbol.id(), Address::new(ptr));
+        }
 
-            if let Some(symbol) = self.compiler.symbols.get_by_identifier("__jit_deoptimize") {
-                let ptr = __jit_deoptimize as *const c_void;
-                self.symbol_table
-                    .get_mut()
-                    .insert(symbol.id(), Address::new(ptr));
-            } else {
-                use alloc::string::ToString;
+        if let Some(symbol) = self.compiler.symbols.get_by_identifier("__jit_optimize") {
+            let ptr = __jit_optimize as *const c_void;
+            self.symbol_table
+                .get_mut()
+                .insert(symbol.id(), Address::new(ptr));
+        }
 
-                use crate::compiler::symbol::TemporarySymbol;
+        if let Some(symbol) = self.compiler.symbols.get_by_identifier("__jit_deoptimize") {
+            let ptr = __jit_deoptimize as *const c_void;
+            self.symbol_table
+                .get_mut()
+                .insert(symbol.id(), Address::new(ptr));
+        } else {
+            use crate::compiler::symbol::TemporarySymbol;
+            use alloc::string::ToString;
 
-                let tmp_symbol = TemporarySymbol::create(
-                    SymbolType::Function,
-                    "__jit_deoptimize".to_string(),
-                    16,
-                    0,
-                    false,
-                );
-                let symbol = self.symbols.get_mut().promote_temporary(tmp_symbol);
-                let ptr = __jit_deoptimize as *const c_void;
-                self.symbol_table
-                    .get_mut()
-                    .insert(symbol.id(), Address::new(ptr));
-            }
+            let tmp_symbol = TemporarySymbol::create(
+                SymbolType::Function,
+                "__jit_deoptimize".to_string(),
+                16,
+                0,
+                false,
+            );
+            let symbol = self.symbols.get_mut().promote_temporary(tmp_symbol);
+            let ptr = __jit_deoptimize as *const c_void;
+            self.symbol_table
+                .get_mut()
+                .insert(symbol.id(), Address::new(ptr));
+        }
 
-            if let Some(symbol) = self.compiler.symbols.get_by_identifier("__jit_recompile") {
-                let ptr = __jit_recompile as *const c_void;
-                self.symbol_table
-                    .get_mut()
-                    .insert(symbol.id(), Address::new(ptr));
-            } else {
-                use alloc::string::ToString;
+        if let Some(symbol) = self.compiler.symbols.get_by_identifier("__jit_recompile") {
+            let ptr = __jit_recompile as *const c_void;
+            self.symbol_table
+                .get_mut()
+                .insert(symbol.id(), Address::new(ptr));
+        } else {
+            use alloc::string::ToString;
 
-                use crate::compiler::symbol::TemporarySymbol;
+            use crate::compiler::symbol::TemporarySymbol;
 
-                let tmp_symbol = TemporarySymbol::create(
-                    SymbolType::Function,
-                    "__jit_recompile".to_string(),
-                    16,
-                    0,
-                    false,
-                );
-                let symbol = self.symbols.get_mut().promote_temporary(tmp_symbol);
-                let ptr = __jit_recompile as *const c_void;
-                self.symbol_table
-                    .get_mut()
-                    .insert(symbol.id(), Address::new(ptr));
-            }
+            let tmp_symbol = TemporarySymbol::create(
+                SymbolType::Function,
+                "__jit_recompile".to_string(),
+                16,
+                0,
+                false,
+            );
+            let symbol = self.symbols.get_mut().promote_temporary(tmp_symbol);
+            let ptr = __jit_recompile as *const c_void;
+            self.symbol_table
+                .get_mut()
+                .insert(symbol.id(), Address::new(ptr));
         }
 
         // Get relevant pointers
@@ -413,6 +418,10 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
             entry.set_trampoline(trampoline);
 
             self.symbol_table.get_mut().insert(symbol.id(), addr.into());
+        }
+
+        if cfg!(feature = "freestanding") {
+            crate::env::bitcode::initialize(self);
         }
 
         Ok(())
@@ -914,7 +923,6 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
     }
 
     /// Try to reclaim stale `ExecutableBuffer`
-    #[cfg(feature = "std")]
     pub fn reclaim(&self) {
         let min_epoch = CBs::oldest_epoch();
 
@@ -975,6 +983,15 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
             );
         };
 
+        // Handle static call results
+        if let Err(error) = JIT.static_call(&state) {
+            panic!(
+                "Unable to process static call \"{}\": {}",
+                symbol.identifier(),
+                error
+            );
+        }
+
         // Assemble function
         let buffer = match self.assemble(state.assembly_function()) {
             Ok(addr) => addr,
@@ -1015,58 +1032,7 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
         });
     }
 
-    #[cfg(feature = "std")]
     extern "C" fn daemon() {
-        use core::sync::atomic::AtomicBool;
-
-        // Check for updated analysis results
-        static SUCCESS: AtomicBool = AtomicBool::new(true);
-        if JIT
-            .daemon_counter
-            .tick(SUCCESS.load(AtomicOrdering::Relaxed))
-        {
-            use alloc::vec::Vec;
-
-            log::info!("Checking analysis results");
-
-            let mut optimisable_symbols = Vec::with_capacity(64);
-            let optimisable = JIT.gfp.cs_shared(|gfp| {
-                for (symbol, entry) in gfp.iter() {
-                    if JIT.compiler.pass_manager.optimisable(
-                        *symbol,
-                        &JIT.compiler,
-                        entry.get_compiler_state(),
-                    ) {
-                        optimisable_symbols.push(*symbol);
-                    }
-                }
-
-                !optimisable_symbols.is_empty()
-            });
-
-            for symbol in optimisable_symbols.iter() {
-                log::info!("Potential optimisation for {}", symbol);
-            }
-
-            if optimisable {
-                JIT.gfp.cs_exclusive(|gfp| {
-                    for symbol in optimisable_symbols.iter() {
-                        if let Some(entry) = gfp.get_mut(symbol) {
-                            #[cfg(feature = "std")]
-                            {
-                                use crate::jit::user_callbacks::UserspaceCallbacks;
-                                use crate::jit::user_allocator::DefaultUserspaceAllocator;
-
-                                entry.reset_state(JIT::<UserspaceCallbacks, DefaultUserspaceAllocator>::GFP_TRAMPOLINE_ENTRY_OFFSET as _);
-                            }
-                        }
-                    }
-                });
-            }
-
-            SUCCESS.store(optimisable, AtomicOrdering::Relaxed);
-        }
-
         // Process outstanding requests
         while let Some(symbol_id) = INTERPRETER_REQUESTS.pop() {
             let target = unsafe { SymbolID::from_raw(symbol_id) };
@@ -1096,7 +1062,6 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
     /// The embedded code does not/can not known the restrictions imposed by the Rust's safety
     /// guarantees. Thus, it is the responsibility of the programmer to enforce these, e.g. to ensure
     /// that, there is only valid `id`s are passed
-    #[cfg(feature = "std")]
     unsafe extern "C" fn handler(
         id: u64,
         reg_state: *mut c_void,
@@ -1279,7 +1244,6 @@ pub mod userspace {
     use crate::compiler::compiler::CompilerConfiguration;
     use crate::jit::user_allocator::DefaultUserspaceAllocator;
     use crate::jit::user_callbacks::UserspaceCallbacks;
-    use crate::utils::adaptive_counter::Strategy as CounterStrategy;
     use crate::utils::bump_allocator::BumpAllocatorFactory;
     use crate::utils::initcell::InitCell;
 
@@ -1329,10 +1293,7 @@ pub mod userspace {
         }
 
         // Create DOSS backround thread
-        #[cfg(feature = "std")]
-        {
-            UserspaceCallbacks::create_thread(UserspaceJIT::daemon);
-        }
+        UserspaceCallbacks::create_thread(UserspaceJIT::daemon);
 
         let argc = args.len() as i32;
         let argv = ptr as *mut c_void;
@@ -1364,10 +1325,10 @@ pub mod userspace {
                     stacks: TicketLock::new(BTreeMap::new()),
                     reclaim: TicketLock::new(VecDeque::new()),
                     gfp: RWTicketLock::new(BTreeMap::new()),
+
                     global_symbols: TicketLock::new(BTreeMap::new()),
                     const_global_symbols: TicketLock::new(BTreeMap::new()),
                     gdb_interface: TicketLock::new(GDBInterface::new()),
-                    daemon_counter: AdaptiverCounter::new(CounterStrategy::Factor(2)),
                 });
 
                 if let Err(error) = jit.initialize_gfp() {
@@ -1407,14 +1368,12 @@ pub mod userspace {
 #[cfg(feature = "std")]
 pub use userspace::JIT;
 
-#[cfg(feature = "std")]
 /// Enable/disable [`SpectreV1MitigationPass`](crate::passes::transformations::spectrev1_mitigation::SpectreV1MitigationPass).
 #[unsafe(no_mangle)]
 pub extern "C" fn __jit_enable_spectrev1_mitigation(enabled: bool) -> bool {
     JIT.compiler().set_spectrev1_mitigation_enabled(enabled)
 }
 
-#[cfg(feature = "std")]
 /// Enable/disable [`StaticCallPass (Analysis)`](crate::passes::analysis::static_call_llvm::StaticCallPass))
 /// and [`StaticCallPass (Transformations)`](crate::passes::transformations::static_call_asm::StaticCallPass)).
 #[unsafe(no_mangle)]
@@ -1422,21 +1381,143 @@ pub extern "C" fn __jit_enable_static_call(enabled: bool) -> bool {
     JIT.compiler().set_static_call_enabled(enabled)
 }
 
-#[cfg(feature = "std")]
-/// Recompile the complete bitcode.
-#[unsafe(no_mangle)]
-pub extern "C" fn __jit_recompile() {
+fn __jit_recompile_helper<CBs: Callbacks, Alloc: Allocator>() {
+    CBs::stop_the_world();
+
+    let mut precompile = BTreeSet::new();
+    FLATCALLGRAPH.for_each_directly_memory(|identifier| {
+        if let Some(symbol) = JIT.compiler().symbols.get_by_identifier(identifier) {
+            precompile.insert(symbol.id());
+        }
+    });
+    FLATCALLGRAPH.for_each_directly_non_preemptable(|identifier| {
+        if let Some(symbol) = JIT.compiler().symbols.get_by_identifier(identifier) {
+            precompile.insert(symbol.id());
+        }
+    });
+
     JIT.gfp.cs_exclusive(|gfp| {
         for (_, entry) in gfp.iter_mut() {
-            #[cfg(feature = "std")]
-            {
-                use crate::jit::user_callbacks::UserspaceCallbacks;
-                use crate::jit::user_allocator::DefaultUserspaceAllocator;
-
-                entry.reset_state(JIT::<UserspaceCallbacks, DefaultUserspaceAllocator>::GFP_TRAMPOLINE_ENTRY_OFFSET as _);
+            entry.reset_state(JIT::<CBs, Alloc>::GFP_TRAMPOLINE_ENTRY_OFFSET as _);
+            if let Some(mut compiler_state) = entry.take_compiler_state() {
+                JIT.compiler()
+                    .pass_manager
+                    .cleanup_state(&mut compiler_state);
+                entry.set_compiler_state(compiler_state);
             }
         }
     });
+
+    for symbol_id in precompile.iter() {
+        let symbol = JIT.compiler.symbols.get_by_id(symbol_id);
+
+        // Skip every external symbol
+        if symbol.external() {
+            if !Compiler::is_callable_intrinsic(&symbol) {
+                continue;
+            }
+        }
+
+        // Skip every non-function symbol
+        if symbol.ty() != SymbolType::Function {
+            continue;
+        }
+
+        log::info!("Precompiling function {}", symbol.identifier());
+        JIT.compile(&symbol);
+    }
+
+    CBs::resume_the_world();
+}
+
+fn __jit_optimize_static_call_helper<CBs: Callbacks, Alloc: Allocator>() {
+    // Early out: No profiling phase...
+    if !JIT.compiler.is_static_call_enabled() {
+        return;
+    }
+
+    // Try to identify target functions
+    let mut optimizable = BTreeSet::new();
+    JIT.gfp.cs_shared(|gfp| {
+        for (symbol, entry) in gfp.iter() {
+            if let Some(state) = entry.get_compiler_state() {
+                if let Some(_) = state.static_call_info() {
+                    if JIT.compiler.pass_manager.optimisable(
+                        *symbol,
+                        &JIT.compiler,
+                        entry.get_compiler_state(),
+                    ) {
+                        optimizable.insert(*symbol);
+                    }
+                }
+            }
+        }
+    });
+
+    CBs::stop_the_world();
+
+    JIT.gfp.cs_exclusive(|gfp| {
+        for (symbol, entry) in gfp.iter_mut() {
+            if !optimizable.contains(symbol) {
+                continue;
+            }
+            entry.reset_state(JIT::<CBs, Alloc>::GFP_TRAMPOLINE_ENTRY_OFFSET as _);
+        }
+    });
+
+    // Time to optimize
+    for symbol in optimizable {
+        let symbol = JIT.compiler.symbols.get_by_id(symbol);
+        log::info!("Optimizing function {}", symbol.identifier());
+        JIT.compile(&symbol);
+    }
+
+    JIT.compiler.set_static_call_enabled(false);
+
+    CBs::resume_the_world();
+}
+
+/// Recompile the complete bitcode.
+#[cfg(feature = "std")]
+#[unsafe(no_mangle)]
+pub extern "C" fn __jit_recompile() {
+    use crate::jit::user_allocator::DefaultUserspaceAllocator;
+    use crate::jit::user_callbacks::UserspaceCallbacks;
+
+    __jit_recompile_helper::<UserspaceCallbacks, DefaultUserspaceAllocator>();
+}
+
+/// Recompile the complete bitcode.
+#[cfg(feature = "freestanding")]
+#[unsafe(no_mangle)]
+pub extern "C" fn __jit_recompile() {
+    use crate::jit::freestanding_allocator::FreestandingAllocator;
+    use crate::jit::freestanding_callbacks::FreestandingCallbacks;
+
+    __jit_recompile_helper::<FreestandingCallbacks, FreestandingAllocator<FreestandingCallbacks>>();
+}
+
+/// Try to apply static call optimization
+#[cfg(feature = "std")]
+#[unsafe(no_mangle)]
+pub extern "C" fn __jit_optimize_static_call() {
+    use crate::jit::user_allocator::DefaultUserspaceAllocator;
+    use crate::jit::user_callbacks::UserspaceCallbacks;
+
+    __jit_static_call_optimisation_helper::<UserspaceCallbacks, DefaultUserspaceAllocator>();
+}
+
+/// Try to apply static call optimization
+#[cfg(feature = "freestanding")]
+#[unsafe(no_mangle)]
+pub extern "C" fn __jit_optimize_static_call() {
+    use crate::jit::freestanding_allocator::FreestandingAllocator;
+    use crate::jit::freestanding_callbacks::FreestandingCallbacks;
+
+    __jit_optimize_static_call_helper::<
+        FreestandingCallbacks,
+        FreestandingAllocator<FreestandingCallbacks>,
+    >();
 }
 
 unsafe extern "C" {
@@ -1444,12 +1525,9 @@ unsafe extern "C" {
     pub fn __jit_optimize();
 
     /// Trigger recompilation to deoptimize calling function.
-    ///
-    /// # Stat
     pub fn __jit_deoptimize();
 }
 
-#[cfg(feature = "std")]
 /// Helper to trigger recompilation to optimize calling function
 #[unsafe(no_mangle)]
 pub extern "C" fn __jit_optimize_helper(ip: *const c_void) {
@@ -1458,7 +1536,6 @@ pub extern "C" fn __jit_optimize_helper(ip: *const c_void) {
     }
 }
 
-#[cfg(feature = "std")]
 /// Helper to trigger recompilation to deoptimize calling function
 #[unsafe(no_mangle)]
 pub extern "C" fn __jit_deoptimize_helper(ip: *const c_void) -> *const c_void {
@@ -1475,6 +1552,13 @@ pub extern "C" fn __jit_deoptimize_helper(ip: *const c_void) -> *const c_void {
     );
 }
 
+/// Helper to get current epoch.
+#[unsafe(no_mangle)]
+pub extern "C" fn __jit_current_epoch() -> c_ulonglong {
+    let epoch = Epoch::current();
+    epoch.raw() as _
+}
+
 /// List of export [`struct@JIT`] symbols.
 pub const JIT_SYMBOLS: [&'static str; 4] = [
     "__jit_enable_static_call",
@@ -1482,3 +1566,240 @@ pub const JIT_SYMBOLS: [&'static str; 4] = [
     "__jit_optimize",
     "__jit_deoptimize",
 ];
+
+/// Freestanding implementation of [`struct@JIT`].
+#[cfg(feature = "freestanding")]
+pub mod freestanding {
+    use core::ffi::CStr;
+
+    use llvm_ir_parser::parser::bit_reader::BitReader;
+    use llvm_ir_parser::parser::bitcode_reader::BitcodeReader;
+
+    use super::*;
+
+    use crate::compiler::compiler::CompilerConfiguration;
+    use crate::env::bitcode::bitcode;
+    use crate::freestanding::global_allocator::HEAP;
+    use crate::freestanding::logger::FREESTANDING_LOGGER;
+    use crate::jit::freestanding_allocator::FreestandingAllocator;
+    use crate::jit::freestanding_callbacks::FreestandingCallbacks;
+
+    use crate::utils::initcell::InitCell;
+
+    type FreestandingJIT = JIT<FreestandingCallbacks, FreestandingAllocator<FreestandingCallbacks>>;
+
+    /// Global interpreter stacks
+    pub static JIT: InitCell<FreestandingJIT> = InitCell::new();
+
+    /// Initialize [`struct@JIT`] compiler and try to run function specified by `identifier`.
+    ///
+    /// # Panics
+    #[no_mangle]
+    pub fn jit_compile(identifier: *const i8) {
+        //
+        // Step 1: Initialize allocators
+        //
+        let (global_allocator_mem, global_allocator_size) =
+            unsafe { FreestandingCallbacks::initial_pool() };
+
+        // Step 1.1: Initialize global allocator
+        HEAP.initialize(
+            global_allocator_mem.try_into().unwrap(),
+            global_allocator_size,
+        );
+
+        // Step 1.1: Initialize buffer allocator
+        let allocator: FreestandingAllocator<FreestandingCallbacks> = FreestandingAllocator::new();
+
+        //
+        // Step 2: Intialize JIT compiler
+        //
+        let identifier = unsafe { CStr::from_ptr(identifier).to_str().unwrap() };
+
+        // Step 2.1: Parse bitcode
+        FREESTANDING_LOGGER.disable();
+        let raw_bitcode = bitcode().unwrap();
+        let bit_reader = BitReader::new(raw_bitcode);
+        let mut bitcode_reader = BitcodeReader::new(bit_reader, true);
+        let bitcode = bitcode_reader.parse().expect("Unable to parse bitcode");
+        FREESTANDING_LOGGER.enable();
+
+        // Step 3.2: Initialize AOT compiler
+        let compiler_configuration = CompilerConfiguration::default();
+        let compiler = Compiler::new(bitcode, &compiler_configuration);
+
+        //
+        // Step 3: Initialize logging
+        //
+        log::set_logger(&FREESTANDING_LOGGER).unwrap();
+        if cfg!(debug_assertions) {
+            log::set_max_level(log::LevelFilter::Info);
+        } else {
+            log::set_max_level(log::LevelFilter::Info);
+        }
+
+        // Step 3.1: Initialize JIT compiler
+        unsafe {
+            JIT.initialize_from_fn(|jit| {
+                let jit = jit.write(JIT {
+                    compiler,
+                    allocator,
+                    stacks: TicketLock::new(BTreeMap::new()),
+                    symbols: RWTicketLock::new(Symbols::new()),
+                    symbol_table: RWTicketLock::new(BTreeMap::new()),
+
+                    reclaim: TicketLock::new(VecDeque::new()),
+                    gfp: RWTicketLock::new(BTreeMap::new()),
+                    global_symbols: TicketLock::new(BTreeMap::new()),
+                    const_global_symbols: TicketLock::new(BTreeMap::new()),
+                    gdb_interface: TicketLock::new(GDBInterface::new()),
+                });
+
+                if let Err(error) = jit.initialize_gfp() {
+                    panic!(
+                        "Unable to initialize global function pointer table (GFP): {}",
+                        error
+                    );
+                };
+
+                if let Err(error) = jit.initialize_symbols() {
+                    panic!("Unable to initialize symbols: {}", error);
+                };
+
+                for tid in FreestandingCallbacks::tid_range() {
+                    let layout = Layout::from_size_align(16 * 4096, 16).unwrap();
+                    let memory = alloc::alloc::alloc(layout);
+                    if memory.is_null() {
+                        panic!("Unable to allocate interpreter stacks");
+                    }
+
+                    let mut stack = BumpAllocatorFactory::new();
+                    stack.initialize(memory.cast(), layout.size());
+
+                    jit.stacks.cs(|stacks| stacks.insert(tid, stack));
+                }
+
+                let mut precompile = BTreeSet::new();
+                FLATCALLGRAPH.for_each_directly_setup(|identifier| {
+                    if let Some(symbol) = jit.compiler().symbols.get_by_identifier(identifier) {
+                        precompile.insert(symbol.id());
+                    }
+                });
+                FLATCALLGRAPH.for_each_directly_memory(|identifier| {
+                    if let Some(symbol) = jit.compiler().symbols.get_by_identifier(identifier) {
+                        precompile.insert(symbol.id());
+                    }
+                });
+                FLATCALLGRAPH.for_each_directly_non_preemptable(|identifier| {
+                    if let Some(symbol) = jit.compiler().symbols.get_by_identifier(identifier) {
+                        precompile.insert(symbol.id());
+                    }
+                });
+                #[cfg(feature = "precompile")]
+                {
+                    FLATCALLGRAPH.for_each_memory(|identifier| {
+                        if let Some(symbol) = jit.compiler().symbols.get_by_identifier(identifier) {
+                            precompile.insert(symbol.id());
+                        }
+                    });
+
+                    FLATCALLGRAPH.for_each_non_preemptable(|identifier| {
+                        if let Some(symbol) = jit.compiler().symbols.get_by_identifier(identifier) {
+                            precompile.insert(symbol.id());
+                        }
+                    });
+                }
+
+                for symbol_id in precompile.into_iter() {
+                    let symbol = jit.compiler.symbols.get_by_id(symbol_id);
+
+                    // Skip every external symbol
+                    if symbol.external() {
+                        if !Compiler::is_callable_intrinsic(&symbol) {
+                            continue;
+                        }
+                    }
+
+                    // Skip every non-function symbol
+                    if symbol.ty() != SymbolType::Function {
+                        continue;
+                    }
+
+                    log::info!("Precompiling function {}", symbol.identifier());
+
+                    // Get request GFP entry
+                    let request = jit
+                        .gfp
+                        .get_mut()
+                        .get_mut(&symbol_id)
+                        .unwrap()
+                        .try_compiling::<FreestandingCallbacks>();
+
+                    let cap_compile = match request {
+                        Ok(cap_compile) => cap_compile,
+                        _ => panic!(),
+                    };
+
+                    // Run compiler passes
+                    let mut state = CompilerState::new();
+                    if let Err(error) = jit.compiler.run_passes(symbol.id(), &mut state) {
+                        panic!(
+                            "Unable to compile function \"{}\": {}",
+                            symbol.identifier(),
+                            error
+                        );
+                    };
+
+                    // Assemble function
+                    let buffer = match jit.assemble(state.assembly_function()) {
+                        Ok(addr) => addr,
+                        Err(error) => {
+                            panic!(
+                                "Unable to generate machine code for function \"{}\": {}",
+                                symbol.identifier(),
+                                error
+                            );
+                        }
+                    };
+
+                    jit.symbol_table
+                        .get_mut()
+                        .insert(symbol_id, buffer.get_start().into());
+
+                    if let Some(old_buffer) = jit
+                        .gfp
+                        .get_mut()
+                        .get_mut(&symbol_id)
+                        .unwrap()
+                        .finished_compiling(cap_compile, buffer)
+                    {
+                        jit.allocator.deallocate_executable_buffer(old_buffer);
+                    }
+                }
+            })
+        };
+
+        // Step 4: Create DOSS backround thread
+        FreestandingCallbacks::create_thread(FreestandingJIT::daemon);
+
+        // Step 5: Execute function
+        let symbol = JIT
+            .compiler
+            .symbols
+            .get_by_identifier(identifier)
+            .expect("Unable to find requested symbol");
+        let function: fn() = unsafe {
+            core::mem::transmute(
+                JIT.symbol_table
+                    .lock_shared()
+                    .get(&symbol.id())
+                    .unwrap()
+                    .as_ptr(),
+            )
+        };
+        function();
+    }
+}
+
+#[cfg(feature = "freestanding")]
+pub use freestanding::JIT;

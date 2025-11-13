@@ -78,7 +78,6 @@ impl StaticCall {
         Self {}
     }
 
-    #[cfg(feature = "std")]
     pub fn try_interpret(info: &StaticCallSource) -> Result<*const c_void, StaticCallError> {
         use crate::jit::jit::JIT;
 
@@ -103,7 +102,6 @@ impl StaticCall {
         Ok(value as _)
     }
 
-    #[cfg(feature = "std")]
     fn try_apply(&self, function: &mut Function) -> bool {
         let mut applicable = false;
 
@@ -498,7 +496,6 @@ impl Pass for StaticCallPass {
         let state = StaticCall::new();
         let mut function = compiler_state.take_assembly_function();
 
-        #[cfg(feature = "std")]
         // Try to apply optimisation
         if !state.try_apply(&mut function) {
             // Otherwise: instrument

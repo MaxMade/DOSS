@@ -199,6 +199,16 @@ impl PassManager {
         optimisable
     }
 
+    /// Cleanup volatile [`CompilerState`].
+    pub fn cleanup_state(
+        &self,
+        compiler_state: &mut CompilerState,
+    ) {
+        for pass in self.passes.iter() {
+            pass.cleanup_state(compiler_state);
+        }
+    }
+
     /// Try to compute dependency graph and run all register passes in topological order.
     pub fn run_passes(
         &self,
@@ -213,7 +223,6 @@ impl PassManager {
         for pass in self.passes.iter() {
             pass.cleanup_state(compiler_state);
         }
-        compiler_state.set_quiescence_required(false);
 
         let num_passes = self.passes.len();
         for i in 0..num_passes {
