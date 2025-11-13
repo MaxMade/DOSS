@@ -183,6 +183,11 @@ impl CompilerState {
         self.lowered_function.as_ref().unwrap()
     }
 
+    /// Try to get [`LirFunction`].
+    pub fn get_lowered_function(&self) -> &Option<LirFunction> {
+        &self.lowered_function
+    }
+
     /// Take [`LirFunction`].
     /// # Panics
     ///

@@ -21,13 +21,10 @@ use crate::passes::patching::Patching;
 use crate::passes::patching::Removal;
 use crate::passes::patching::Update;
 
-#[cfg(feature = "std")]
 use core::ffi::c_void;
 
-#[cfg(feature = "std")]
 use crate::lowered::call::StaticCallSource;
 
-#[cfg(feature = "std")]
 use crate::passes::transformations::static_call_asm::StaticCallError;
 
 struct StaticCall {
@@ -44,7 +41,7 @@ impl StaticCall {
     }
 
     #[cfg(feature = "std")]
-    pub fn try_interpret(&self, info: &StaticCallSource) -> Result<*const c_void, StaticCallError> {
+    pub fn try_interpret(info: &StaticCallSource) -> Result<*const c_void, StaticCallError> {
         use crate::jit::jit::JIT;
 
         let slice = match JIT.read(info.symbol()) {
@@ -90,7 +87,7 @@ impl StaticCall {
                     }
                 };
 
-                let result = match self.try_interpret(info) {
+                let result = match Self::try_interpret(info) {
                     Ok(result) => result,
                     Err(err) => {
                         log::trace!(
@@ -128,6 +125,7 @@ impl StaticCall {
         }
     }
 
+    #[cfg(feature = "std")]
     fn remove_stale_instructions(&mut self, function: &mut Function) {
         // Early out
         if self.updated_targets.is_empty() {
@@ -469,45 +467,47 @@ impl Pass for StaticCallPass {
         compiler: &Compiler,
         compiler_state: &Option<CompilerState>,
     ) -> bool {
-        if let Some(compiler_state) = compiler_state {
-            // Check if option is active
-            if !compiler_state.is_static_call_enabled() {
-                return false;
-            }
+        #[cfg(feature = "std")]
+        {
+            if let Some(compiler_state) = compiler_state {
+                // Check if option is active
+                if !compiler_state.is_static_call_enabled() {
+                    return false;
+                }
 
-            // Find function associated with target
-            let symbol = compiler.symbols.get_by_id(target);
+                // Find function associated with target
+                let symbol = compiler.symbols.get_by_id(target);
 
-            // Early Out: do not perform any analysis on external functions
-            if symbol.external() {
-                return false;
-            }
+                // Early Out: do not perform any analysis on external functions
+                if symbol.external() {
+                    return false;
+                }
 
-            if let Some(function) = compiler_state.get_lowered_function() {
-                for basic_block in function.basic_blocks() {
-                    for instruction in basic_block.instructions() {
-                        let call = match instruction {
-                            Instruction::Call(call) => call,
-                            _ => {
-                                // Nothing to do here!
-                                continue;
-                            }
-                        };
+                if let Some(function) = compiler_state.get_lowered_function() {
+                    for basic_block in function.basic_blocks() {
+                        for instruction in basic_block.instructions() {
+                            let call = match instruction {
+                                Instruction::Call(call) => call,
+                                _ => {
+                                    // Nothing to do here!
+                                    continue;
+                                }
+                            };
 
-                        let info = match call.get_static_call_info() {
-                            Some(info) => info,
-                            _ => {
-                                // Nothing to do here!
-                                continue;
-                            }
-                        };
+                            let info = match call.get_static_call_info() {
+                                Some(info) => info,
+                                _ => {
+                                    // Nothing to do here!
+                                    continue;
+                                }
+                            };
 
-                        // Found optimisation candidate
-                        #[cfg(feature = "std")]
-                        if let Ok(addr) = StaticCall::try_interpret(info) {
-                            log::debug!("Found static-call target: {} - {:p}", call, addr);
-                            return true;
-                        };
+                            // Found optimisation candidate
+                            if let Ok(addr) = StaticCall::try_interpret(info) {
+                                log::debug!("Found static-call target: {} - {:p}", call, addr);
+                                return true;
+                            };
+                        }
                     }
                 }
             }
