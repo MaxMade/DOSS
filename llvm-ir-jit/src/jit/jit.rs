@@ -934,6 +934,76 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
         });
     }
 
+    /// Compile [`Symbol`] from non-resource constrained enviroment
+    pub fn compile(&self, symbol: &Symbol) {
+        let blocked = CBs::mask_preemption(true);
+
+        // Get request GFP entry
+        let request = self.gfp.cs_exclusive(|gfp| {
+            let entry = gfp.get_mut(&symbol.id()).unwrap();
+            entry.try_compiling::<CBs>()
+        });
+        CBs::mask_preemption(blocked);
+
+        let cap_compile = match request {
+            Ok(cap_compile) => cap_compile,
+            _ => return,
+        };
+
+        log::info!(
+            "Compiling function \"{}\" (TID: {:#x})",
+            symbol.identifier(),
+            CBs::get_tid()
+        );
+
+        // Get (or create) compiler state from GFP
+        let blocked = CBs::mask_preemption(true);
+        let state = self.gfp.cs_exclusive(|gfp| {
+            let entry = gfp.get_mut(&symbol.id()).unwrap();
+            entry.take_compiler_state()
+        });
+        CBs::mask_preemption(blocked);
+        let mut state = state.unwrap_or(CompilerState::new());
+
+        // Run compiler passes
+        state.set_jit_enabled(true);
+        if let Err(error) = self.compiler.run_passes(symbol.id(), &mut state) {
+            panic!(
+                "Unable to compile function \"{}\": {}",
+                symbol.identifier(),
+                error
+            );
+        };
+
+        // Assemble function
+        let buffer = match self.assemble(state.assembly_function()) {
+            Ok(addr) => addr,
+            Err(error) => {
+                panic!(
+                    "Unable to generate machine code for function \"{}\": {}",
+                    symbol.identifier(),
+                    error
+                );
+            }
+        };
+
+        // Save analysis results
+        self.gfp.cs_exclusive(|gfp| {
+            let entry = gfp.get_mut(&symbol.id()).unwrap();
+            entry.set_compiler_state(state);
+        });
+
+        // Signal finished compilation
+        if let Some(old_buffer) = self.gfp.cs_exclusive(|gfp| {
+            let entry = gfp.get_mut(&symbol.id()).unwrap();
+            entry.finished_compiling(cap_compile, buffer)
+        }) {
+            Epoch::advance();
+            self.reclaim
+                .cs(|buffers| buffers.push_back((Epoch::current(), old_buffer)));
+        }
+    }
+
     /// Trigger recompilation of symbol
     pub fn recompile(&self, symbol: Symbol) {
         log::debug!("Re-compiling {} ({})", symbol, symbol.id());
@@ -1000,84 +1070,8 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
         // Process outstanding requests
         while let Some(symbol_id) = INTERPRETER_REQUESTS.pop() {
             let target = unsafe { SymbolID::from_raw(symbol_id) };
-
-            let blocked = CBs::mask_preemption(true);
-
             let symbol = JIT.compiler.symbols.get_by_id(target);
-
-            // Get request GFP entry
-            let request = JIT.gfp.cs_exclusive(|gfp| {
-                let entry = gfp.get_mut(&target).unwrap();
-                entry.try_compiling::<CBs>()
-            });
-            CBs::mask_preemption(blocked);
-
-            let cap_compile = match request {
-                Ok(cap_compile) => cap_compile,
-                _ => continue,
-            };
-
-            log::info!(
-                "Compiling requested function \"{}\" (TID: {:#x})",
-                symbol.identifier(),
-                CBs::get_tid()
-            );
-
-            // Get (or create) compiler state from GFP
-            let blocked = CBs::mask_preemption(true);
-            let state = JIT.gfp.cs_exclusive(|gfp| {
-                let entry = gfp.get_mut(&target).unwrap();
-                entry.take_compiler_state()
-            });
-            CBs::mask_preemption(blocked);
-            let mut state = state.unwrap_or(CompilerState::new());
-
-            // Run compiler passes
-            state.set_jit_enabled(true);
-            if let Err(error) = JIT.compiler.run_passes(target, &mut state) {
-                panic!(
-                    "Unable to compile function \"{}\": {}",
-                    symbol.identifier(),
-                    error
-                );
-            };
-
-            // Assemble function
-            let buffer = match JIT.assemble(state.assembly_function()) {
-                Ok(addr) => addr,
-                Err(error) => {
-                    panic!(
-                        "Unable to generate machine code for function \"{}\": {}",
-                        symbol.identifier(),
-                        error
-                    );
-                }
-            };
-
-            // Check if quiescence
-            let quiescence = state.is_quiescence_required();
-
-            // Save analysis results
-            JIT.gfp.cs_exclusive(|gfp| {
-                let entry = gfp.get_mut(&target).unwrap();
-                entry.set_compiler_state(state);
-            });
-
-            // Signal finished compilation
-            if let Some(old_buffer) = JIT.gfp.cs_exclusive(|gfp| {
-                let entry = gfp.get_mut(&target).unwrap();
-                entry.finished_compiling(cap_compile, buffer)
-            }) {
-                if quiescence {
-                    CBs::stop_the_world();
-                    JIT.allocator.deallocate_executable_buffer(old_buffer);
-                    CBs::resume_the_world();
-                } else {
-                    Epoch::advance();
-                    JIT.reclaim
-                        .cs(|buffers| buffers.push_back((Epoch::current(), old_buffer)));
-                }
-            }
+            JIT.compile(&symbol);
         }
     }
 
@@ -1221,9 +1215,6 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
             }
         };
 
-        // Check if quiescence
-        let quiescence = state.is_quiescence_required();
-
         // Save analysis results
         JIT.gfp.cs_exclusive(|gfp| {
             let entry = gfp.get_mut(&target).unwrap();
@@ -1235,15 +1226,9 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
             let entry = gfp.get_mut(&target).unwrap();
             entry.finished_compiling(cap_compile, buffer)
         }) {
-            if quiescence {
-                CBs::stop_the_world();
-                JIT.allocator.deallocate_executable_buffer(old_buffer);
-                CBs::resume_the_world();
-            } else {
-                Epoch::advance();
-                JIT.reclaim
-                    .cs(|buffers| buffers.push_back((Epoch::current(), old_buffer)));
-            }
+            Epoch::advance();
+            JIT.reclaim
+                .cs(|buffers| buffers.push_back((Epoch::current(), old_buffer)));
         }
 
         // Make speculative execution happy ;-
