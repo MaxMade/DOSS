@@ -125,40 +125,59 @@ impl StaticCall {
             let label_0 = CodeGenerationPass::allocate_label();
             let label_1 = CodeGenerationPass::allocate_label();
             let label_2 = CodeGenerationPass::allocate_label();
+            let label_3 = CodeGenerationPass::allocate_label();
 
             // 0:
-            //   mov    <offset>(%<reg>),%rax
-            //   cmp    <symbol>(%rip),%r10
-            //   cmp    %rax,%r10
-            //   je     2f
+            //   cmp %<reg>,$0
+            //   je 3f
             let mut basic_block_0 = BasicBlock::new();
 
             basic_block_0.append_instruction(Instruction::Label(label_0));
+
+            let cmp = Instruction::Cmp(Cmp::new(
+                Operand::Register(reg),
+                Operand::Immediate(Immediate::Immediate8(0)),
+            ));
+            basic_block_0.append_instruction(cmp);
+
+            let jmp = Instruction::Jmp(Jmp::new(Operand::Label(label_3), Some(Condition::E)));
+            basic_block_0.append_instruction(jmp);
+
+            function.insert_basic_block(1, basic_block_0);
+
+            // 1:
+            //   mov    <offset>(%<reg>),%rax
+            //   cmp    <symbol>(%rip),%r10
+            //   cmp    %rax,%r10
+            //   je     3f
+            let mut basic_block_1 = BasicBlock::new();
+
+            basic_block_1.append_instruction(Instruction::Label(label_1));
 
             let mov = Instruction::Mov(Mov::new(
                 Operand::Memory(Memory::base_displacement(8, reg, offset)),
                 Operand::Register(Register::RAX),
             ));
-            basic_block_0.append_instruction(mov);
+            basic_block_1.append_instruction(mov);
 
             let lea = Instruction::Lea(Lea::new(
                 Operand::Memory(Memory::tmp_symbol(arch::WORD_SIZE as _, symbol.clone())),
                 Operand::Register(Register::R10),
             ));
-            basic_block_0.append_instruction(lea);
+            basic_block_1.append_instruction(lea);
 
             let cmp = Instruction::Cmp(Cmp::new(
                 Operand::Register(Register::RAX),
                 Operand::Register(Register::R10),
             ));
-            basic_block_0.append_instruction(cmp);
+            basic_block_1.append_instruction(cmp);
 
-            let je = Instruction::Jmp(Jmp::new(Operand::Label(label_2), Some(Condition::E)));
-            basic_block_0.append_instruction(je);
+            let je = Instruction::Jmp(Jmp::new(Operand::Label(label_3), Some(Condition::E)));
+            basic_block_1.append_instruction(je);
 
-            function.insert_basic_block(1, basic_block_0);
+            function.insert_basic_block(2, basic_block_1);
 
-            // 1:
+            // 2:
             //   // Save registers...
             //   movabs __jit_deoptimize,%rax
             //   call   *%rax
@@ -167,21 +186,21 @@ impl StaticCall {
             //   mov    %rbp,%rsp
             //   pop    %rbp
             //   jmp    <function>(%rip)
-            let mut basic_block_1 = BasicBlock::new();
+            let mut basic_block_2 = BasicBlock::new();
 
-            basic_block_1.append_instruction(Instruction::Label(label_1));
+            basic_block_2.append_instruction(Instruction::Label(label_2));
 
             let sub = Instruction::Sub(Sub::new(
                 Operand::Immediate(Immediate::Immediate8(0x30)),
                 Operand::Register(Register::RSP),
             ));
-            basic_block_1.append_instruction(sub);
+            basic_block_2.append_instruction(sub);
 
             let mov = Instruction::Mov(Mov::new(
                 Operand::Register(Register::RDI),
                 Operand::Memory(Memory::base(arch::WORD_SIZE as _, Register::RSP)),
             ));
-            basic_block_1.append_instruction(mov);
+            basic_block_2.append_instruction(mov);
 
             let mov = Instruction::Mov(Mov::new(
                 Operand::Register(Register::RSI),
@@ -191,7 +210,7 @@ impl StaticCall {
                     Immediate::Immediate8(1 * arch::WORD_SIZE as i8),
                 )),
             ));
-            basic_block_1.append_instruction(mov);
+            basic_block_2.append_instruction(mov);
 
             let mov = Instruction::Mov(Mov::new(
                 Operand::Register(Register::RDX),
@@ -201,7 +220,7 @@ impl StaticCall {
                     Immediate::Immediate8(2 * arch::WORD_SIZE as i8),
                 )),
             ));
-            basic_block_1.append_instruction(mov);
+            basic_block_2.append_instruction(mov);
 
             let mov = Instruction::Mov(Mov::new(
                 Operand::Register(Register::RCX),
@@ -211,7 +230,7 @@ impl StaticCall {
                     Immediate::Immediate8(3 * arch::WORD_SIZE as i8),
                 )),
             ));
-            basic_block_1.append_instruction(mov);
+            basic_block_2.append_instruction(mov);
 
             let mov = Instruction::Mov(Mov::new(
                 Operand::Register(Register::R8),
@@ -221,7 +240,7 @@ impl StaticCall {
                     Immediate::Immediate8(4 * arch::WORD_SIZE as i8),
                 )),
             ));
-            basic_block_1.append_instruction(mov);
+            basic_block_2.append_instruction(mov);
 
             let mov = Instruction::Mov(Mov::new(
                 Operand::Register(Register::R9),
@@ -231,23 +250,23 @@ impl StaticCall {
                     Immediate::Immediate8(5 * arch::WORD_SIZE as i8),
                 )),
             ));
-            basic_block_1.append_instruction(mov);
+            basic_block_2.append_instruction(mov);
 
             let jit_deoptimize = JIT.symbol_by_identifier("__jit_deoptimize").unwrap();
             let mov = Instruction::Mov(Mov::new(
                 Operand::Symbol(jit_deoptimize),
                 Operand::Register(Register::RAX),
             ));
-            basic_block_1.append_instruction(mov);
+            basic_block_2.append_instruction(mov);
 
             let call = Instruction::Call(Call::new(Operand::Register(Register::RAX)));
-            basic_block_1.append_instruction(call);
+            basic_block_2.append_instruction(call);
 
             let mov = Instruction::Mov(Mov::new(
                 Operand::Memory(Memory::base(arch::WORD_SIZE as _, Register::RSP)),
                 Operand::Register(Register::RDI),
             ));
-            basic_block_1.append_instruction(mov);
+            basic_block_2.append_instruction(mov);
 
             let mov = Instruction::Mov(Mov::new(
                 Operand::Memory(Memory::base_displacement(
@@ -257,7 +276,7 @@ impl StaticCall {
                 )),
                 Operand::Register(Register::RSI),
             ));
-            basic_block_1.append_instruction(mov);
+            basic_block_2.append_instruction(mov);
 
             let mov = Instruction::Mov(Mov::new(
                 Operand::Memory(Memory::base_displacement(
@@ -267,7 +286,7 @@ impl StaticCall {
                 )),
                 Operand::Register(Register::RDX),
             ));
-            basic_block_1.append_instruction(mov);
+            basic_block_2.append_instruction(mov);
 
             let mov = Instruction::Mov(Mov::new(
                 Operand::Memory(Memory::base_displacement(
@@ -277,7 +296,7 @@ impl StaticCall {
                 )),
                 Operand::Register(Register::RCX),
             ));
-            basic_block_1.append_instruction(mov);
+            basic_block_2.append_instruction(mov);
 
             let mov = Instruction::Mov(Mov::new(
                 Operand::Memory(Memory::base_displacement(
@@ -287,7 +306,7 @@ impl StaticCall {
                 )),
                 Operand::Register(Register::R8),
             ));
-            basic_block_1.append_instruction(mov);
+            basic_block_2.append_instruction(mov);
 
             let mov = Instruction::Mov(Mov::new(
                 Operand::Memory(Memory::base_displacement(
@@ -297,32 +316,34 @@ impl StaticCall {
                 )),
                 Operand::Register(Register::R9),
             ));
-            basic_block_1.append_instruction(mov);
+            basic_block_2.append_instruction(mov);
 
             let add = Instruction::Add(Add::new(
                 Operand::Immediate(Immediate::Immediate8(0x30)),
                 Operand::Register(Register::RSP),
             ));
-            basic_block_1.append_instruction(add);
+            basic_block_2.append_instruction(add);
 
             let mov = Instruction::Mov(Mov::new(
                 Operand::Register(Register::RBP),
                 Operand::Register(Register::RSP),
             ));
-            basic_block_1.append_instruction(mov);
+            basic_block_2.append_instruction(mov);
 
             let pop = Instruction::Pop(Pop::new(Operand::Register(Register::RBP)));
-            basic_block_1.append_instruction(pop);
+            basic_block_2.append_instruction(pop);
 
             let jmp = Instruction::Jmp(Jmp::new(Operand::Symbol(function.symbol()), None));
-            basic_block_1.append_instruction(jmp);
-
-            // 2:
-            let mut basic_block_2 = BasicBlock::new();
-
-            basic_block_2.append_instruction(Instruction::Label(label_2));
+            basic_block_2.append_instruction(jmp);
 
             function.insert_basic_block(3, basic_block_2);
+
+            // 3:
+            let mut basic_block_3 = BasicBlock::new();
+
+            basic_block_3.append_instruction(Instruction::Label(label_3));
+
+            function.insert_basic_block(4, basic_block_3);
         }
 
         applied
@@ -362,95 +383,114 @@ impl StaticCall {
             let label_2 = CodeGenerationPass::allocate_label();
             let label_3 = CodeGenerationPass::allocate_label();
             let label_4 = CodeGenerationPass::allocate_label();
+            let label_5 = CodeGenerationPass::allocate_label();
 
             // 0:
-            //   mov    <offset>(%<reg>),%rax
-            //   lea    <symbol>(%rip),%r10
-            //   cmpq   $0x0,(%rax)
-            //   jne    2f
+            // cmp %reg,$0
+            // je 5f
             let mut basic_block_0 = BasicBlock::new();
 
             basic_block_0.append_instruction(Instruction::Label(label_0));
+
+            let cmp = Instruction::Cmp(Cmp::new(
+                Operand::Register(reg),
+                Operand::Immediate(Immediate::Immediate8(0)),
+            ));
+            basic_block_0.append_instruction(cmp);
+
+            let jmp = Instruction::Jmp(Jmp::new(Operand::Label(label_5), Some(Condition::E)));
+            basic_block_0.append_instruction(jmp);
+
+            function.insert_basic_block(1, basic_block_0);
+
+            // 1:
+            //   mov    <offset>(%<reg>),%rax
+            //   lea    <symbol>(%rip),%r10
+            //   cmpq   $0x0,(%rax)
+            //   jne    3f
+            let mut basic_block_1 = BasicBlock::new();
+
+            basic_block_1.append_instruction(Instruction::Label(label_1));
 
             let mov = Instruction::Mov(Mov::new(
                 Operand::Memory(Memory::base_displacement(8, reg, offset)),
                 Operand::Register(Register::RAX),
             ));
-            basic_block_0.append_instruction(mov);
+            basic_block_1.append_instruction(mov);
 
             let lea = Instruction::Lea(Lea::new(
                 Operand::Memory(Memory::tmp_symbol(arch::WORD_SIZE as _, symbol.clone())),
                 Operand::Register(Register::R10),
             ));
-            basic_block_0.append_instruction(lea);
+            basic_block_1.append_instruction(lea);
 
             let cmp = Instruction::Cmp(Cmp::new(
                 Operand::Memory(Memory::base(arch::WORD_SIZE as _, Register::R10)),
                 Operand::Immediate(Immediate::Immediate64(0)),
             ));
-            basic_block_0.append_instruction(cmp);
+            basic_block_1.append_instruction(cmp);
 
-            let jne = Instruction::Jmp(Jmp::new(Operand::Label(label_2), Some(Condition::NE)));
-            basic_block_0.append_instruction(jne);
+            let jne = Instruction::Jmp(Jmp::new(Operand::Label(label_3), Some(Condition::NE)));
+            basic_block_1.append_instruction(jne);
 
-            function.insert_basic_block(1, basic_block_0);
+            function.insert_basic_block(2, basic_block_1);
 
-            // 1:
+            // 2:
             //   mov    %rax,(%r10)
-            //   jmp    4f
-            let mut basic_block_1 = BasicBlock::new();
+            //   jmp    5f
+            let mut basic_block_2 = BasicBlock::new();
 
-            basic_block_1.append_instruction(Instruction::Label(label_1));
+            basic_block_2.append_instruction(Instruction::Label(label_2));
 
             let lea = Instruction::Mov(Mov::new(
                 Operand::Register(Register::RAX),
                 Operand::Memory(Memory::base(arch::WORD_SIZE as _, Register::R10)),
             ));
-            basic_block_1.append_instruction(lea);
+            basic_block_2.append_instruction(lea);
 
-            let jmp = Instruction::Jmp(Jmp::new(Operand::Label(label_4), None));
-            basic_block_1.append_instruction(jmp);
-
-            function.insert_basic_block(2, basic_block_1);
-
-            // 2:
-            //   cmp    %rax,(%r10)
-            //   je     4f
-            let mut basic_block_2 = BasicBlock::new();
-
-            basic_block_2.append_instruction(Instruction::Label(label_2));
-
-            let cmp = Instruction::Cmp(Cmp::new(
-                Operand::Memory(Memory::base(arch::WORD_SIZE as _, Register::R10)),
-                Operand::Register(Register::RAX),
-            ));
-            basic_block_2.append_instruction(cmp);
-
-            let jmp = Instruction::Jmp(Jmp::new(Operand::Label(label_4), Some(Condition::E)));
+            let jmp = Instruction::Jmp(Jmp::new(Operand::Label(label_5), None));
             basic_block_2.append_instruction(jmp);
 
             function.insert_basic_block(3, basic_block_2);
 
             // 3:
-            //   movq   $-1,(%r10)
+            //   cmp    %rax,(%r10)
+            //   je     5f
             let mut basic_block_3 = BasicBlock::new();
 
             basic_block_3.append_instruction(Instruction::Label(label_3));
+
+            let cmp = Instruction::Cmp(Cmp::new(
+                Operand::Memory(Memory::base(arch::WORD_SIZE as _, Register::R10)),
+                Operand::Register(Register::RAX),
+            ));
+            basic_block_3.append_instruction(cmp);
+
+            let jmp = Instruction::Jmp(Jmp::new(Operand::Label(label_5), Some(Condition::E)));
+            basic_block_3.append_instruction(jmp);
+
+            function.insert_basic_block(4, basic_block_3);
+
+            // 4:
+            //   movq   $-1,(%r10)
+            let mut basic_block_4 = BasicBlock::new();
+
+            basic_block_4.append_instruction(Instruction::Label(label_4));
 
             let mov = Instruction::Mov(Mov::new(
                 Operand::Immediate(Immediate::Immediate64(-1)),
                 Operand::Memory(Memory::base(arch::WORD_SIZE as _, Register::R10)),
             ));
-            basic_block_3.append_instruction(mov);
-
-            function.insert_basic_block(4, basic_block_3);
-
-            // 4:
-            let mut basic_block_4 = BasicBlock::new();
-
-            basic_block_4.append_instruction(Instruction::Label(label_4));
+            basic_block_4.append_instruction(mov);
 
             function.insert_basic_block(5, basic_block_4);
+
+            // 5:
+            let mut basic_block_5 = BasicBlock::new();
+
+            basic_block_5.append_instruction(Instruction::Label(label_5));
+
+            function.insert_basic_block(6, basic_block_5);
         }
     }
 }
