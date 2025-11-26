@@ -1461,10 +1461,17 @@ pub extern "C" fn __jit_optimize_helper(ip: *const c_void) {
 #[cfg(feature = "std")]
 /// Helper to trigger recompilation to deoptimize calling function
 #[unsafe(no_mangle)]
-pub extern "C" fn __jit_deoptimize_helper(ip: *const c_void) {
+pub extern "C" fn __jit_deoptimize_helper(ip: *const c_void) -> *const c_void {
+    let symbol = match JIT.symbol_by_ip(ip) {
+        Some(symbol) => symbol,
+        None => {
+            panic!("Unable to deoptimize unknown symbol at {:p}", ip);
+        }
+    };
+
     todo!(
-        "Implement recompilation for de-optimisation target function at {:p}",
-        ip
+        "Implement recompilation for de-optimisation target function at {}",
+        symbol
     );
 }
 
