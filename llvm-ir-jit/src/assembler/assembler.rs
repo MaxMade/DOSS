@@ -68,6 +68,7 @@ use crate::assembly::shift::SAR;
 use crate::assembly::shift::SHL;
 use crate::assembly::shift::SHR;
 use crate::assembly::sub::Sub;
+use crate::assembly::test::Test;
 use crate::assembly::xadd::XAdd;
 use crate::assembly::xchg::XChg;
 use crate::assembly::xor::Xor;
@@ -138,6 +139,7 @@ impl Assembler {
                     Instruction::And(and) => Self::assemble_and(state, function, and),
                     Instruction::Call(call) => Self::assemble_call(state, function, call),
                     Instruction::Cmp(cmp) => Self::assemble_cmp(state, function, cmp),
+                    Instruction::Test(test) => Self::assemble_test(state, function, test),
                     Instruction::CWD(cwd) => Self::assemble_cwd(state, function, cwd),
                     Instruction::CDQ(cdq) => Self::assemble_cdq(state, function, cdq),
                     Instruction::CQO(cqo) => Self::assemble_cqo(state, function, cqo),
@@ -1315,6 +1317,21 @@ impl Assembler {
         let request = ZydisEncoderRequest::new64(ZydisMnemonic::BSR)
             .add_operand(dst)
             .add_operand(src)
+            .encode()
+            .unwrap();
+        state.buffer_add(&request[..]);
+    }
+
+    fn assemble_test(state: &mut State, _: &Function, instruction: &Test) {
+        let src = instruction.get_left_src();
+        let src = Self::assemble_operand(state, src);
+
+        let dst = instruction.get_right_src();
+        let dst = Self::assemble_operand(state, dst);
+
+        let request = ZydisEncoderRequest::new64(ZydisMnemonic::TEST)
+            .add_operand(src)
+            .add_operand(dst)
             .encode()
             .unwrap();
         state.buffer_add(&request[..]);
