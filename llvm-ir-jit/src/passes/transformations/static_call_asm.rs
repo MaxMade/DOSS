@@ -6,9 +6,9 @@ use core::fmt::Display;
 use alloc::collections::btree_set::BTreeSet;
 
 use crate::arch::arch;
-use crate::assembly::add::Add;
 use crate::assembly::basic_block::BasicBlock;
 use crate::assembly::call::Call;
+use crate::assembly::cmov::CMov;
 use crate::assembly::cmp::Cmp;
 use crate::assembly::condition::Condition;
 use crate::assembly::function::Function;
@@ -20,8 +20,7 @@ use crate::assembly::operand::Immediate;
 use crate::assembly::operand::Memory;
 use crate::assembly::operand::Operand;
 use crate::assembly::operand::Register;
-use crate::assembly::pop::Pop;
-use crate::assembly::sub::Sub;
+use crate::assembly::test::Test;
 use crate::compiler::compiler::Compiler;
 use crate::compiler::compiler::CompilerState;
 use crate::compiler::symbol::SymbolID;
@@ -118,232 +117,97 @@ impl StaticCall {
         for check in checks {
             applied = true;
 
+            // Process check
             let reg = *check.paramter();
             let offset = Immediate::smallest_imm(check.base_offset() as _);
             let symbol = check.symbol();
 
+            // Sanity checks
+            let slice = match JIT.read(symbol) {
+                Some(slice) => slice,
+                None => {
+                    // Something went wrong...
+                    continue;
+                }
+            };
+
+            let expected: u64 = match slice.try_into() {
+                Ok(value) => u64::from_ne_bytes(value),
+                Err(_) => {
+                    // Something went wrong...
+                    continue;
+                }
+            };
+
+            if expected == StaticCallError::NoResult as _ {
+                // Something went wrong...
+                continue;
+            }
+
+            if expected == StaticCallError::ConflictingResults as _ {
+                // Something went wrong...
+                continue;
+            }
+
             let label_0 = CodeGenerationPass::allocate_label();
             let label_1 = CodeGenerationPass::allocate_label();
-            let label_2 = CodeGenerationPass::allocate_label();
-            let label_3 = CodeGenerationPass::allocate_label();
 
             // 0:
-            //   cmp %<reg>,$0
-            //   je 3f
+            //   mov $<expected>, %r10
+            //   test %<reg>, %<reg>
+            //   cmovnz <offset>(%<reg>), %r10
+            //   cmp %r10d, $<expected>
+            //   je 1f
+            //   movabs __jit_deoptimize,%rax
+            //   call   *%rax
             let mut basic_block_0 = BasicBlock::new();
 
             basic_block_0.append_instruction(Instruction::Label(label_0));
 
-            let cmp = Instruction::Cmp(Cmp::new(
+            basic_block_0.append_instruction(Instruction::Mov(Mov::new(
+                Operand::Immediate(Immediate::Immediate32(expected as _)),
+                Operand::Register(Register::R10),
+            )));
+
+            basic_block_0.append_instruction(Instruction::Test(Test::new(
                 Operand::Register(reg),
-                Operand::Immediate(Immediate::Immediate8(0)),
-            ));
-            basic_block_0.append_instruction(cmp);
+                Operand::Register(reg),
+            )));
 
-            let jmp = Instruction::Jmp(Jmp::new(Operand::Label(label_3), Some(Condition::E)));
-            basic_block_0.append_instruction(jmp);
+            basic_block_0.append_instruction(Instruction::CMov(CMov::new(
+                Operand::Memory(Memory::base_displacement(arch::WORD_SIZE, reg, offset)),
+                Operand::Register(Register::R10),
+                Condition::NZ,
+            )));
 
-            function.insert_basic_block(1, basic_block_0);
+            basic_block_0.append_instruction(Instruction::Cmp(Cmp::new(
+                Operand::Register(Register::R10D),
+                Operand::Immediate(Immediate::Immediate32(expected as _)),
+            )));
+
+            basic_block_0.append_instruction(Instruction::Jmp(Jmp::new(
+                Operand::Label(label_1),
+                Some(Condition::E),
+            )));
+
+            let jit_deoptimize = JIT.symbol_by_identifier("__jit_deoptimize").unwrap();
+            basic_block_0.append_instruction(Instruction::Mov(Mov::new(
+                Operand::Symbol(jit_deoptimize),
+                Operand::Register(Register::RAX),
+            )));
+
+            basic_block_0.append_instruction(Instruction::Call(Call::new(Operand::Register(
+                Register::RAX,
+            ))));
+
+            function.insert_basic_block(0, basic_block_0);
 
             // 1:
-            //   mov    <offset>(%<reg>),%rax
-            //   cmp    <symbol>(%rip),%r10
-            //   cmp    %rax,%r10
-            //   je     3f
             let mut basic_block_1 = BasicBlock::new();
 
             basic_block_1.append_instruction(Instruction::Label(label_1));
 
-            let mov = Instruction::Mov(Mov::new(
-                Operand::Memory(Memory::base_displacement(8, reg, offset)),
-                Operand::Register(Register::RAX),
-            ));
-            basic_block_1.append_instruction(mov);
-
-            let lea = Instruction::Lea(Lea::new(
-                Operand::Memory(Memory::tmp_symbol(arch::WORD_SIZE as _, symbol.clone())),
-                Operand::Register(Register::R10),
-            ));
-            basic_block_1.append_instruction(lea);
-
-            let cmp = Instruction::Cmp(Cmp::new(
-                Operand::Register(Register::RAX),
-                Operand::Register(Register::R10),
-            ));
-            basic_block_1.append_instruction(cmp);
-
-            let je = Instruction::Jmp(Jmp::new(Operand::Label(label_3), Some(Condition::E)));
-            basic_block_1.append_instruction(je);
-
-            function.insert_basic_block(2, basic_block_1);
-
-            // 2:
-            //   // Save registers...
-            //   movabs __jit_deoptimize,%rax
-            //   call   *%rax
-            //   // Restore registers
-            //
-            //   mov    %rbp,%rsp
-            //   pop    %rbp
-            //   jmp    <function>(%rip)
-            let mut basic_block_2 = BasicBlock::new();
-
-            basic_block_2.append_instruction(Instruction::Label(label_2));
-
-            let sub = Instruction::Sub(Sub::new(
-                Operand::Immediate(Immediate::Immediate8(0x30)),
-                Operand::Register(Register::RSP),
-            ));
-            basic_block_2.append_instruction(sub);
-
-            let mov = Instruction::Mov(Mov::new(
-                Operand::Register(Register::RDI),
-                Operand::Memory(Memory::base(arch::WORD_SIZE as _, Register::RSP)),
-            ));
-            basic_block_2.append_instruction(mov);
-
-            let mov = Instruction::Mov(Mov::new(
-                Operand::Register(Register::RSI),
-                Operand::Memory(Memory::base_displacement(
-                    arch::WORD_SIZE as _,
-                    Register::RSP,
-                    Immediate::Immediate8(1 * arch::WORD_SIZE as i8),
-                )),
-            ));
-            basic_block_2.append_instruction(mov);
-
-            let mov = Instruction::Mov(Mov::new(
-                Operand::Register(Register::RDX),
-                Operand::Memory(Memory::base_displacement(
-                    arch::WORD_SIZE as _,
-                    Register::RSP,
-                    Immediate::Immediate8(2 * arch::WORD_SIZE as i8),
-                )),
-            ));
-            basic_block_2.append_instruction(mov);
-
-            let mov = Instruction::Mov(Mov::new(
-                Operand::Register(Register::RCX),
-                Operand::Memory(Memory::base_displacement(
-                    arch::WORD_SIZE as _,
-                    Register::RSP,
-                    Immediate::Immediate8(3 * arch::WORD_SIZE as i8),
-                )),
-            ));
-            basic_block_2.append_instruction(mov);
-
-            let mov = Instruction::Mov(Mov::new(
-                Operand::Register(Register::R8),
-                Operand::Memory(Memory::base_displacement(
-                    arch::WORD_SIZE as _,
-                    Register::RSP,
-                    Immediate::Immediate8(4 * arch::WORD_SIZE as i8),
-                )),
-            ));
-            basic_block_2.append_instruction(mov);
-
-            let mov = Instruction::Mov(Mov::new(
-                Operand::Register(Register::R9),
-                Operand::Memory(Memory::base_displacement(
-                    arch::WORD_SIZE as _,
-                    Register::RSP,
-                    Immediate::Immediate8(5 * arch::WORD_SIZE as i8),
-                )),
-            ));
-            basic_block_2.append_instruction(mov);
-
-            let jit_deoptimize = JIT.symbol_by_identifier("__jit_deoptimize").unwrap();
-            let mov = Instruction::Mov(Mov::new(
-                Operand::Symbol(jit_deoptimize),
-                Operand::Register(Register::RAX),
-            ));
-            basic_block_2.append_instruction(mov);
-
-            let call = Instruction::Call(Call::new(Operand::Register(Register::RAX)));
-            basic_block_2.append_instruction(call);
-
-            let mov = Instruction::Mov(Mov::new(
-                Operand::Memory(Memory::base(arch::WORD_SIZE as _, Register::RSP)),
-                Operand::Register(Register::RDI),
-            ));
-            basic_block_2.append_instruction(mov);
-
-            let mov = Instruction::Mov(Mov::new(
-                Operand::Memory(Memory::base_displacement(
-                    arch::WORD_SIZE as _,
-                    Register::RSP,
-                    Immediate::Immediate8(1 * arch::WORD_SIZE as i8),
-                )),
-                Operand::Register(Register::RSI),
-            ));
-            basic_block_2.append_instruction(mov);
-
-            let mov = Instruction::Mov(Mov::new(
-                Operand::Memory(Memory::base_displacement(
-                    arch::WORD_SIZE as _,
-                    Register::RSP,
-                    Immediate::Immediate8(2 * arch::WORD_SIZE as i8),
-                )),
-                Operand::Register(Register::RDX),
-            ));
-            basic_block_2.append_instruction(mov);
-
-            let mov = Instruction::Mov(Mov::new(
-                Operand::Memory(Memory::base_displacement(
-                    arch::WORD_SIZE as _,
-                    Register::RSP,
-                    Immediate::Immediate8(3 * arch::WORD_SIZE as i8),
-                )),
-                Operand::Register(Register::RCX),
-            ));
-            basic_block_2.append_instruction(mov);
-
-            let mov = Instruction::Mov(Mov::new(
-                Operand::Memory(Memory::base_displacement(
-                    arch::WORD_SIZE as _,
-                    Register::RSP,
-                    Immediate::Immediate8(4 * arch::WORD_SIZE as i8),
-                )),
-                Operand::Register(Register::R8),
-            ));
-            basic_block_2.append_instruction(mov);
-
-            let mov = Instruction::Mov(Mov::new(
-                Operand::Memory(Memory::base_displacement(
-                    arch::WORD_SIZE as _,
-                    Register::RSP,
-                    Immediate::Immediate8(5 * arch::WORD_SIZE as i8),
-                )),
-                Operand::Register(Register::R9),
-            ));
-            basic_block_2.append_instruction(mov);
-
-            let add = Instruction::Add(Add::new(
-                Operand::Immediate(Immediate::Immediate8(0x30)),
-                Operand::Register(Register::RSP),
-            ));
-            basic_block_2.append_instruction(add);
-
-            let mov = Instruction::Mov(Mov::new(
-                Operand::Register(Register::RBP),
-                Operand::Register(Register::RSP),
-            ));
-            basic_block_2.append_instruction(mov);
-
-            let pop = Instruction::Pop(Pop::new(Operand::Register(Register::RBP)));
-            basic_block_2.append_instruction(pop);
-
-            let jmp = Instruction::Jmp(Jmp::new(Operand::Symbol(function.symbol()), None));
-            basic_block_2.append_instruction(jmp);
-
-            function.insert_basic_block(3, basic_block_2);
-
-            // 3:
-            let mut basic_block_3 = BasicBlock::new();
-
-            basic_block_3.append_instruction(Instruction::Label(label_3));
-
-            function.insert_basic_block(4, basic_block_3);
+            function.insert_basic_block(1, basic_block_1);
         }
 
         applied
