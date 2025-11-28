@@ -25,8 +25,7 @@ fn __jit(
     version: Version,
     args: &[&'static str],
     exit_value: i32,
-    interpreter_only: bool,
-    static_call: bool,
+    config: &CompilerConfiguration,
 ) {
     // Prepare (optional) logging
     common::init();
@@ -63,10 +62,7 @@ fn __jit(
     // Run JIT
     let mut args: Vec<&str> = Vec::from(args);
     args.insert(0, "test");
-    let mut compiler_config = CompilerConfiguration::default();
-    compiler_config.interpreter_only = interpreter_only;
-    compiler_config.static_call = static_call;
-    let result = jit::userspace::execute(bitcode, &args[..], &compiler_config);
+    let result = jit::userspace::execute(bitcode, &args[..], config);
     match result {
         Ok(code) => assert_eq!(code as u8, exit_value as u8),
         Err(error) => panic!("Unable to execute JIT: {}", error),
@@ -97,7 +93,7 @@ fn __jit(
 }
 
 macro_rules! jit {
-    ($fn_name:ident, $test_name:expr, $version:expr, $args:expr, $exit_value:expr, $interpreter_only:expr, $static_call:expr) => {
+    ($fn_name:ident, $test_name:expr, $version:expr, $args:expr, $exit_value:expr, $compiler_config:expr) => {
         #[test]
         fn $fn_name() {
             __jit(
@@ -106,12 +102,17 @@ macro_rules! jit {
                 $version,
                 $args,
                 $exit_value,
-                $interpreter_only,
-                $static_call,
+                $compiler_config,
             );
         }
     };
 }
+
+const COMPILER_CONFIG_DEFAULT: CompilerConfiguration = CompilerConfiguration {
+    spectrev1_mitigation: false,
+    static_call: false,
+    interpreter_only: false,
+};
 
 jit!(
     main_return_42,
@@ -119,8 +120,7 @@ jit!(
     Version::Default,
     &[],
     42,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -129,8 +129,7 @@ jit!(
     Version::Debug,
     &[],
     42,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -139,8 +138,7 @@ jit!(
     Version::Optimized,
     &[],
     42,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -149,8 +147,7 @@ jit!(
     Version::Default,
     &[],
     8,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -159,8 +156,7 @@ jit!(
     Version::Debug,
     &[],
     8,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -169,8 +165,7 @@ jit!(
     Version::Optimized,
     &[],
     8,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -179,8 +174,7 @@ jit!(
     Version::Default,
     &[],
     1,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -189,8 +183,7 @@ jit!(
     Version::Debug,
     &[],
     1,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -199,8 +192,7 @@ jit!(
     Version::Optimized,
     &[],
     1,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -209,8 +201,7 @@ jit!(
     Version::Default,
     &["foo"],
     2,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -219,8 +210,7 @@ jit!(
     Version::Debug,
     &["foo"],
     2,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -229,8 +219,7 @@ jit!(
     Version::Optimized,
     &["foo"],
     2,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -239,8 +228,7 @@ jit!(
     Version::Default,
     &["foo", "bar"],
     2,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -249,8 +237,7 @@ jit!(
     Version::Debug,
     &["foo", "bar"],
     2,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -259,8 +246,7 @@ jit!(
     Version::Optimized,
     &["foo", "bar"],
     2,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -269,8 +255,7 @@ jit!(
     Version::Default,
     &[],
     42,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -279,8 +264,7 @@ jit!(
     Version::Debug,
     &[],
     42,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -289,8 +273,7 @@ jit!(
     Version::Optimized,
     &[],
     42,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -299,8 +282,7 @@ jit!(
     Version::Default,
     &["foo"],
     64,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -309,8 +291,7 @@ jit!(
     Version::Debug,
     &["foo"],
     64,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -319,8 +300,7 @@ jit!(
     Version::Optimized,
     &["foo"],
     64,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -329,8 +309,7 @@ jit!(
     Version::Default,
     &[],
     3,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -339,8 +318,7 @@ jit!(
     Version::Debug,
     &[],
     3,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -349,8 +327,7 @@ jit!(
     Version::Optimized,
     &[],
     3,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -359,8 +336,7 @@ jit!(
     Version::Default,
     &[],
     1,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -369,8 +345,7 @@ jit!(
     Version::Debug,
     &[],
     1,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -379,8 +354,7 @@ jit!(
     Version::Optimized,
     &[],
     1,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -389,8 +363,7 @@ jit!(
     Version::Default,
     &["foo", "bar"],
     3,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -399,8 +372,7 @@ jit!(
     Version::Debug,
     &["foo", "bar"],
     3,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -409,8 +381,7 @@ jit!(
     Version::Optimized,
     &["foo", "bar"],
     3,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -419,8 +390,7 @@ jit!(
     Version::Default,
     &["foo", "bar"],
     6,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -429,8 +399,7 @@ jit!(
     Version::Debug,
     &["foo", "bar"],
     6,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -439,8 +408,7 @@ jit!(
     Version::Optimized,
     &["foo", "bar"],
     6,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -449,8 +417,7 @@ jit!(
     Version::Default,
     &["foo", "bar"],
     78,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -459,8 +426,7 @@ jit!(
     Version::Debug,
     &["foo", "bar"],
     78,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -469,8 +435,7 @@ jit!(
     Version::Optimized,
     &["foo", "bar"],
     78,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -479,8 +444,7 @@ jit!(
     Version::Default,
     &["foo", "bar"],
     189,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -489,8 +453,7 @@ jit!(
     Version::Debug,
     &["foo", "bar"],
     189,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -499,8 +462,7 @@ jit!(
     Version::Optimized,
     &["foo", "bar"],
     189,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -509,8 +471,7 @@ jit!(
     Version::Default,
     &["foo"],
     11,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -519,8 +480,7 @@ jit!(
     Version::Debug,
     &["foo"],
     11,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -529,8 +489,7 @@ jit!(
     Version::Optimized,
     &["foo"],
     11,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -539,8 +498,7 @@ jit!(
     Version::Default,
     &["foo"],
     11,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -549,8 +507,7 @@ jit!(
     Version::Debug,
     &["foo"],
     11,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -559,8 +516,7 @@ jit!(
     Version::Optimized,
     &["foo"],
     11,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -569,8 +525,7 @@ jit!(
     Version::Default,
     &["foo"],
     3,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -579,8 +534,7 @@ jit!(
     Version::Debug,
     &["foo"],
     3,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -589,8 +543,7 @@ jit!(
     Version::Optimized,
     &["foo"],
     3,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -599,8 +552,7 @@ jit!(
     Version::Default,
     &["foo"],
     74,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -609,8 +561,7 @@ jit!(
     Version::Debug,
     &["foo"],
     74,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -619,8 +570,7 @@ jit!(
     Version::Optimized,
     &["foo"],
     74,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -629,8 +579,7 @@ jit!(
     Version::Default,
     &["foo"],
     0xc2,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -639,8 +588,7 @@ jit!(
     Version::Debug,
     &["foo"],
     0xc2,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -649,8 +597,7 @@ jit!(
     Version::Optimized,
     &["foo"],
     0xc2,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -659,8 +606,7 @@ jit!(
     Version::Default,
     &["foo"],
     55,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -669,8 +615,7 @@ jit!(
     Version::Debug,
     &["foo"],
     55,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -679,8 +624,7 @@ jit!(
     Version::Optimized,
     &["foo"],
     55,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -689,8 +633,7 @@ jit!(
     Version::Default,
     &["foo"],
     42,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -699,8 +642,7 @@ jit!(
     Version::Debug,
     &["foo"],
     42,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -709,8 +651,7 @@ jit!(
     Version::Optimized,
     &["foo"],
     42,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -719,8 +660,7 @@ jit!(
     Version::Default,
     &["foo"],
     3,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -729,8 +669,7 @@ jit!(
     Version::Debug,
     &["foo"],
     3,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -739,8 +678,7 @@ jit!(
     Version::Optimized,
     &["foo"],
     3,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -749,8 +687,7 @@ jit!(
     Version::Default,
     &["foo"],
     6,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -759,8 +696,7 @@ jit!(
     Version::Debug,
     &["foo"],
     6,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -769,8 +705,7 @@ jit!(
     Version::Optimized,
     &["foo"],
     6,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -779,8 +714,7 @@ jit!(
     Version::Default,
     &["foo"],
     42,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -789,8 +723,7 @@ jit!(
     Version::Debug,
     &["foo"],
     42,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -799,8 +732,7 @@ jit!(
     Version::Optimized,
     &["foo"],
     42,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -809,8 +741,7 @@ jit!(
     Version::Default,
     &["foo"],
     55,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -819,8 +750,7 @@ jit!(
     Version::Debug,
     &["foo"],
     55,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -829,8 +759,7 @@ jit!(
     Version::Optimized,
     &["foo"],
     55,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -839,8 +768,7 @@ jit!(
     Version::Default,
     &["foo"],
     3,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -849,8 +777,7 @@ jit!(
     Version::Debug,
     &["foo"],
     3,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -859,8 +786,7 @@ jit!(
     Version::Optimized,
     &["foo"],
     3,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -869,8 +795,7 @@ jit!(
     Version::Default,
     &["foo"],
     3,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -879,8 +804,7 @@ jit!(
     Version::Debug,
     &["foo"],
     3,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -889,8 +813,7 @@ jit!(
     Version::Optimized,
     &["foo"],
     3,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -899,8 +822,7 @@ jit!(
     Version::Default,
     &["foo", "bar", "baz"],
     9,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -909,8 +831,7 @@ jit!(
     Version::Debug,
     &["foo", "bar", "baz"],
     9,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -919,8 +840,7 @@ jit!(
     Version::Optimized,
     &["foo", "bar", "baz"],
     9,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -929,8 +849,7 @@ jit!(
     Version::Default,
     &[],
     254,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -939,8 +858,7 @@ jit!(
     Version::Debug,
     &[],
     254,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -949,8 +867,7 @@ jit!(
     Version::Optimized,
     &[],
     254,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -959,8 +876,7 @@ jit!(
     Version::Default,
     &["123", "321"],
     255,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -969,8 +885,7 @@ jit!(
     Version::Debug,
     &["123", "321"],
     255,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -979,8 +894,7 @@ jit!(
     Version::Optimized,
     &["123", "321"],
     255,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -989,8 +903,7 @@ jit!(
     Version::Default,
     &["321", "123"],
     1,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -999,8 +912,7 @@ jit!(
     Version::Debug,
     &["321", "123"],
     1,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -1009,8 +921,7 @@ jit!(
     Version::Optimized,
     &["321", "123"],
     1,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -1019,8 +930,7 @@ jit!(
     Version::Default,
     &["123", "123"],
     0,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -1029,8 +939,7 @@ jit!(
     Version::Debug,
     &["123", "123"],
     0,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -1039,13 +948,26 @@ jit!(
     Version::Optimized,
     &["123", "123"],
     0,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
-jit!(atoi_0, "atoi", Version::Default, &["0"], 0, false, false);
+jit!(
+    atoi_0,
+    "atoi",
+    Version::Default,
+    &["0"],
+    0,
+    &COMPILER_CONFIG_DEFAULT
+);
 
-jit!(atoi_0_dbg, "atoi", Version::Debug, &["0"], 0, false, false);
+jit!(
+    atoi_0_dbg,
+    "atoi",
+    Version::Debug,
+    &["0"],
+    0,
+    &COMPILER_CONFIG_DEFAULT
+);
 
 jit!(
     atoi_0_opt,
@@ -1053,11 +975,17 @@ jit!(
     Version::Optimized,
     &["0"],
     0,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
-jit!(atoi_1, "atoi", Version::Default, &["42"], 42, false, false);
+jit!(
+    atoi_1,
+    "atoi",
+    Version::Default,
+    &["42"],
+    42,
+    &COMPILER_CONFIG_DEFAULT
+);
 
 jit!(
     atoi_1_dbg,
@@ -1065,8 +993,7 @@ jit!(
     Version::Debug,
     &["42"],
     42,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -1075,11 +1002,17 @@ jit!(
     Version::Optimized,
     &["42"],
     42,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
-jit!(atoi_2, "atoi", Version::Default, &["-2"], 254, false, false);
+jit!(
+    atoi_2,
+    "atoi",
+    Version::Default,
+    &["-2"],
+    254,
+    &COMPILER_CONFIG_DEFAULT
+);
 
 jit!(
     atoi_2_dbg,
@@ -1087,8 +1020,7 @@ jit!(
     Version::Debug,
     &["-2"],
     254,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -1097,8 +1029,7 @@ jit!(
     Version::Optimized,
     &["-2"],
     254,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -1107,8 +1038,7 @@ jit!(
     Version::Default,
     &["1", "2", "3",],
     8,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -1117,8 +1047,7 @@ jit!(
     Version::Debug,
     &["1", "2", "3",],
     8,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -1127,8 +1056,7 @@ jit!(
     Version::Optimized,
     &["1", "2", "3",],
     8,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -1137,8 +1065,7 @@ jit!(
     Version::Default,
     &[],
     156,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -1147,8 +1074,7 @@ jit!(
     Version::Debug,
     &[],
     156,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -1157,8 +1083,7 @@ jit!(
     Version::Optimized,
     &[],
     156,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -1167,8 +1092,7 @@ jit!(
     Version::Default,
     &[],
     120,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -1177,8 +1101,7 @@ jit!(
     Version::Default,
     &[],
     36,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -1187,8 +1110,7 @@ jit!(
     Version::Debug,
     &[],
     36,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -1197,8 +1119,7 @@ jit!(
     Version::Optimized,
     &[],
     36,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -1207,8 +1128,7 @@ jit!(
     Version::Default,
     &[],
     36,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -1217,8 +1137,7 @@ jit!(
     Version::Debug,
     &[],
     36,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 // TODO: Error in Linear Scan
@@ -1231,8 +1150,7 @@ jit!(
     Version::Default,
     &[],
     156,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -1241,8 +1159,7 @@ jit!(
     Version::Debug,
     &[],
     156,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -1251,8 +1168,7 @@ jit!(
     Version::Optimized,
     &[],
     156,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -1261,8 +1177,7 @@ jit!(
     Version::Default,
     &[],
     0,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -1271,8 +1186,7 @@ jit!(
     Version::Debug,
     &[],
     0,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -1281,8 +1195,7 @@ jit!(
     Version::Optimized,
     &[],
     0,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -1291,8 +1204,7 @@ jit!(
     Version::Default,
     &[],
     31,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -1301,8 +1213,7 @@ jit!(
     Version::Debug,
     &[],
     31,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -1311,8 +1222,7 @@ jit!(
     Version::Optimized,
     &[],
     31,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -1327,8 +1237,7 @@ jit!(
         "g3", "c"
     ],
     0,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -1343,8 +1252,7 @@ jit!(
         "g3", "c"
     ],
     0,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -1359,8 +1267,7 @@ jit!(
         "g3", "c"
     ],
     0,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -1369,8 +1276,7 @@ jit!(
     Version::Default,
     &[],
     0,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -1379,8 +1285,7 @@ jit!(
     Version::Debug,
     &[],
     0,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 // TODO: Requires support for additional attributes in parser
@@ -1392,8 +1297,7 @@ jit!(
     Version::Default,
     &["foo", "bar"],
     0,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -1402,8 +1306,7 @@ jit!(
     Version::Debug,
     &["foo", "bar"],
     0,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -1412,8 +1315,7 @@ jit!(
     Version::Optimized,
     &["foo", "bar"],
     0,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -1422,8 +1324,7 @@ jit!(
     Version::Default,
     &["42"],
     42,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -1432,8 +1333,7 @@ jit!(
     Version::Debug,
     &["42"],
     42,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -1442,8 +1342,7 @@ jit!(
     Version::Optimized,
     &["42"],
     42,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -1452,8 +1351,7 @@ jit!(
     Version::Default,
     &[],
     4,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -1462,8 +1360,7 @@ jit!(
     Version::Debug,
     &[],
     4,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -1472,8 +1369,7 @@ jit!(
     Version::Optimized,
     &[],
     4,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -1482,8 +1378,7 @@ jit!(
     Version::Default,
     &["foo"],
     9,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -1492,8 +1387,7 @@ jit!(
     Version::Debug,
     &["foo"],
     9,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -1502,8 +1396,7 @@ jit!(
     Version::Optimized,
     &["foo"],
     9,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -1512,8 +1405,7 @@ jit!(
     Version::Default,
     &[],
     66,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -1522,8 +1414,7 @@ jit!(
     Version::Debug,
     &[],
     66,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 // TODO: Requires support for aggregated constants in parser
@@ -1536,8 +1427,7 @@ jit!(
     Version::Default,
     &["foo"],
     10,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -1546,8 +1436,7 @@ jit!(
     Version::Debug,
     &["foo"],
     10,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -1556,8 +1445,7 @@ jit!(
     Version::Optimized,
     &["foo"],
     10,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 // TODO: Requires redirecting stdout/stderr
@@ -1576,8 +1464,7 @@ jit!(
     Version::Default,
     &["42"],
     2,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -1586,8 +1473,7 @@ jit!(
     Version::Debug,
     &["42"],
     2,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -1596,8 +1482,7 @@ jit!(
     Version::Optimized,
     &["42"],
     2,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -1606,8 +1491,7 @@ jit!(
     Version::Default,
     &[],
     4,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -1616,8 +1500,7 @@ jit!(
     Version::Debug,
     &[],
     4,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -1626,8 +1509,7 @@ jit!(
     Version::Optimized,
     &[],
     4,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -1636,8 +1518,7 @@ jit!(
     Version::Default,
     &[],
     127,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -1646,8 +1527,7 @@ jit!(
     Version::Debug,
     &[],
     127,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -1656,8 +1536,7 @@ jit!(
     Version::Default,
     &[],
     128,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -1666,8 +1545,7 @@ jit!(
     Version::Debug,
     &[],
     128,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -1676,8 +1554,7 @@ jit!(
     Version::Default,
     &[],
     0,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -1686,8 +1563,7 @@ jit!(
     Version::Debug,
     &[],
     0,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -1696,8 +1572,7 @@ jit!(
     Version::Optimized,
     &[],
     0,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -1706,8 +1581,7 @@ jit!(
     Version::Default,
     &[],
     5,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -1716,8 +1590,7 @@ jit!(
     Version::Debug,
     &[],
     5,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -1726,8 +1599,7 @@ jit!(
     Version::Optimized,
     &[],
     5,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -1736,8 +1608,7 @@ jit!(
     Version::Default,
     &["foo"],
     0,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -1746,8 +1617,7 @@ jit!(
     Version::Debug,
     &["foo"],
     0,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -1756,8 +1626,7 @@ jit!(
     Version::Optimized,
     &["foo"],
     0,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -1766,8 +1635,7 @@ jit!(
     Version::Default,
     &[],
     0,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -1776,8 +1644,7 @@ jit!(
     Version::Debug,
     &[],
     0,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -1786,8 +1653,7 @@ jit!(
     Version::Optimized,
     &[],
     0,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -1796,8 +1662,7 @@ jit!(
     Version::Default,
     &[],
     0,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -1806,8 +1671,7 @@ jit!(
     Version::Debug,
     &[],
     0,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -1816,8 +1680,7 @@ jit!(
     Version::Optimized,
     &[],
     0,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -1826,8 +1689,7 @@ jit!(
     Version::Default,
     &[],
     0,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -1836,8 +1698,7 @@ jit!(
     Version::Debug,
     &[],
     0,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -1846,8 +1707,7 @@ jit!(
     Version::Optimized,
     &[],
     0,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -1856,8 +1716,7 @@ jit!(
     Version::Default,
     &[],
     0,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -1866,8 +1725,7 @@ jit!(
     Version::Debug,
     &[],
     0,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -1876,8 +1734,7 @@ jit!(
     Version::Optimized,
     &[],
     0,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -1886,8 +1743,7 @@ jit!(
     Version::Default,
     &["foo"],
     0,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -1896,8 +1752,7 @@ jit!(
     Version::Debug,
     &["foo"],
     0,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -1906,8 +1761,7 @@ jit!(
     Version::Optimized,
     &["foo"],
     0,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -1916,8 +1770,7 @@ jit!(
     Version::Default,
     &[],
     0,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -1926,8 +1779,7 @@ jit!(
     Version::Default,
     &[],
     0,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -1936,8 +1788,7 @@ jit!(
     Version::Default,
     &[],
     0,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -1946,8 +1797,7 @@ jit!(
     Version::Default,
     &[],
     0,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -1956,8 +1806,7 @@ jit!(
     Version::Default,
     &[],
     0,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -1966,8 +1815,7 @@ jit!(
     Version::Default,
     &[],
     0,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -1976,8 +1824,7 @@ jit!(
     Version::Default,
     &[],
     0,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -1986,8 +1833,7 @@ jit!(
     Version::Default,
     &[],
     0,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -1996,8 +1842,7 @@ jit!(
     Version::Default,
     &[],
     0,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -2006,8 +1851,7 @@ jit!(
     Version::Default,
     &[],
     0,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -2016,8 +1860,7 @@ jit!(
     Version::Default,
     &[],
     0,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -2026,8 +1869,7 @@ jit!(
     Version::Default,
     &[],
     0,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -2036,8 +1878,7 @@ jit!(
     Version::Default,
     &[],
     0,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 jit!(
@@ -2046,8 +1887,7 @@ jit!(
     Version::Default,
     &[],
     0,
-    false,
-    false
+    &COMPILER_CONFIG_DEFAULT
 );
 
 // TODO: Requires redirecting stdout/stderr
@@ -2055,6 +1895,11 @@ jit!(
 
 mod interpreter_only {
     use super::*;
+    const COMPILER_CONFIG_INTERPRETER: CompilerConfiguration = CompilerConfiguration {
+        spectrev1_mitigation: false,
+        static_call: false,
+        interpreter_only: true,
+    };
 
     jit!(
         main_return_42,
@@ -2062,8 +1907,7 @@ mod interpreter_only {
         Version::Default,
         &[],
         42,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -2072,8 +1916,7 @@ mod interpreter_only {
         Version::Debug,
         &[],
         42,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -2082,8 +1925,7 @@ mod interpreter_only {
         Version::Optimized,
         &[],
         42,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -2092,8 +1934,7 @@ mod interpreter_only {
         Version::Default,
         &[],
         8,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -2102,8 +1943,7 @@ mod interpreter_only {
         Version::Debug,
         &[],
         8,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -2112,8 +1952,7 @@ mod interpreter_only {
         Version::Optimized,
         &[],
         8,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -2122,8 +1961,7 @@ mod interpreter_only {
         Version::Default,
         &[],
         1,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -2132,8 +1970,7 @@ mod interpreter_only {
         Version::Debug,
         &[],
         1,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -2142,8 +1979,7 @@ mod interpreter_only {
         Version::Optimized,
         &[],
         1,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -2152,8 +1988,7 @@ mod interpreter_only {
         Version::Default,
         &["foo"],
         2,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -2162,8 +1997,7 @@ mod interpreter_only {
         Version::Debug,
         &["foo"],
         2,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -2172,8 +2006,7 @@ mod interpreter_only {
         Version::Optimized,
         &["foo"],
         2,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -2182,8 +2015,7 @@ mod interpreter_only {
         Version::Default,
         &["foo", "bar"],
         2,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -2192,8 +2024,7 @@ mod interpreter_only {
         Version::Debug,
         &["foo", "bar"],
         2,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -2202,8 +2033,7 @@ mod interpreter_only {
         Version::Optimized,
         &["foo", "bar"],
         2,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -2212,8 +2042,7 @@ mod interpreter_only {
         Version::Default,
         &[],
         42,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -2222,8 +2051,7 @@ mod interpreter_only {
         Version::Debug,
         &[],
         42,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -2232,8 +2060,7 @@ mod interpreter_only {
         Version::Optimized,
         &[],
         42,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -2242,8 +2069,7 @@ mod interpreter_only {
         Version::Default,
         &["foo"],
         64,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -2252,8 +2078,7 @@ mod interpreter_only {
         Version::Debug,
         &["foo"],
         64,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -2262,8 +2087,7 @@ mod interpreter_only {
         Version::Optimized,
         &["foo"],
         64,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -2272,8 +2096,7 @@ mod interpreter_only {
         Version::Default,
         &[],
         3,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -2282,8 +2105,7 @@ mod interpreter_only {
         Version::Debug,
         &[],
         3,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -2292,8 +2114,7 @@ mod interpreter_only {
         Version::Optimized,
         &[],
         3,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -2302,8 +2123,7 @@ mod interpreter_only {
         Version::Default,
         &[],
         1,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -2312,8 +2132,7 @@ mod interpreter_only {
         Version::Debug,
         &[],
         1,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -2322,8 +2141,7 @@ mod interpreter_only {
         Version::Optimized,
         &[],
         1,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -2332,8 +2150,7 @@ mod interpreter_only {
         Version::Default,
         &["foo", "bar"],
         3,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -2342,8 +2159,7 @@ mod interpreter_only {
         Version::Debug,
         &["foo", "bar"],
         3,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -2352,8 +2168,7 @@ mod interpreter_only {
         Version::Optimized,
         &["foo", "bar"],
         3,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -2362,8 +2177,7 @@ mod interpreter_only {
         Version::Default,
         &["foo", "bar"],
         6,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -2372,8 +2186,7 @@ mod interpreter_only {
         Version::Debug,
         &["foo", "bar"],
         6,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -2382,8 +2195,7 @@ mod interpreter_only {
         Version::Optimized,
         &["foo", "bar"],
         6,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -2392,8 +2204,7 @@ mod interpreter_only {
         Version::Default,
         &["foo", "bar"],
         78,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -2402,8 +2213,7 @@ mod interpreter_only {
         Version::Debug,
         &["foo", "bar"],
         78,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -2412,8 +2222,7 @@ mod interpreter_only {
         Version::Optimized,
         &["foo", "bar"],
         78,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -2422,8 +2231,7 @@ mod interpreter_only {
         Version::Default,
         &["foo", "bar"],
         189,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -2432,8 +2240,7 @@ mod interpreter_only {
         Version::Debug,
         &["foo", "bar"],
         189,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -2442,8 +2249,7 @@ mod interpreter_only {
         Version::Optimized,
         &["foo", "bar"],
         189,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -2452,8 +2258,7 @@ mod interpreter_only {
         Version::Default,
         &["foo"],
         11,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -2462,8 +2267,7 @@ mod interpreter_only {
         Version::Debug,
         &["foo"],
         11,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -2472,8 +2276,7 @@ mod interpreter_only {
         Version::Optimized,
         &["foo"],
         11,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -2482,8 +2285,7 @@ mod interpreter_only {
         Version::Default,
         &["foo"],
         11,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -2492,8 +2294,7 @@ mod interpreter_only {
         Version::Debug,
         &["foo"],
         11,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -2502,8 +2303,7 @@ mod interpreter_only {
         Version::Optimized,
         &["foo"],
         11,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -2512,8 +2312,7 @@ mod interpreter_only {
         Version::Default,
         &["foo"],
         3,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -2522,8 +2321,7 @@ mod interpreter_only {
         Version::Debug,
         &["foo"],
         3,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -2532,8 +2330,7 @@ mod interpreter_only {
         Version::Optimized,
         &["foo"],
         3,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -2542,8 +2339,7 @@ mod interpreter_only {
         Version::Default,
         &["foo"],
         74,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -2552,8 +2348,7 @@ mod interpreter_only {
         Version::Debug,
         &["foo"],
         74,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -2562,8 +2357,7 @@ mod interpreter_only {
         Version::Optimized,
         &["foo"],
         74,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -2572,8 +2366,7 @@ mod interpreter_only {
         Version::Default,
         &["foo"],
         0xc2,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -2582,8 +2375,7 @@ mod interpreter_only {
         Version::Debug,
         &["foo"],
         0xc2,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -2592,8 +2384,7 @@ mod interpreter_only {
         Version::Optimized,
         &["foo"],
         0xc2,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -2602,8 +2393,7 @@ mod interpreter_only {
         Version::Default,
         &["foo"],
         55,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -2612,8 +2402,7 @@ mod interpreter_only {
         Version::Debug,
         &["foo"],
         55,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -2622,8 +2411,7 @@ mod interpreter_only {
         Version::Optimized,
         &["foo"],
         55,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -2632,8 +2420,7 @@ mod interpreter_only {
         Version::Default,
         &["foo"],
         42,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -2642,8 +2429,7 @@ mod interpreter_only {
         Version::Debug,
         &["foo"],
         42,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -2652,8 +2438,7 @@ mod interpreter_only {
         Version::Optimized,
         &["foo"],
         42,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -2662,8 +2447,7 @@ mod interpreter_only {
         Version::Default,
         &["foo"],
         3,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -2672,8 +2456,7 @@ mod interpreter_only {
         Version::Debug,
         &["foo"],
         3,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -2682,8 +2465,7 @@ mod interpreter_only {
         Version::Optimized,
         &["foo"],
         3,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -2692,8 +2474,7 @@ mod interpreter_only {
         Version::Default,
         &["foo"],
         6,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -2702,8 +2483,7 @@ mod interpreter_only {
         Version::Debug,
         &["foo"],
         6,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -2712,8 +2492,7 @@ mod interpreter_only {
         Version::Optimized,
         &["foo"],
         6,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -2722,8 +2501,7 @@ mod interpreter_only {
         Version::Default,
         &["foo"],
         42,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -2732,8 +2510,7 @@ mod interpreter_only {
         Version::Debug,
         &["foo"],
         42,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -2742,8 +2519,7 @@ mod interpreter_only {
         Version::Optimized,
         &["foo"],
         42,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -2752,8 +2528,7 @@ mod interpreter_only {
         Version::Default,
         &["foo"],
         55,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -2762,8 +2537,7 @@ mod interpreter_only {
         Version::Debug,
         &["foo"],
         55,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -2772,8 +2546,7 @@ mod interpreter_only {
         Version::Optimized,
         &["foo"],
         55,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -2782,8 +2555,7 @@ mod interpreter_only {
         Version::Default,
         &["foo"],
         3,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -2792,8 +2564,7 @@ mod interpreter_only {
         Version::Debug,
         &["foo"],
         3,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -2802,8 +2573,7 @@ mod interpreter_only {
         Version::Optimized,
         &["foo"],
         3,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -2812,8 +2582,7 @@ mod interpreter_only {
         Version::Default,
         &["foo"],
         3,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -2822,8 +2591,7 @@ mod interpreter_only {
         Version::Debug,
         &["foo"],
         3,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -2832,8 +2600,7 @@ mod interpreter_only {
         Version::Optimized,
         &["foo"],
         3,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -2842,8 +2609,7 @@ mod interpreter_only {
         Version::Default,
         &["foo", "bar", "baz"],
         9,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -2852,8 +2618,7 @@ mod interpreter_only {
         Version::Debug,
         &["foo", "bar", "baz"],
         9,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -2862,8 +2627,7 @@ mod interpreter_only {
         Version::Optimized,
         &["foo", "bar", "baz"],
         9,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -2872,8 +2636,7 @@ mod interpreter_only {
         Version::Default,
         &[],
         254,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -2882,8 +2645,7 @@ mod interpreter_only {
         Version::Debug,
         &[],
         254,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -2892,8 +2654,7 @@ mod interpreter_only {
         Version::Optimized,
         &[],
         254,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -2902,8 +2663,7 @@ mod interpreter_only {
         Version::Default,
         &["123", "321"],
         255,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -2912,8 +2672,7 @@ mod interpreter_only {
         Version::Debug,
         &["123", "321"],
         255,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -2922,8 +2681,7 @@ mod interpreter_only {
         Version::Optimized,
         &["123", "321"],
         255,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -2932,8 +2690,7 @@ mod interpreter_only {
         Version::Default,
         &["321", "123"],
         1,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -2942,8 +2699,7 @@ mod interpreter_only {
         Version::Debug,
         &["321", "123"],
         1,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -2952,8 +2708,7 @@ mod interpreter_only {
         Version::Optimized,
         &["321", "123"],
         1,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -2962,8 +2717,7 @@ mod interpreter_only {
         Version::Default,
         &["123", "123"],
         0,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -2972,8 +2726,7 @@ mod interpreter_only {
         Version::Debug,
         &["123", "123"],
         0,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -2982,13 +2735,26 @@ mod interpreter_only {
         Version::Optimized,
         &["123", "123"],
         0,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
-    jit!(atoi_0, "atoi", Version::Default, &["0"], 0, true, false);
+    jit!(
+        atoi_0,
+        "atoi",
+        Version::Default,
+        &["0"],
+        0,
+        &COMPILER_CONFIG_INTERPRETER
+    );
 
-    jit!(atoi_0_dbg, "atoi", Version::Debug, &["0"], 0, true, false);
+    jit!(
+        atoi_0_dbg,
+        "atoi",
+        Version::Debug,
+        &["0"],
+        0,
+        &COMPILER_CONFIG_INTERPRETER
+    );
 
     jit!(
         atoi_0_opt,
@@ -2996,13 +2762,26 @@ mod interpreter_only {
         Version::Optimized,
         &["0"],
         0,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
-    jit!(atoi_1, "atoi", Version::Default, &["42"], 42, true, false);
+    jit!(
+        atoi_1,
+        "atoi",
+        Version::Default,
+        &["42"],
+        42,
+        &COMPILER_CONFIG_INTERPRETER
+    );
 
-    jit!(atoi_1_dbg, "atoi", Version::Debug, &["42"], 42, true, false);
+    jit!(
+        atoi_1_dbg,
+        "atoi",
+        Version::Debug,
+        &["42"],
+        42,
+        &COMPILER_CONFIG_INTERPRETER
+    );
 
     jit!(
         atoi_1_opt,
@@ -3010,11 +2789,17 @@ mod interpreter_only {
         Version::Optimized,
         &["42"],
         42,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
-    jit!(atoi_2, "atoi", Version::Default, &["-2"], 254, true, false);
+    jit!(
+        atoi_2,
+        "atoi",
+        Version::Default,
+        &["-2"],
+        254,
+        &COMPILER_CONFIG_INTERPRETER
+    );
 
     jit!(
         atoi_2_dbg,
@@ -3022,8 +2807,7 @@ mod interpreter_only {
         Version::Debug,
         &["-2"],
         254,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -3032,8 +2816,7 @@ mod interpreter_only {
         Version::Optimized,
         &["-2"],
         254,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -3042,8 +2825,7 @@ mod interpreter_only {
         Version::Default,
         &["1", "2", "3",],
         8,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -3052,8 +2834,7 @@ mod interpreter_only {
         Version::Debug,
         &["1", "2", "3",],
         8,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -3062,8 +2843,7 @@ mod interpreter_only {
         Version::Optimized,
         &["1", "2", "3",],
         8,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -3072,8 +2852,7 @@ mod interpreter_only {
         Version::Default,
         &[],
         156,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -3082,8 +2861,7 @@ mod interpreter_only {
         Version::Debug,
         &[],
         156,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -3092,8 +2870,7 @@ mod interpreter_only {
         Version::Optimized,
         &[],
         156,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -3102,8 +2879,7 @@ mod interpreter_only {
         Version::Default,
         &[],
         120,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     // TODO:
@@ -3139,13 +2915,13 @@ mod interpreter_only {
     // );
 
     // TODO: Missing support for VarArgs
-    // jit!(var_args, "var_args", Version::Default, &[], 36, true, false);
+    // jit!(var_args, "var_args", Version::Default, &[], 36, &COMPILER_CONFIG_INTERPRETER);
 
     // TODO: Missing support for VarArgs
-    // jit!(var_args_dbg, "var_args", Version::Debug, &[], 36, true, false);
+    // jit!(var_args_dbg, "var_args", Version::Debug, &[], 36, &COMPILER_CONFIG_INTERPRETER);
 
     // TODO: Error in Linear Scan
-    // jit!(var_args_opt, "var_args", Version::Optimized, &[], 36, true, false);
+    // jit!(var_args_opt, "var_args", Version::Optimized, &[], 36, &COMPILER_CONFIG_INTERPRETER);
 
     // TODO: Missing support for VarArgs
     // jit!(
@@ -3192,8 +2968,7 @@ mod interpreter_only {
             "g2", "g3", "a3", "g3", "c"
         ],
         0,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -3208,8 +2983,7 @@ mod interpreter_only {
             "g2", "g3", "a3", "g3", "c"
         ],
         0,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -3224,8 +2998,7 @@ mod interpreter_only {
             "g2", "g3", "a3", "g3", "c"
         ],
         0,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     // TODO: Missing support for VarArgs
@@ -3259,8 +3032,7 @@ mod interpreter_only {
         Version::Default,
         &["foo", "bar"],
         0,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -3269,8 +3041,7 @@ mod interpreter_only {
         Version::Debug,
         &["foo", "bar"],
         0,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -3279,8 +3050,7 @@ mod interpreter_only {
         Version::Optimized,
         &["foo", "bar"],
         0,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     // XXX: Really slow with interpreter
@@ -3355,8 +3125,7 @@ mod interpreter_only {
         Version::Default,
         &["42"],
         42,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -3365,8 +3134,7 @@ mod interpreter_only {
         Version::Debug,
         &["42"],
         42,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -3375,8 +3143,7 @@ mod interpreter_only {
         Version::Optimized,
         &["42"],
         42,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -3385,8 +3152,7 @@ mod interpreter_only {
         Version::Default,
         &[],
         4,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -3395,8 +3161,7 @@ mod interpreter_only {
         Version::Debug,
         &[],
         4,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -3405,8 +3170,7 @@ mod interpreter_only {
         Version::Optimized,
         &[],
         4,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -3415,8 +3179,7 @@ mod interpreter_only {
         Version::Default,
         &["foo"],
         9,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -3425,8 +3188,7 @@ mod interpreter_only {
         Version::Debug,
         &["foo"],
         9,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -3435,8 +3197,7 @@ mod interpreter_only {
         Version::Optimized,
         &["foo"],
         9,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     // TODO: Missing support for 128 bits registers
@@ -3462,7 +3223,7 @@ mod interpreter_only {
     // );
 
     // TODO: Requires support for aggregated constants in parser
-    // jit!(main_128_byte_reg_opt, "main_128_byte_reg", Version::Optimized, &[], 66, true, false);
+    // jit!(main_128_byte_reg_opt, "main_128_byte_reg", Version::Optimized, &[], 66, &COMPILER_CONFIG_INTERPRETER);
 
     jit!(
         intrinsic_memset,
@@ -3470,8 +3231,7 @@ mod interpreter_only {
         Version::Default,
         &["foo"],
         10,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -3480,8 +3240,7 @@ mod interpreter_only {
         Version::Debug,
         &["foo"],
         10,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -3490,16 +3249,15 @@ mod interpreter_only {
         Version::Optimized,
         &["foo"],
         10,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     // TODO: Requires redirecting stdout/stderr
-    // jit!(atomic_fn, "atomic_fn", Version::Default, &["foo"], 0, true, false);
+    // jit!(atomic_fn, "atomic_fn", Version::Default, &["foo"], 0, &COMPILER_CONFIG_INTERPRETER);
     //
-    // jit!(atomic_fn_dbg, "atomic_fn", Version::Debug, &["foo"], 0, true, false);
+    // jit!(atomic_fn_dbg, "atomic_fn", Version::Debug, &["foo"], 0, &COMPILER_CONFIG_INTERPRETER);
     //
-    // jit!(atomic_fn_opt, "atomic_fn", Version::Optimized, &["foo"], 0, true, false);
+    // jit!(atomic_fn_opt, "atomic_fn", Version::Optimized, &["foo"], 0, &COMPILER_CONFIG_INTERPRETER);
 
     jit!(
         main_int_ptr_casts,
@@ -3507,8 +3265,7 @@ mod interpreter_only {
         Version::Default,
         &["42"],
         2,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -3517,8 +3274,7 @@ mod interpreter_only {
         Version::Debug,
         &["42"],
         2,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -3527,8 +3283,7 @@ mod interpreter_only {
         Version::Optimized,
         &["42"],
         2,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -3537,8 +3292,7 @@ mod interpreter_only {
         Version::Default,
         &[],
         4,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -3547,8 +3301,7 @@ mod interpreter_only {
         Version::Debug,
         &[],
         4,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -3557,8 +3310,7 @@ mod interpreter_only {
         Version::Optimized,
         &[],
         4,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -3567,8 +3319,7 @@ mod interpreter_only {
         Version::Default,
         &[],
         127,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -3577,8 +3328,7 @@ mod interpreter_only {
         Version::Debug,
         &[],
         127,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -3587,8 +3337,7 @@ mod interpreter_only {
         Version::Default,
         &[],
         128,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -3597,8 +3346,7 @@ mod interpreter_only {
         Version::Debug,
         &[],
         128,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -3607,8 +3355,7 @@ mod interpreter_only {
         Version::Default,
         &[],
         0,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -3617,8 +3364,7 @@ mod interpreter_only {
         Version::Debug,
         &[],
         0,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -3627,8 +3373,7 @@ mod interpreter_only {
         Version::Optimized,
         &[],
         0,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -3637,8 +3382,7 @@ mod interpreter_only {
         Version::Default,
         &[],
         5,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -3647,8 +3391,7 @@ mod interpreter_only {
         Version::Debug,
         &[],
         5,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -3657,8 +3400,7 @@ mod interpreter_only {
         Version::Optimized,
         &[],
         5,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     // TODO: Excessive memory overhead
@@ -3700,8 +3442,7 @@ mod interpreter_only {
         Version::Default,
         &[],
         0,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -3710,8 +3451,7 @@ mod interpreter_only {
         Version::Debug,
         &[],
         0,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -3720,8 +3460,7 @@ mod interpreter_only {
         Version::Optimized,
         &[],
         0,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     // TODO: Limited support for llvm.* intrinsics
@@ -3829,8 +3568,7 @@ mod interpreter_only {
         Version::Default,
         &["foo"],
         0,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -3839,8 +3577,7 @@ mod interpreter_only {
         Version::Debug,
         &["foo"],
         0,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     jit!(
@@ -3849,8 +3586,7 @@ mod interpreter_only {
         Version::Optimized,
         &["foo"],
         0,
-        true,
-        false
+        &COMPILER_CONFIG_INTERPRETER
     );
 
     // BUG: Interreter-only mode
@@ -4008,11 +3744,17 @@ mod interpreter_only {
     // );
 
     // TODO: Requires redirecting stdout/stderr
-    // jit!(static_call, "static_call", Version::Default, &[], 0, true, false);
+    // jit!(static_call, "static_call", Version::Default, &[], 0, &COMPILER_CONFIG_INTERPRETER);
 }
 
 mod static_call {
     use super::*;
+
+    const COMPILER_CONFIG_STATIC_CALL: CompilerConfiguration = CompilerConfiguration {
+        spectrev1_mitigation: false,
+        static_call: true,
+        interpreter_only: false,
+    };
 
     jit!(
         main_return_42,
@@ -4020,8 +3762,7 @@ mod static_call {
         Version::Default,
         &[],
         42,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -4030,8 +3771,7 @@ mod static_call {
         Version::Debug,
         &[],
         42,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -4040,8 +3780,7 @@ mod static_call {
         Version::Optimized,
         &[],
         42,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -4050,8 +3789,7 @@ mod static_call {
         Version::Default,
         &[],
         8,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -4060,8 +3798,7 @@ mod static_call {
         Version::Debug,
         &[],
         8,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -4070,8 +3807,7 @@ mod static_call {
         Version::Optimized,
         &[],
         8,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -4080,8 +3816,7 @@ mod static_call {
         Version::Default,
         &[],
         1,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -4090,8 +3825,7 @@ mod static_call {
         Version::Debug,
         &[],
         1,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -4100,8 +3834,7 @@ mod static_call {
         Version::Optimized,
         &[],
         1,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -4110,8 +3843,7 @@ mod static_call {
         Version::Default,
         &["foo"],
         2,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -4120,8 +3852,7 @@ mod static_call {
         Version::Debug,
         &["foo"],
         2,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -4130,8 +3861,7 @@ mod static_call {
         Version::Optimized,
         &["foo"],
         2,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -4140,8 +3870,7 @@ mod static_call {
         Version::Default,
         &["foo", "bar"],
         2,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -4150,8 +3879,7 @@ mod static_call {
         Version::Debug,
         &["foo", "bar"],
         2,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -4160,8 +3888,7 @@ mod static_call {
         Version::Optimized,
         &["foo", "bar"],
         2,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -4170,8 +3897,7 @@ mod static_call {
         Version::Default,
         &[],
         42,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -4180,8 +3906,7 @@ mod static_call {
         Version::Debug,
         &[],
         42,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -4190,8 +3915,7 @@ mod static_call {
         Version::Optimized,
         &[],
         42,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -4200,8 +3924,7 @@ mod static_call {
         Version::Default,
         &["foo"],
         64,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -4210,8 +3933,7 @@ mod static_call {
         Version::Debug,
         &["foo"],
         64,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -4220,8 +3942,7 @@ mod static_call {
         Version::Optimized,
         &["foo"],
         64,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -4230,8 +3951,7 @@ mod static_call {
         Version::Default,
         &[],
         3,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -4240,8 +3960,7 @@ mod static_call {
         Version::Debug,
         &[],
         3,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -4250,8 +3969,7 @@ mod static_call {
         Version::Optimized,
         &[],
         3,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -4260,8 +3978,7 @@ mod static_call {
         Version::Default,
         &[],
         1,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -4270,8 +3987,7 @@ mod static_call {
         Version::Debug,
         &[],
         1,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -4280,8 +3996,7 @@ mod static_call {
         Version::Optimized,
         &[],
         1,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -4290,8 +4005,7 @@ mod static_call {
         Version::Default,
         &["foo", "bar"],
         3,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -4300,8 +4014,7 @@ mod static_call {
         Version::Debug,
         &["foo", "bar"],
         3,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -4310,8 +4023,7 @@ mod static_call {
         Version::Optimized,
         &["foo", "bar"],
         3,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -4320,8 +4032,7 @@ mod static_call {
         Version::Default,
         &["foo", "bar"],
         6,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -4330,8 +4041,7 @@ mod static_call {
         Version::Debug,
         &["foo", "bar"],
         6,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -4340,8 +4050,7 @@ mod static_call {
         Version::Optimized,
         &["foo", "bar"],
         6,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -4350,8 +4059,7 @@ mod static_call {
         Version::Default,
         &["foo", "bar"],
         78,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -4360,8 +4068,7 @@ mod static_call {
         Version::Debug,
         &["foo", "bar"],
         78,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -4370,8 +4077,7 @@ mod static_call {
         Version::Optimized,
         &["foo", "bar"],
         78,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -4380,8 +4086,7 @@ mod static_call {
         Version::Default,
         &["foo", "bar"],
         189,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -4390,8 +4095,7 @@ mod static_call {
         Version::Debug,
         &["foo", "bar"],
         189,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -4400,8 +4104,7 @@ mod static_call {
         Version::Optimized,
         &["foo", "bar"],
         189,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -4410,8 +4113,7 @@ mod static_call {
         Version::Default,
         &["foo"],
         11,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -4420,8 +4122,7 @@ mod static_call {
         Version::Debug,
         &["foo"],
         11,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -4430,8 +4131,7 @@ mod static_call {
         Version::Optimized,
         &["foo"],
         11,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -4440,8 +4140,7 @@ mod static_call {
         Version::Default,
         &["foo"],
         11,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -4450,8 +4149,7 @@ mod static_call {
         Version::Debug,
         &["foo"],
         11,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -4460,8 +4158,7 @@ mod static_call {
         Version::Optimized,
         &["foo"],
         11,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -4470,8 +4167,7 @@ mod static_call {
         Version::Default,
         &["foo"],
         3,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -4480,8 +4176,7 @@ mod static_call {
         Version::Debug,
         &["foo"],
         3,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -4490,8 +4185,7 @@ mod static_call {
         Version::Optimized,
         &["foo"],
         3,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -4500,8 +4194,7 @@ mod static_call {
         Version::Default,
         &["foo"],
         74,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -4510,8 +4203,7 @@ mod static_call {
         Version::Debug,
         &["foo"],
         74,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -4520,8 +4212,7 @@ mod static_call {
         Version::Optimized,
         &["foo"],
         74,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -4530,8 +4221,7 @@ mod static_call {
         Version::Default,
         &["foo"],
         0xc2,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -4540,8 +4230,7 @@ mod static_call {
         Version::Debug,
         &["foo"],
         0xc2,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -4550,8 +4239,7 @@ mod static_call {
         Version::Optimized,
         &["foo"],
         0xc2,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -4560,8 +4248,7 @@ mod static_call {
         Version::Default,
         &["foo"],
         55,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -4570,8 +4257,7 @@ mod static_call {
         Version::Debug,
         &["foo"],
         55,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -4580,8 +4266,7 @@ mod static_call {
         Version::Optimized,
         &["foo"],
         55,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -4590,8 +4275,7 @@ mod static_call {
         Version::Default,
         &["foo"],
         42,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -4600,8 +4284,7 @@ mod static_call {
         Version::Debug,
         &["foo"],
         42,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -4610,8 +4293,7 @@ mod static_call {
         Version::Optimized,
         &["foo"],
         42,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -4620,8 +4302,7 @@ mod static_call {
         Version::Default,
         &["foo"],
         3,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -4630,8 +4311,7 @@ mod static_call {
         Version::Debug,
         &["foo"],
         3,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -4640,8 +4320,7 @@ mod static_call {
         Version::Optimized,
         &["foo"],
         3,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -4650,8 +4329,7 @@ mod static_call {
         Version::Default,
         &["foo"],
         6,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -4660,8 +4338,7 @@ mod static_call {
         Version::Debug,
         &["foo"],
         6,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -4670,8 +4347,7 @@ mod static_call {
         Version::Optimized,
         &["foo"],
         6,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -4680,8 +4356,7 @@ mod static_call {
         Version::Default,
         &["foo"],
         42,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -4690,8 +4365,7 @@ mod static_call {
         Version::Debug,
         &["foo"],
         42,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -4700,8 +4374,7 @@ mod static_call {
         Version::Optimized,
         &["foo"],
         42,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -4710,8 +4383,7 @@ mod static_call {
         Version::Default,
         &["foo"],
         55,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -4720,8 +4392,7 @@ mod static_call {
         Version::Debug,
         &["foo"],
         55,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -4730,8 +4401,7 @@ mod static_call {
         Version::Optimized,
         &["foo"],
         55,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -4740,8 +4410,7 @@ mod static_call {
         Version::Default,
         &["foo"],
         3,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -4750,8 +4419,7 @@ mod static_call {
         Version::Debug,
         &["foo"],
         3,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -4760,8 +4428,7 @@ mod static_call {
         Version::Optimized,
         &["foo"],
         3,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -4770,8 +4437,7 @@ mod static_call {
         Version::Default,
         &["foo"],
         3,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -4780,8 +4446,7 @@ mod static_call {
         Version::Debug,
         &["foo"],
         3,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -4790,8 +4455,7 @@ mod static_call {
         Version::Optimized,
         &["foo"],
         3,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -4800,8 +4464,7 @@ mod static_call {
         Version::Default,
         &["foo", "bar", "baz"],
         9,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -4810,8 +4473,7 @@ mod static_call {
         Version::Debug,
         &["foo", "bar", "baz"],
         9,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -4820,8 +4482,7 @@ mod static_call {
         Version::Optimized,
         &["foo", "bar", "baz"],
         9,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -4830,8 +4491,7 @@ mod static_call {
         Version::Default,
         &[],
         254,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -4840,8 +4500,7 @@ mod static_call {
         Version::Debug,
         &[],
         254,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -4850,8 +4509,7 @@ mod static_call {
         Version::Optimized,
         &[],
         254,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -4860,8 +4518,7 @@ mod static_call {
         Version::Default,
         &["123", "321"],
         255,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -4870,8 +4527,7 @@ mod static_call {
         Version::Debug,
         &["123", "321"],
         255,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -4880,8 +4536,7 @@ mod static_call {
         Version::Optimized,
         &["123", "321"],
         255,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -4890,8 +4545,7 @@ mod static_call {
         Version::Default,
         &["321", "123"],
         1,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -4900,8 +4554,7 @@ mod static_call {
         Version::Debug,
         &["321", "123"],
         1,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -4910,8 +4563,7 @@ mod static_call {
         Version::Optimized,
         &["321", "123"],
         1,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -4920,8 +4572,7 @@ mod static_call {
         Version::Default,
         &["123", "123"],
         0,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -4930,8 +4581,7 @@ mod static_call {
         Version::Debug,
         &["123", "123"],
         0,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -4940,13 +4590,26 @@ mod static_call {
         Version::Optimized,
         &["123", "123"],
         0,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
-    jit!(atoi_0, "atoi", Version::Default, &["0"], 0, false, true);
+    jit!(
+        atoi_0,
+        "atoi",
+        Version::Default,
+        &["0"],
+        0,
+        &COMPILER_CONFIG_STATIC_CALL
+    );
 
-    jit!(atoi_0_dbg, "atoi", Version::Debug, &["0"], 0, false, true);
+    jit!(
+        atoi_0_dbg,
+        "atoi",
+        Version::Debug,
+        &["0"],
+        0,
+        &COMPILER_CONFIG_STATIC_CALL
+    );
 
     jit!(
         atoi_0_opt,
@@ -4954,13 +4617,26 @@ mod static_call {
         Version::Optimized,
         &["0"],
         0,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
-    jit!(atoi_1, "atoi", Version::Default, &["42"], 42, false, true);
+    jit!(
+        atoi_1,
+        "atoi",
+        Version::Default,
+        &["42"],
+        42,
+        &COMPILER_CONFIG_STATIC_CALL
+    );
 
-    jit!(atoi_1_dbg, "atoi", Version::Debug, &["42"], 42, false, true);
+    jit!(
+        atoi_1_dbg,
+        "atoi",
+        Version::Debug,
+        &["42"],
+        42,
+        &COMPILER_CONFIG_STATIC_CALL
+    );
 
     jit!(
         atoi_1_opt,
@@ -4968,11 +4644,17 @@ mod static_call {
         Version::Optimized,
         &["42"],
         42,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
-    jit!(atoi_2, "atoi", Version::Default, &["-2"], 254, false, true);
+    jit!(
+        atoi_2,
+        "atoi",
+        Version::Default,
+        &["-2"],
+        254,
+        &COMPILER_CONFIG_STATIC_CALL
+    );
 
     jit!(
         atoi_2_dbg,
@@ -4980,8 +4662,7 @@ mod static_call {
         Version::Debug,
         &["-2"],
         254,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -4990,8 +4671,7 @@ mod static_call {
         Version::Optimized,
         &["-2"],
         254,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -5000,8 +4680,7 @@ mod static_call {
         Version::Default,
         &["1", "2", "3",],
         8,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -5010,8 +4689,7 @@ mod static_call {
         Version::Debug,
         &["1", "2", "3",],
         8,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -5020,8 +4698,7 @@ mod static_call {
         Version::Optimized,
         &["1", "2", "3",],
         8,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -5030,8 +4707,7 @@ mod static_call {
         Version::Default,
         &[],
         156,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -5040,8 +4716,7 @@ mod static_call {
         Version::Debug,
         &[],
         156,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -5050,8 +4725,7 @@ mod static_call {
         Version::Optimized,
         &[],
         156,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -5060,8 +4734,7 @@ mod static_call {
         Version::Default,
         &[],
         120,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -5070,8 +4743,7 @@ mod static_call {
         Version::Default,
         &[],
         36,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -5080,8 +4752,7 @@ mod static_call {
         Version::Debug,
         &[],
         36,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -5090,11 +4761,17 @@ mod static_call {
         Version::Optimized,
         &[],
         36,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
-    jit!(var_args, "var_args", Version::Default, &[], 36, false, true);
+    jit!(
+        var_args,
+        "var_args",
+        Version::Default,
+        &[],
+        36,
+        &COMPILER_CONFIG_STATIC_CALL
+    );
 
     jit!(
         var_args_dbg,
@@ -5102,13 +4779,12 @@ mod static_call {
         Version::Debug,
         &[],
         36,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     // TODO: Error in Linear Scan
     //
-    // jit!(var_args_opt, "var_args", Version::Optimized, &[], 36, false, true);
+    // jit!(var_args_opt, "var_args", Version::Optimized, &[], 36, &COMPILER_CONFIG_STATIC_CALL);
 
     jit!(
         libc_printf,
@@ -5116,8 +4792,7 @@ mod static_call {
         Version::Default,
         &[],
         31,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -5126,8 +4801,7 @@ mod static_call {
         Version::Debug,
         &[],
         31,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -5136,8 +4810,7 @@ mod static_call {
         Version::Optimized,
         &[],
         31,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -5152,8 +4825,7 @@ mod static_call {
             "g2", "g3", "a3", "g3", "c"
         ],
         0,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -5168,8 +4840,7 @@ mod static_call {
             "g2", "g3", "a3", "g3", "c"
         ],
         0,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -5184,8 +4855,7 @@ mod static_call {
             "g2", "g3", "a3", "g3", "c"
         ],
         0,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -5194,8 +4864,7 @@ mod static_call {
         Version::Default,
         &[],
         0,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -5204,8 +4873,7 @@ mod static_call {
         Version::Debug,
         &[],
         0,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     // TODO: Requires support for additional attributes in parser
@@ -5217,8 +4885,7 @@ mod static_call {
         Version::Default,
         &["foo", "bar"],
         0,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -5227,8 +4894,7 @@ mod static_call {
         Version::Debug,
         &["foo", "bar"],
         0,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -5237,8 +4903,7 @@ mod static_call {
         Version::Optimized,
         &["foo", "bar"],
         0,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -5247,8 +4912,7 @@ mod static_call {
         Version::Default,
         &[],
         156,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -5257,8 +4921,7 @@ mod static_call {
         Version::Debug,
         &[],
         156,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -5267,8 +4930,7 @@ mod static_call {
         Version::Optimized,
         &[],
         156,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -5277,8 +4939,7 @@ mod static_call {
         Version::Default,
         &[],
         0,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -5287,8 +4948,7 @@ mod static_call {
         Version::Debug,
         &[],
         0,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -5297,8 +4957,7 @@ mod static_call {
         Version::Optimized,
         &[],
         0,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -5307,8 +4966,7 @@ mod static_call {
         Version::Default,
         &["42"],
         42,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -5317,8 +4975,7 @@ mod static_call {
         Version::Debug,
         &["42"],
         42,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -5327,8 +4984,7 @@ mod static_call {
         Version::Optimized,
         &["42"],
         42,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -5337,8 +4993,7 @@ mod static_call {
         Version::Default,
         &[],
         4,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -5347,8 +5002,7 @@ mod static_call {
         Version::Debug,
         &[],
         4,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -5357,8 +5011,7 @@ mod static_call {
         Version::Optimized,
         &[],
         4,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -5367,8 +5020,7 @@ mod static_call {
         Version::Default,
         &["foo"],
         9,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -5377,8 +5029,7 @@ mod static_call {
         Version::Debug,
         &["foo"],
         9,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -5387,8 +5038,7 @@ mod static_call {
         Version::Optimized,
         &["foo"],
         9,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -5397,8 +5047,7 @@ mod static_call {
         Version::Default,
         &[],
         66,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -5407,13 +5056,12 @@ mod static_call {
         Version::Debug,
         &[],
         66,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     // TODO: Requires support for aggregated constants in parser
     //
-    // jit!(main_128_byte_reg_opt, "main_128_byte_reg", Version::Optimized, &[], 66, false, true);
+    // jit!(main_128_byte_reg_opt, "main_128_byte_reg", Version::Optimized, &[], 66, &COMPILER_CONFIG_STATIC_CALL);
 
     jit!(
         intrinsic_memset,
@@ -5421,8 +5069,7 @@ mod static_call {
         Version::Default,
         &["foo"],
         10,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -5431,8 +5078,7 @@ mod static_call {
         Version::Debug,
         &["foo"],
         10,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -5441,19 +5087,18 @@ mod static_call {
         Version::Optimized,
         &["foo"],
         10,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     // TODO: Requires redirecting stdout/stderr
     //
-    // jit!(atomic_fn, "atomic_fn", Version::Default, &["foo"], 0, false, true);
+    // jit!(atomic_fn, "atomic_fn", Version::Default, &["foo"], 0, &COMPILER_CONFIG_STATIC_CALL);
     //
     //
-    // jit!(atomic_fn_dbg, "atomic_fn", Version::Debug, &["foo"], 0, false, true);
+    // jit!(atomic_fn_dbg, "atomic_fn", Version::Debug, &["foo"], 0, &COMPILER_CONFIG_STATIC_CALL);
     //
     //
-    // jit!(atomic_fn_opt, "atomic_fn", Version::Optimized, &["foo"], 0, false, true);
+    // jit!(atomic_fn_opt, "atomic_fn", Version::Optimized, &["foo"], 0, &COMPILER_CONFIG_STATIC_CALL);
 
     jit!(
         main_int_ptr_casts,
@@ -5461,8 +5106,7 @@ mod static_call {
         Version::Default,
         &["42"],
         2,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -5471,8 +5115,7 @@ mod static_call {
         Version::Debug,
         &["42"],
         2,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -5481,8 +5124,7 @@ mod static_call {
         Version::Optimized,
         &["42"],
         2,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -5491,8 +5133,7 @@ mod static_call {
         Version::Default,
         &[],
         4,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -5501,8 +5142,7 @@ mod static_call {
         Version::Debug,
         &[],
         4,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -5511,8 +5151,7 @@ mod static_call {
         Version::Optimized,
         &[],
         4,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -5521,8 +5160,7 @@ mod static_call {
         Version::Default,
         &[],
         127,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -5531,8 +5169,7 @@ mod static_call {
         Version::Debug,
         &[],
         127,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -5541,8 +5178,7 @@ mod static_call {
         Version::Default,
         &[],
         128,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -5551,8 +5187,7 @@ mod static_call {
         Version::Debug,
         &[],
         128,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -5561,8 +5196,7 @@ mod static_call {
         Version::Default,
         &[],
         0,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -5571,8 +5205,7 @@ mod static_call {
         Version::Debug,
         &[],
         0,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -5581,8 +5214,7 @@ mod static_call {
         Version::Optimized,
         &[],
         0,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -5591,8 +5223,7 @@ mod static_call {
         Version::Default,
         &[],
         5,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -5601,8 +5232,7 @@ mod static_call {
         Version::Debug,
         &[],
         5,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -5611,8 +5241,7 @@ mod static_call {
         Version::Optimized,
         &[],
         5,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -5621,8 +5250,7 @@ mod static_call {
         Version::Default,
         &["foo"],
         0,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -5631,8 +5259,7 @@ mod static_call {
         Version::Debug,
         &["foo"],
         0,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -5641,8 +5268,7 @@ mod static_call {
         Version::Optimized,
         &["foo"],
         0,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -5651,8 +5277,7 @@ mod static_call {
         Version::Default,
         &[],
         0,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -5661,8 +5286,7 @@ mod static_call {
         Version::Debug,
         &[],
         0,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -5671,8 +5295,7 @@ mod static_call {
         Version::Optimized,
         &[],
         0,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -5681,8 +5304,7 @@ mod static_call {
         Version::Default,
         &[],
         0,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -5691,8 +5313,7 @@ mod static_call {
         Version::Debug,
         &[],
         0,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -5701,8 +5322,7 @@ mod static_call {
         Version::Optimized,
         &[],
         0,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -5711,8 +5331,7 @@ mod static_call {
         Version::Default,
         &[],
         0,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -5721,8 +5340,7 @@ mod static_call {
         Version::Debug,
         &[],
         0,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -5731,8 +5349,7 @@ mod static_call {
         Version::Optimized,
         &[],
         0,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -5741,8 +5358,7 @@ mod static_call {
         Version::Default,
         &[],
         0,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -5751,8 +5367,7 @@ mod static_call {
         Version::Debug,
         &[],
         0,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -5761,8 +5376,7 @@ mod static_call {
         Version::Optimized,
         &[],
         0,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -5771,8 +5385,7 @@ mod static_call {
         Version::Default,
         &["foo"],
         0,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -5781,8 +5394,7 @@ mod static_call {
         Version::Debug,
         &["foo"],
         0,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -5791,8 +5403,7 @@ mod static_call {
         Version::Optimized,
         &["foo"],
         0,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -5801,8 +5412,7 @@ mod static_call {
         Version::Default,
         &[],
         0,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -5811,8 +5421,7 @@ mod static_call {
         Version::Default,
         &[],
         0,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -5821,8 +5430,7 @@ mod static_call {
         Version::Default,
         &[],
         0,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -5831,8 +5439,7 @@ mod static_call {
         Version::Default,
         &[],
         0,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -5841,8 +5448,7 @@ mod static_call {
         Version::Default,
         &[],
         0,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -5851,8 +5457,7 @@ mod static_call {
         Version::Default,
         &[],
         0,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -5861,8 +5466,7 @@ mod static_call {
         Version::Default,
         &[],
         0,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -5871,8 +5475,7 @@ mod static_call {
         Version::Default,
         &[],
         0,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -5881,8 +5484,7 @@ mod static_call {
         Version::Default,
         &[],
         0,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -5891,8 +5493,7 @@ mod static_call {
         Version::Default,
         &[],
         0,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -5901,8 +5502,7 @@ mod static_call {
         Version::Default,
         &[],
         0,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -5911,8 +5511,7 @@ mod static_call {
         Version::Default,
         &[],
         0,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -5921,8 +5520,7 @@ mod static_call {
         Version::Default,
         &[],
         0,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
     jit!(
@@ -5931,9 +5529,15 @@ mod static_call {
         Version::Default,
         &[],
         0,
-        false,
-        true
+        &COMPILER_CONFIG_STATIC_CALL
     );
 
-    jit!(btree, "btree", Version::Default, &[], 0, false, true);
+    jit!(
+        btree,
+        "btree",
+        Version::Default,
+        &[],
+        0,
+        &COMPILER_CONFIG_STATIC_CALL
+    );
 }
