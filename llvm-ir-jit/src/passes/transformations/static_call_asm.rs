@@ -1,6 +1,7 @@
 //! Transformation pass to optimize (potential) static calls.
 
 use core::error::Error;
+use core::ffi::c_void;
 use core::fmt::Display;
 
 use alloc::collections::btree_set::BTreeSet;
@@ -8,6 +9,7 @@ use alloc::collections::btree_set::BTreeSet;
 use crate::arch::arch;
 use crate::assembly::basic_block::BasicBlock;
 use crate::assembly::call::Call;
+use crate::assembly::call::StaticCallSource;
 use crate::assembly::cmov::CMov;
 use crate::assembly::cmp::Cmp;
 use crate::assembly::condition::Condition;
@@ -77,11 +79,37 @@ impl StaticCall {
     }
 
     #[cfg(feature = "std")]
-    fn apply(&self, function: &mut Function) -> bool {
-        let mut applied = false;
-        let mut checks = BTreeSet::new();
-        for basic_block in function.basic_blocks_mut() {
-            for instruction in basic_block.instructions_mut() {
+    pub fn try_interpret(info: &StaticCallSource) -> Result<*const c_void, StaticCallError> {
+        use crate::jit::jit::JIT;
+
+        let slice = match JIT.read(info.symbol()) {
+            Some(slice) => slice,
+            None => return Err(StaticCallError::Unavailable),
+        };
+
+        let value: u64 = match slice.try_into() {
+            Ok(value) => u64::from_ne_bytes(value),
+            Err(_) => return Err(StaticCallError::NoResult),
+        };
+
+        if value == StaticCallError::NoResult as _ {
+            return Err(StaticCallError::NoResult);
+        }
+
+        if value == StaticCallError::ConflictingResults as _ {
+            return Err(StaticCallError::ConflictingResults);
+        }
+
+        Ok(value as _)
+    }
+
+    #[cfg(feature = "std")]
+    fn try_apply(&self, function: &mut Function) -> bool {
+        let mut applicable = false;
+
+        let mut targets = BTreeSet::new();
+        for basic_block in function.basic_blocks() {
+            for instruction in basic_block.instructions() {
                 let call = match instruction {
                     Instruction::Call(call) => call,
                     _ => {
@@ -91,36 +119,43 @@ impl StaticCall {
                 };
 
                 let info = match call.get_static_call_info() {
-                    Some(info) => info.clone(),
+                    Some(info) => info,
                     None => {
                         // Nothing to do here!
                         continue;
                     }
                 };
 
-                // Check if target was already inlined
-                let target = match call.get_target() {
-                    Operand::Symbol(symbol) => symbol,
-                    _ => {
+                // Check optimisation candidate
+                match StaticCall::try_interpret(info) {
+                    Ok(_) => {
+                        // Inline target
+                        applicable = true;
+
+                        // Inlined target must be checked
+                        targets.insert(info.clone());
+                    }
+                    Err(StaticCallError::ConflictingResults) => {
+                        // Remove instrumentation
+                        applicable = true;
+                    }
+                    Err(StaticCallError::NoResult) => {
+                        // Nothing to do here!
+                        continue;
+                    }
+                    Err(StaticCallError::Unavailable) => {
                         // Nothing to do here!
                         continue;
                     }
                 };
-
-                log::trace!("Found inlined target {}", target);
-
-                // Inlined target must be checked
-                checks.insert(info);
             }
         }
 
-        for check in checks {
-            applied = true;
-
+        for target in targets.iter() {
             // Process check
-            let reg = *check.paramter();
-            let offset = Immediate::smallest_imm(check.base_offset() as _);
-            let symbol = check.symbol();
+            let reg = *target.paramter();
+            let offset = Immediate::smallest_imm(target.base_offset() as _);
+            let symbol = target.symbol();
 
             // Sanity checks
             let slice = match JIT.read(symbol) {
@@ -192,7 +227,7 @@ impl StaticCall {
             function.insert_basic_block(1, basic_block_1);
         }
 
-        applied
+        applicable
     }
 
     fn instrument(&self, function: &mut Function) {
@@ -430,15 +465,11 @@ impl Pass for StaticCallPass {
         let mut function = compiler_state.take_assembly_function();
 
         #[cfg(feature = "std")]
-        if state.apply(&mut function) {
-            // Re-add function
-            compiler_state.set_assembly_function(function);
-
-            return Ok(target);
+        // Try to apply optimisation
+        if !state.try_apply(&mut function) {
+            // Otherwise: instrument
+            state.instrument(&mut function);
         }
-
-        log::trace!("Prepare results");
-        state.instrument(&mut function);
 
         // Re-add function
         compiler_state.set_assembly_function(function);
