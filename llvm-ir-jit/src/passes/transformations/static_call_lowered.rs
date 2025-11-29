@@ -467,53 +467,64 @@ impl Pass for StaticCallPass {
         compiler: &Compiler,
         compiler_state: &Option<CompilerState>,
     ) -> bool {
+        // Early Out: do not perform any analysis on external functions
+        let symbol = compiler.symbols.get_by_id(target);
+        if symbol.external() {
+            return false;
+        }
+
+        let mut optimisible = false;
+
         #[cfg(feature = "std")]
-        {
-            if let Some(compiler_state) = compiler_state {
-                // Check if option is active
-                if !compiler_state.is_static_call_enabled() {
-                    return false;
-                }
+        if let Some(compiler_state) = compiler_state {
+            // Check if option is active
+            if !compiler_state.is_static_call_enabled() {
+                return false;
+            }
 
-                // Find function associated with target
-                let symbol = compiler.symbols.get_by_id(target);
+            if let Some(function) = compiler_state.get_lowered_function() {
+                for basic_block in function.basic_blocks() {
+                    for instruction in basic_block.instructions() {
+                        let call = match instruction {
+                            Instruction::Call(call) => call,
+                            _ => {
+                                // Nothing to do here!
+                                continue;
+                            }
+                        };
 
-                // Early Out: do not perform any analysis on external functions
-                if symbol.external() {
-                    return false;
-                }
+                        let info = match call.get_static_call_info() {
+                            Some(info) => info,
+                            _ => {
+                                // Nothing to do here!
+                                continue;
+                            }
+                        };
 
-                if let Some(function) = compiler_state.get_lowered_function() {
-                    for basic_block in function.basic_blocks() {
-                        for instruction in basic_block.instructions() {
-                            let call = match instruction {
-                                Instruction::Call(call) => call,
-                                _ => {
-                                    // Nothing to do here!
-                                    continue;
-                                }
-                            };
-
-                            let info = match call.get_static_call_info() {
-                                Some(info) => info,
-                                _ => {
-                                    // Nothing to do here!
-                                    continue;
-                                }
-                            };
-
-                            // Found optimisation candidate
-                            if let Ok(addr) = StaticCall::try_interpret(info) {
-                                log::debug!("Found static-call target: {} - {:p}", call, addr);
-                                return true;
-                            };
-                        }
+                        // Found optimisation candidate
+                        match StaticCall::try_interpret(info) {
+                            Ok(_) => {
+                                // Inline target
+                                optimisible = true;
+                            }
+                            Err(StaticCallError::ConflictingResults) => {
+                                // Remove instrumentation
+                                optimisible = true;
+                            }
+                            Err(StaticCallError::NoResult) => {
+                                // Nothing to do here!
+                                continue;
+                            }
+                            Err(StaticCallError::Unavailable) => {
+                                // Nothing to do here!
+                                continue;
+                            }
+                        };
                     }
                 }
             }
         }
-
-        false
+        optimisible
     }
 
     fn run_pass(
