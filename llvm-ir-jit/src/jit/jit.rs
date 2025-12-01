@@ -189,9 +189,9 @@ pub struct JIT<CBs: Callbacks, Alloc: Allocator> {
     gdb_interface: TicketLock<GDBInterface, CBs>,
 }
 
-impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
-    const GFP_TRAMPOLINE_ENTRY_OFFSET: u64 = 0x0d;
+const GFP_TRAMPOLINE_ENTRY_OFFSET: u64 = 0x0d;
 
+impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
     fn initialize_gfp(&mut self) -> Result<(), JITError> {
         // Add external symbols
         if cfg!(feature = "std") {
@@ -398,7 +398,7 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
 
             // Initialize entry.destination (L2)
             entry.destination().store(
-                trampoline.get_start().as_ptr() as u64 + Self::GFP_TRAMPOLINE_ENTRY_OFFSET,
+                trampoline.get_start().as_ptr() as u64 + GFP_TRAMPOLINE_ENTRY_OFFSET,
                 AtomicOrdering::Release,
             );
 
@@ -1022,12 +1022,12 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
     }
 
     /// Trigger recompilation of symbol
-    pub fn recompile(&self, symbol: Symbol) {
+    pub fn recompile(&self, symbol: &Symbol) {
         log::debug!("Re-compiling {} ({})", symbol, symbol.id());
 
         self.gfp.cs_exclusive(|gfp| {
             if let Some(entry) = gfp.get_mut(&symbol.id()) {
-                entry.reset_state(Self::GFP_TRAMPOLINE_ENTRY_OFFSET as _);
+                entry.reset_state(GFP_TRAMPOLINE_ENTRY_OFFSET as _);
             }
         });
     }
@@ -1203,6 +1203,14 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
         arch::serialize();
 
         return 0;
+    }
+
+    fn stop_the_world(&self) {
+        CBs::stop_the_world();
+    }
+
+    fn resume_the_world(&self) {
+        CBs::resume_the_world();
     }
 }
 
@@ -1381,9 +1389,9 @@ pub extern "C" fn __jit_enable_static_call(enabled: bool) -> bool {
     JIT.compiler().set_static_call_enabled(enabled)
 }
 
-fn __jit_recompile_helper<CBs: Callbacks, Alloc: Allocator>() {
-    CBs::stop_the_world();
-
+/// Recompile the complete bitcode.
+#[unsafe(no_mangle)]
+pub extern "C" fn __jit_recompile() {
     let mut precompile = BTreeSet::new();
     FLATCALLGRAPH.for_each_directly_memory(|identifier| {
         if let Some(symbol) = JIT.compiler().symbols.get_by_identifier(identifier) {
@@ -1396,9 +1404,11 @@ fn __jit_recompile_helper<CBs: Callbacks, Alloc: Allocator>() {
         }
     });
 
+    JIT.stop_the_world();
+
     JIT.gfp.cs_exclusive(|gfp| {
         for (_, entry) in gfp.iter_mut() {
-            entry.reset_state(JIT::<CBs, Alloc>::GFP_TRAMPOLINE_ENTRY_OFFSET as _);
+            entry.reset_state(GFP_TRAMPOLINE_ENTRY_OFFSET as _);
             if let Some(mut compiler_state) = entry.take_compiler_state() {
                 JIT.compiler()
                     .pass_manager
@@ -1427,97 +1437,41 @@ fn __jit_recompile_helper<CBs: Callbacks, Alloc: Allocator>() {
         JIT.compile(&symbol);
     }
 
-    CBs::resume_the_world();
+    JIT.resume_the_world();
 }
 
-fn __jit_optimize_static_call_helper<CBs: Callbacks, Alloc: Allocator>() {
-    // Early out: No profiling phase...
-    if !JIT.compiler.is_static_call_enabled() {
-        return;
-    }
-
-    // Try to identify target functions
-    let mut optimizable = BTreeSet::new();
-    JIT.gfp.cs_shared(|gfp| {
-        for (symbol, entry) in gfp.iter() {
-            if let Some(state) = entry.get_compiler_state() {
-                if let Some(_) = state.static_call_info() {
-                    if JIT.compiler.pass_manager.optimisable(
-                        *symbol,
-                        &JIT.compiler,
-                        entry.get_compiler_state(),
-                    ) {
-                        optimizable.insert(*symbol);
+/// Try to apply static call optimization
+#[unsafe(no_mangle)]
+pub extern "C" fn __jit_recompile_static_call() {
+    // Recompile targets
+    FLATCALLGRAPH.for_each_indirect_caller(|identifier| {
+        if let Some(symbol) = JIT.compiler().symbols.get_by_identifier(identifier) {
+            let recompile = JIT.gfp.cs_shared(|gfp| {
+                if let Some(entry) =  gfp.get(&symbol.id()) {
+                    if let Some(state) = entry.get_compiler_state() {
+                        match state.static_call_info() {
+                            Some(info) => {
+                                if info.as_slice().is_empty() {
+                                    return false;
+                                } else {
+                                    return true;
+                                }
+                            }
+                            None => return true,
+                        }
                     }
                 }
+
+                false
+            });
+
+            if recompile {
+                log::info!("Re-compiling {} (static-call)", symbol);
+                JIT.recompile(&symbol);
+                JIT.compile(&symbol);
             }
         }
     });
-
-    CBs::stop_the_world();
-
-    JIT.gfp.cs_exclusive(|gfp| {
-        for (symbol, entry) in gfp.iter_mut() {
-            if !optimizable.contains(symbol) {
-                continue;
-            }
-            entry.reset_state(JIT::<CBs, Alloc>::GFP_TRAMPOLINE_ENTRY_OFFSET as _);
-        }
-    });
-
-    // Time to optimize
-    for symbol in optimizable {
-        let symbol = JIT.compiler.symbols.get_by_id(symbol);
-        log::info!("Optimizing function {}", symbol.identifier());
-        JIT.compile(&symbol);
-    }
-
-    JIT.compiler.set_static_call_enabled(false);
-
-    CBs::resume_the_world();
-}
-
-/// Recompile the complete bitcode.
-#[cfg(feature = "std")]
-#[unsafe(no_mangle)]
-pub extern "C" fn __jit_recompile() {
-    use crate::jit::user_allocator::DefaultUserspaceAllocator;
-    use crate::jit::user_callbacks::UserspaceCallbacks;
-
-    __jit_recompile_helper::<UserspaceCallbacks, DefaultUserspaceAllocator>();
-}
-
-/// Recompile the complete bitcode.
-#[cfg(feature = "freestanding")]
-#[unsafe(no_mangle)]
-pub extern "C" fn __jit_recompile() {
-    use crate::jit::freestanding_allocator::FreestandingAllocator;
-    use crate::jit::freestanding_callbacks::FreestandingCallbacks;
-
-    __jit_recompile_helper::<FreestandingCallbacks, FreestandingAllocator<FreestandingCallbacks>>();
-}
-
-/// Try to apply static call optimization
-#[cfg(feature = "std")]
-#[unsafe(no_mangle)]
-pub extern "C" fn __jit_optimize_static_call() {
-    use crate::jit::user_allocator::DefaultUserspaceAllocator;
-    use crate::jit::user_callbacks::UserspaceCallbacks;
-
-    __jit_static_call_optimisation_helper::<UserspaceCallbacks, DefaultUserspaceAllocator>();
-}
-
-/// Try to apply static call optimization
-#[cfg(feature = "freestanding")]
-#[unsafe(no_mangle)]
-pub extern "C" fn __jit_optimize_static_call() {
-    use crate::jit::freestanding_allocator::FreestandingAllocator;
-    use crate::jit::freestanding_callbacks::FreestandingCallbacks;
-
-    __jit_optimize_static_call_helper::<
-        FreestandingCallbacks,
-        FreestandingAllocator<FreestandingCallbacks>,
-    >();
 }
 
 unsafe extern "C" {
@@ -1532,7 +1486,8 @@ unsafe extern "C" {
 #[unsafe(no_mangle)]
 pub extern "C" fn __jit_optimize_helper(ip: *const c_void) {
     if let Some(symbol) = JIT.symbol_by_ip(ip) {
-        JIT.recompile(symbol);
+        JIT.recompile(&symbol);
+        JIT.compile(&symbol);
     }
 }
 
@@ -1546,10 +1501,14 @@ pub extern "C" fn __jit_deoptimize_helper(ip: *const c_void) -> *const c_void {
         }
     };
 
-    todo!(
-        "Implement recompilation for de-optimisation target function at {}",
-        symbol
-    );
+    log::info!("De-optimizing {}", symbol);
+    let address = JIT
+        .symbol_table
+        .cs_shared(|symbol_table| *symbol_table.get(&symbol.id()).unwrap());
+
+    JIT.recompile(&symbol);
+
+    address.as_ptr()
 }
 
 /// Helper to get current epoch.
@@ -1633,9 +1592,9 @@ pub mod freestanding {
         //
         log::set_logger(&FREESTANDING_LOGGER).unwrap();
         if cfg!(debug_assertions) {
-            log::set_max_level(log::LevelFilter::Info);
+            log::set_max_level(log::LevelFilter::Error);
         } else {
-            log::set_max_level(log::LevelFilter::Info);
+            log::set_max_level(log::LevelFilter::Error);
         }
 
         // Step 3.1: Initialize JIT compiler

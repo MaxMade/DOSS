@@ -5,12 +5,11 @@ use core::ffi::c_void;
 use core::fmt::Display;
 
 use alloc::collections::btree_set::BTreeSet;
+use alloc::vec::Vec;
 
 use crate::arch::arch;
 use crate::assembly::basic_block::BasicBlock;
-use crate::assembly::call::Call;
 use crate::assembly::call::StaticCallSource;
-use crate::assembly::cmov::CMov;
 use crate::assembly::cmp::Cmp;
 use crate::assembly::condition::Condition;
 use crate::assembly::function::Function;
@@ -105,7 +104,7 @@ impl StaticCall {
     fn try_apply(&self, function: &mut Function) -> bool {
         let mut applicable = false;
 
-        let mut targets = BTreeSet::new();
+        let mut targets = Vec::new();
         for basic_block in function.basic_blocks() {
             for instruction in basic_block.instructions() {
                 let call = match instruction {
@@ -131,7 +130,15 @@ impl StaticCall {
                         applicable = true;
 
                         // Inlined target must be checked
-                        targets.insert(info.clone());
+                        let reg = info.paramter().clone();
+                        let offset = Immediate::smallest_imm(info.base_offset() as _);
+                        let symbol = info.symbol().clone();
+
+                        if !targets.iter().any(|(other_reg, other_offset, _)| {
+                            reg == *other_reg && offset == *other_offset
+                        }) {
+                            targets.push((reg, offset, symbol));
+                        }
                     }
                     Err(StaticCallError::ConflictingResults) => {
                         // Remove instrumentation
@@ -149,14 +156,9 @@ impl StaticCall {
             }
         }
 
-        for target in targets.iter() {
-            // Process check
-            let reg = *target.paramter();
-            let offset = Immediate::smallest_imm(target.base_offset() as _);
-            let symbol = target.symbol();
-
+        for (reg, offset, symbol) in targets {
             // Sanity checks
-            let slice = match JIT.read(symbol) {
+            let slice = match JIT.read(&symbol) {
                 Some(slice) => slice,
                 None => {
                     // Something went wrong...
@@ -189,7 +191,7 @@ impl StaticCall {
             //   cmp <offset>(%<reg>), $<expected>
             //   je 1f
             //   movabs __jit_deoptimize,%rax
-            //   call   *%rax
+            //   jmp   *%rax
             // 1:
             let mut basic_block_0 = BasicBlock::new();
 
@@ -211,9 +213,10 @@ impl StaticCall {
                 Operand::Register(Register::RAX),
             )));
 
-            basic_block_0.append_instruction(Instruction::Call(Call::new(Operand::Register(
-                Register::RAX,
-            ))));
+            basic_block_0.append_instruction(Instruction::Jmp(Jmp::new(
+                Operand::Register(Register::RAX),
+                None,
+            )));
 
             function.insert_basic_block(0, basic_block_0);
 
@@ -248,15 +251,15 @@ impl StaticCall {
                     }
                 };
 
-                infos.insert(info.clone());
+                let reg = info.paramter().clone();
+                let offset = Immediate::smallest_imm(info.base_offset() as _);
+                let symbol = info.symbol().clone();
+
+                infos.insert((reg, offset, symbol));
             }
         }
 
-        for info in infos {
-            let reg = *info.paramter();
-            let offset = Immediate::smallest_imm(info.base_offset() as _);
-            let symbol = info.symbol();
-
+        for (reg, offset, symbol) in infos {
             let label_0 = CodeGenerationPass::allocate_label();
             let label_1 = CodeGenerationPass::allocate_label();
             let label_2 = CodeGenerationPass::allocate_label();
@@ -264,41 +267,38 @@ impl StaticCall {
             let label_4 = CodeGenerationPass::allocate_label();
 
             /*
-            * /* Case 0: NULL Check */
-            * 0:
-            *     test %<reg>, %<reg>
-            *     mov $-1, %rax
-            *     jz 4f
-            *
-            * /* Case 1: Conflict */
-            * 1:
-            *     lea symbol(%rip), %r10
-            *     mov (%r10), %r10
-            *     lea offset(%<reg>), %r11
-            *     mov (%r11), %r11
-            *     cmp %r10, %r11
-            *     jz 4f
-            *
-            * /* Case 2: Zero Check */
-            * 2:
-            *     test %r10, %r10
-            *     mov %r11, %rax
-            *     jz 4f
-            *
-            * /* Case 3: No update */
-            * 3:
-            *
-            * /* Write result */
-            * 4:
-            *     lea symbol(%rip), %r10
-            *     mov %rax, %r10
-            */
+             * /* Case 0: NULL Check */
+             * 0:
+             *     test %<reg>, %<reg>
+             *     lea symbol(%rip), %r10
+             *     jz 3f
+             *
+             * /* Case 1: Hit */
+             * 1:
+             *     mov (%r10), %r11
+             *     mov offset(%<reg>), %rax
+             *     cmp %rax, %r11
+             *     je 4f
+             *
+             * /* Case 2: Zero Check */
+             * 2:
+             *     test %r11, %r11
+             *     jz 4f
+             *
+             * /* Case 3: Conflict */
+             * 3:
+             *     mov $-1, %rax
+             *
+             * /* Write positive result */
+             * 4:
+             *     mov %rax, (%r10)
+             */
 
             // /* Case 0: NULL Check */
             // 0:
             //     test %<reg>, %<reg>
-            //     mov $-1, %rax
-            //     jz 4f
+            //     lea symbol(%rip), %r10
+            //     jz 3f
             let mut basic_block = BasicBlock::new();
 
             basic_block.append_instruction(Instruction::Label(label_0));
@@ -306,121 +306,90 @@ impl StaticCall {
             let test = Instruction::Test(Test::new(Operand::Register(reg), Operand::Register(reg)));
             basic_block.append_instruction(test);
 
-            let mov = Instruction::Mov(Mov::new(
-                Operand::Immediate(Immediate::Immediate64(-1)),
-                Operand::Register(Register::RAX),
-            ));
-            basic_block.append_instruction(mov);
-
-            let jmp = Instruction::Jmp(Jmp::new(Operand::Label(label_4), Some(Condition::Z)));
-            basic_block.append_instruction(jmp);
-
-            function.insert_basic_block(1, basic_block);
-
-            // /* Case 1: Conflict */
-            // 1:
-            //     lea symbol(%rip), %r10
-            //     mov (%r10), %r10
-            //     lea offset(%<reg>), %r11
-            //     mov (%r11), %r11
-            //     cmp %r10, %r11
-            //     jz 4f
-            let mut basic_block = BasicBlock::new();
-
-            basic_block.append_instruction(Instruction::Label(label_1));
-
             let lea = Instruction::Lea(Lea::new(
                 Operand::Memory(Memory::tmp_symbol(arch::WORD_SIZE as _, symbol.clone())),
                 Operand::Register(Register::R10),
             ));
             basic_block.append_instruction(lea);
 
+            let jmp = Instruction::Jmp(Jmp::new(Operand::Label(label_3), Some(Condition::Z)));
+            basic_block.append_instruction(jmp);
+
+            function.insert_basic_block(1, basic_block);
+
+            // /* Case 1: Hit */
+            // 1:
+            //     mov (%r10), %r11
+            //     mov offset(%<reg>), %rax
+            //     cmp %rax, %r11
+            //     je 4f
+            let mut basic_block = BasicBlock::new();
+
+            basic_block.append_instruction(Instruction::Label(label_1));
+
             let mov = Instruction::Mov(Mov::new(
                 Operand::Memory(Memory::base(arch::WORD_SIZE as _, Register::R10)),
-                Operand::Register(Register::R10),
-            ));
-            basic_block.append_instruction(mov);
-
-            let lea = Instruction::Lea(Lea::new(
-                Operand::Memory(Memory::base(arch::WORD_SIZE as _, Register::R11)),
                 Operand::Register(Register::R11),
             ));
-            basic_block.append_instruction(lea);
+            basic_block.append_instruction(mov);
 
             let mov = Instruction::Mov(Mov::new(
                 Operand::Memory(Memory::base_displacement(arch::WORD_SIZE as _, reg, offset)),
-                Operand::Register(Register::R11),
-            ));
-            basic_block.append_instruction(mov);
-
-            let cmp = Instruction::Cmp(Cmp::new(
-                Operand::Register(Register::R10),
-                Operand::Register(Register::R11),
-            ));
-            basic_block.append_instruction(cmp);
-
-            let mov = Instruction::Mov(Mov::new(
-                Operand::Memory(Memory::base_displacement(arch::WORD_SIZE, reg, offset)),
                 Operand::Register(Register::RAX),
             ));
             basic_block.append_instruction(mov);
 
-            let jmp = Instruction::Jmp(Jmp::new(Operand::Label(label_4), Some(Condition::Z)));
+            let cmp = Instruction::Cmp(Cmp::new(
+                Operand::Register(Register::RAX),
+                Operand::Register(Register::R11),
+            ));
+            basic_block.append_instruction(cmp);
+
+            let jmp = Instruction::Jmp(Jmp::new(Operand::Label(label_4), Some(Condition::E)));
             basic_block.append_instruction(jmp);
 
             function.insert_basic_block(2, basic_block);
 
             // /* Case 2: Zero Check */
             // 2:
-            //     test %r10, %r10
-            //     mov %r11, %rax
+            //     test %r11 %r11
             //     jz 4f
             let mut basic_block = BasicBlock::new();
 
             basic_block.append_instruction(Instruction::Label(label_2));
 
-            let cmp = Instruction::Cmp(Cmp::new(
-                Operand::Register(Register::RAX),
+            let test = Instruction::Test(Test::new(
+                Operand::Register(Register::R11),
                 Operand::Register(Register::R11),
             ));
-            basic_block.append_instruction(cmp);
+            basic_block.append_instruction(test);
 
-            let mov = Instruction::Mov(Mov::new(
-                Operand::Immediate(Immediate::Immediate64(-1)),
-                Operand::Register(Register::R11),
-            ));
-            basic_block.append_instruction(mov);
-
-            let cmov = Instruction::CMov(CMov::new(
-                Operand::Register(Register::R11),
-                Operand::Register(Register::RAX),
-                Condition::NE,
-            ));
-            basic_block.append_instruction(cmov);
+            let jmp = Instruction::Jmp(Jmp::new(Operand::Label(label_4), Some(Condition::Z)));
+            basic_block.append_instruction(jmp);
 
             function.insert_basic_block(3, basic_block);
 
-            // /* Case 3: No update */
+            // /* Case 3: Conflict */
             // 3:
+            //     mov $-1, %rax
             let mut basic_block = BasicBlock::new();
 
             basic_block.append_instruction(Instruction::Label(label_3));
+
+            let mov = Instruction::Mov(Mov::new(
+                Operand::Immediate(Immediate::Immediate64(-1)),
+                Operand::Register(Register::RAX),
+            ));
+            basic_block.append_instruction(mov);
 
             function.insert_basic_block(4, basic_block);
 
             // /* Write result */
             // 4:
-            //     lea symbol(%rip), %r10
-            //     mov %rax, %r10
+            //     mov %rax, (%r10)
             let mut basic_block = BasicBlock::new();
 
             basic_block.append_instruction(Instruction::Label(label_4));
-
-            let lea = Instruction::Lea(Lea::new(
-                Operand::Memory(Memory::tmp_symbol(arch::WORD_SIZE as _, symbol.clone())),
-                Operand::Register(Register::R10),
-            ));
-            basic_block.append_instruction(lea);
 
             let mov = Instruction::Mov(Mov::new(
                 Operand::Register(Register::RAX),

@@ -8,11 +8,11 @@ use core::fmt::Display;
 
 use alloc::collections::btree_map::BTreeMap;
 use alloc::collections::btree_set::BTreeSet;
-use zydis::ffi::OperandMemory as ZydisMemory;
 use zydis::EncoderOperand as ZydisOperand;
 use zydis::EncoderRequest as ZydisEncoderRequest;
 use zydis::Mnemonic as ZydisMnemonic;
 use zydis::Register as ZydisRegister;
+use zydis::ffi::OperandMemory as ZydisMemory;
 
 use crate::arch::arch;
 use crate::assembler::relocation::Relocation;
@@ -73,9 +73,9 @@ use crate::assembly::xadd::XAdd;
 use crate::assembly::xchg::XChg;
 use crate::assembly::xor::Xor;
 use crate::compiler::compiler::Compiler;
+use crate::compiler::elf::ELF;
 use crate::compiler::elf::ELF64Rela;
 use crate::compiler::elf::Section;
-use crate::compiler::elf::ELF;
 use crate::compiler::symbol::SymbolID;
 use crate::jit::prefix::Prefix;
 
@@ -565,7 +565,15 @@ impl Assembler {
 
                 state.buffer_add(&request[..]);
             }
-            Operand::Register(_) => todo!(),
+            operand @ Operand::Register(_) => {
+                let operand = Self::assemble_operand(state, operand);
+
+                let request = ZydisEncoderRequest::new64(ZydisMnemonic::JMP)
+                    .add_operand(operand)
+                    .encode()
+                    .unwrap();
+                state.buffer_add(&request[..]);
+            }
             Operand::Immediate(_) => todo!(),
             Operand::Memory(_) => todo!(),
             Operand::Symbol(_) => todo!(),

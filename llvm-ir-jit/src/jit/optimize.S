@@ -28,4 +28,7 @@ __jit_deoptimize:
     mov %rsi, -16(%rbp)
     mov %rdi, -8(%rbp)
 
+	mov %rbp, %rsp
+	pop %rbp
+
 	jmp *%rax

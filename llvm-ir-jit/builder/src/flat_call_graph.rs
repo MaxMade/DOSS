@@ -740,6 +740,9 @@ impl FlatCallGraph {
             .collect();
         direct_setup.sort();
 
+        let mut indirect_callers: Vec<_> = self.indirect_called_fns.iter().filter(|(_, types)| !types.is_empty()).map(|(function, _)| functions.binary_search(&function.0).unwrap()).collect();
+        indirect_callers.sort();
+
         // Write definition of call-graph structure
         writeln!(
             file,
@@ -767,6 +770,9 @@ pub struct FlatCallGraph {{
     // List of directly reachable functions used during setup (sorted by their ID)
     direct_setup: [FunctionID; {}],
 
+    // List of functions indirectly calling another function (sorted by their ID)
+    indirect_callers: [FunctionID; {}],
+
     // List of all functions (sorted by their identifier)
     functions: [&'static str; {}],
 }}",
@@ -776,6 +782,7 @@ pub struct FlatCallGraph {{
             direct_memory.len(),
             direct_non_preemptable.len(),
             direct_setup.len(),
+            indirect_callers.len(),
             self.functions.len(),
         )?;
 
@@ -791,6 +798,7 @@ pub const FLATCALLGRAPH: FlatCallGraph = FlatCallGraph {{
     direct_memory: {:?},
     direct_non_preemptable: {:?},
     direct_setup: {:?},
+    indirect_callers: {:?},
     functions: {:?},
 }};",
             memory,
@@ -799,6 +807,7 @@ pub const FLATCALLGRAPH: FlatCallGraph = FlatCallGraph {{
             direct_memory,
             direct_non_preemptable,
             direct_setup,
+            indirect_callers,
             functions
         )?;
 
@@ -896,6 +905,15 @@ impl FlatCallGraph {{
     pub fn for_each_directly_setup<CB: FnMut(&'static str)>(&self, callback: CB) {{
         let mut callback = callback;
         for function_id in self.direct_setup.iter() {{
+            let function = self.functions[*function_id as usize];
+            callback(function);
+        }}
+    }}
+
+    /// Execute `callback` for each function identifier calling another function indirectly.
+    pub fn for_each_indirect_caller<CB: FnMut(&'static str)>(&self, callback: CB) {{
+        let mut callback = callback;
+        for function_id in self.indirect_callers.iter() {{
             let function = self.functions[*function_id as usize];
             callback(function);
         }}
