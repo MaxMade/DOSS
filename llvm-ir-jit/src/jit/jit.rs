@@ -1445,30 +1445,34 @@ pub extern "C" fn __jit_recompile() {
 pub extern "C" fn __jit_recompile_static_call() {
     // Recompile targets
     FLATCALLGRAPH.for_each_indirect_caller(|identifier| {
-        if let Some(symbol) = JIT.compiler().symbols.get_by_identifier(identifier) {
-            let recompile = JIT.gfp.cs_shared(|gfp| {
-                if let Some(entry) =  gfp.get(&symbol.id()) {
-                    if let Some(state) = entry.get_compiler_state() {
-                        match state.static_call_info() {
-                            Some(info) => {
-                                if info.as_slice().is_empty() {
-                                    return false;
-                                } else {
-                                    return true;
+        if !FLATCALLGRAPH.is_direclty_non_preemptable(identifier) {
+            if !FLATCALLGRAPH.is_directly_memory(identifier) {
+                if let Some(symbol) = JIT.compiler().symbols.get_by_identifier(identifier) {
+                    let recompile = JIT.gfp.cs_shared(|gfp| {
+                        if let Some(entry) = gfp.get(&symbol.id()) {
+                            if let Some(state) = entry.get_compiler_state() {
+                                match state.static_call_info() {
+                                    Some(info) => {
+                                        if info.as_slice().is_empty() {
+                                            return false;
+                                        } else {
+                                            return true;
+                                        }
+                                    }
+                                    None => return true,
                                 }
                             }
-                            None => return true,
                         }
+
+                        false
+                    });
+
+                    if recompile {
+                        log::info!("Re-compiling {} (static-call)", symbol);
+                        JIT.recompile(&symbol);
+                        JIT.compile(&symbol);
                     }
                 }
-
-                false
-            });
-
-            if recompile {
-                log::info!("Re-compiling {} (static-call)", symbol);
-                JIT.recompile(&symbol);
-                JIT.compile(&symbol);
             }
         }
     });
@@ -1501,7 +1505,7 @@ pub extern "C" fn __jit_deoptimize_helper(ip: *const c_void) -> *const c_void {
         }
     };
 
-    log::info!("De-optimizing {}", symbol);
+    log::error!("Deoptimize {}", symbol);
     let address = JIT
         .symbol_table
         .cs_shared(|symbol_table| *symbol_table.get(&symbol.id()).unwrap());
