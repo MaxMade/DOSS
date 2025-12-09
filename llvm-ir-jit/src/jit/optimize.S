@@ -11,6 +11,7 @@ __jit_deoptimize:
     mov %rsp, %rbp
     sub $48, %rsp
 
+	// Save context
     mov %rdi, -8(%rbp)
     mov %rsi, -16(%rbp)
     mov %rdx, -24(%rbp)
@@ -18,9 +19,11 @@ __jit_deoptimize:
     mov %r8, -40(%rbp)
     mov %r9, -48(%rbp)
 
+	// Load instruction pointer
 	mov 0x30(%rsp), %rdi
 	call __jit_deoptimize_helper
 
+	// Restore context
     mov %r9, -48(%rbp)
     mov %r8, -40(%rbp)
     mov %rcx, -32(%rbp)
@@ -31,4 +34,8 @@ __jit_deoptimize:
 	mov %rbp, %rsp
 	pop %rbp
 
+	// Remove return address
+	add $8, %rsp
+
+	/// Jump to new version
 	jmp *%rax

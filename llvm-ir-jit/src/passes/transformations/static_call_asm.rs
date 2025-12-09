@@ -191,7 +191,7 @@ impl StaticCall {
             //   cmp <offset>(%<reg>), $<expected>
             //   je 1f
             //   movabs __jit_deoptimize,%rax
-            //   jmp   *%rax
+            //   call *%rax
             // 1:
             let mut basic_block_0 = BasicBlock::new();
 
@@ -213,7 +213,7 @@ impl StaticCall {
                 Operand::Register(Register::RAX),
             )));
 
-            basic_block_0.append_instruction(Instruction::Jmp(Jmp::new(
+            basic_block_0.append_instruction(Instruction::Call(Call::new(
                 Operand::Register(Register::RAX),
                 None,
             )));
