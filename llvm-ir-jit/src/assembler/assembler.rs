@@ -11,6 +11,7 @@ use alloc::collections::btree_set::BTreeSet;
 use zydis::ffi::OperandMemory as ZydisMemory;
 use zydis::EncoderOperand as ZydisOperand;
 use zydis::EncoderRequest as ZydisEncoderRequest;
+use zydis::InstructionAttributes;
 use zydis::Mnemonic as ZydisMnemonic;
 use zydis::Register as ZydisRegister;
 
@@ -58,6 +59,7 @@ use crate::assembly::operand::Memory;
 use crate::assembly::operand::Operand;
 use crate::assembly::operand::Register;
 use crate::assembly::operand::Scale;
+use crate::assembly::operand::Segment;
 use crate::assembly::operand::SizedOperand;
 use crate::assembly::or::Or;
 use crate::assembly::pop::Pop;
@@ -208,6 +210,7 @@ impl Assembler {
             Operand::Memory(Memory {
                 size: _,
                 base: None,
+                segment: None,
                 symbol: Some(symbol),
                 tmp_symbol: None,
                 index: None,
@@ -454,6 +457,27 @@ impl Assembler {
                 );
                 log::trace!("Adding internal relocation {} ({})", relocation, symbol);
                 state.add_relocation(relocation);
+            }
+            Some(Operand::Memory(Memory {
+                size,
+                segment: Some(Segment::GS),
+                base: None,
+                symbol: None,
+                tmp_symbol: None,
+                index: None,
+                scale: None,
+                displacement: Some(displacement),
+            })) => {
+                let displacement: i64 = (*displacement).try_into().unwrap();
+                let src = ZydisOperand::mem_abs(*size as _, displacement as _);
+
+                let request = ZydisEncoderRequest::new64(ZydisMnemonic::MOV)
+                    .add_operand(dst)
+                    .add_operand(src)
+                    .set_prefixes(InstructionAttributes::HAS_SEGMENT_GS)
+                    .encode()
+                    .unwrap();
+                state.buffer_add(&request[..]);
             }
             _ => {
                 let src = instruction.get_src().unwrap();

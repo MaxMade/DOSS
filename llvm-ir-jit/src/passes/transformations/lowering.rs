@@ -98,6 +98,17 @@ impl LoweringPass {
         Self {}
     }
 
+    fn validate_asm_contrains(contrains: &str) -> bool {
+        const VALID_CONTRAINS: [&'static str; 4] = ["=r,", "~{dirflag}", "~{fpsr}", "~{flags}"];
+        for constrain in contrains.split(";") {
+            if !VALID_CONTRAINS.contains(&constrain) {
+                return false;
+            }
+        }
+
+        true
+    }
+
     /// Resolve a opearnd
     fn resolve_operand(
         state: &mut State,
@@ -683,7 +694,17 @@ impl LoweringPass {
                     .collect();
                 LirOperand::Blob(blob)
             }
-            llvm_ir_parser::bitcode::constant::Constant::Inlineasm { .. } => todo!(),
+            llvm_ir_parser::bitcode::constant::Constant::Inlineasm {
+                asm_string,
+                constraints_string,
+                ..
+            } => {
+                if Self::validate_asm_contrains(constraints_string) {
+                    todo!("Unsupported constrain list: {}", constraints_string);
+                }
+
+                LirOperand::InlineAssembly(asm_string.clone())
+            }
         }
     }
 

@@ -38,6 +38,8 @@ pub enum Operand {
     Null(usize),
     /// String operand.
     String(Vec<u8>),
+    /// Inline Assembly
+    InlineAssembly(String),
 }
 
 impl Operand {
@@ -62,6 +64,7 @@ impl Operand {
             Operand::Blob(_) => Err(()),
             Operand::Null(_) => Err(()),
             Operand::String(_) => Err(()),
+            Operand::InlineAssembly(_) => Err(()),
         }
     }
 
@@ -86,6 +89,7 @@ impl Operand {
             Operand::Blob(_) => Err(()),
             Operand::Null(_) => Err(()),
             Operand::String(_) => Err(()),
+            Operand::InlineAssembly(_) => Err(()),
         }
     }
 }
@@ -143,6 +147,7 @@ impl Display for Operand {
                 }
                 write!(f, "\"")
             }
+            Operand::InlineAssembly(operand) => write!(f, "{}", operand),
         }
     }
 }
@@ -189,6 +194,7 @@ impl TryFrom<Operand> for LocalVariable {
             Operand::Blob(_) => Err(()),
             Operand::Null(_) => Err(()),
             Operand::String(_) => Err(()),
+            Operand::InlineAssembly(_) => Err(()),
         }
     }
 }
@@ -393,6 +399,7 @@ impl TryFrom<Operand> for Immediate {
             Operand::Blob(_) => Err(()),
             Operand::Null(_) => Err(()),
             Operand::String(_) => Err(()),
+            Operand::InlineAssembly(_) => Err(()),
         }
     }
 }
@@ -1024,6 +1031,7 @@ impl TryFrom<Operand> for PhysicalRegister {
             Operand::Blob(_) => Err(()),
             Operand::Null(_) => Err(()),
             Operand::String(_) => Err(()),
+            Operand::InlineAssembly(_) => Err(()),
         }
     }
 }
@@ -1317,6 +1325,7 @@ impl TryFrom<Operand> for VirtualRegister {
             Operand::Blob(_) => Err(()),
             Operand::Null(_) => Err(()),
             Operand::String(_) => Err(()),
+            Operand::InlineAssembly(_) => Err(()),
         }
     }
 }
@@ -1388,6 +1397,7 @@ impl TryFrom<Operand> for VirtualRegisterIndirect {
             Operand::Blob(_) => Err(()),
             Operand::Null(_) => Err(()),
             Operand::String(_) => Err(()),
+            Operand::InlineAssembly(_) => Err(()),
         }
     }
 }
@@ -1459,6 +1469,7 @@ impl TryFrom<Operand> for PhysicalRegisterIndirect {
             Operand::Blob(_) => Err(()),
             Operand::Null(_) => Err(()),
             Operand::String(_) => Err(()),
+            Operand::InlineAssembly(_) => Err(()),
         }
     }
 }

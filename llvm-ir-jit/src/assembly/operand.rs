@@ -481,6 +481,24 @@ impl SizedOperand for Register {
     }
 }
 
+/// Segment for Segment override prefixes
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Segment {
+    /// `fs` prefix
+    FS,
+    /// `gs` prefix
+    GS,
+}
+
+impl Display for Segment {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        match self {
+            Segment::FS => write!(f, "fs"),
+            Segment::GS => write!(f, "gs"),
+        }
+    }
+}
+
 /// Immediate value (e.g. `$42`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Immediate {
@@ -721,6 +739,7 @@ impl TryFrom<i64> for Scale {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Memory {
     pub(crate) size: usize,
+    pub(crate) segment: Option<Segment>,
     pub(crate) base: Option<Register>,
     pub(crate) symbol: Option<Symbol>,
     pub(crate) tmp_symbol: Option<TemporarySymbol>,
@@ -760,6 +779,7 @@ impl Memory {
         Self {
             size,
             base: None,
+            segment: None,
             symbol: Some(symbol),
             tmp_symbol: None,
             index: None,
@@ -773,6 +793,7 @@ impl Memory {
         Self {
             size,
             base: None,
+            segment: None,
             symbol: None,
             tmp_symbol: Some(tmp_symbol),
             index: None,
@@ -786,6 +807,7 @@ impl Memory {
         Self {
             size,
             base: None,
+            segment: None,
             symbol: Some(symbol),
             tmp_symbol: None,
             index: None,
@@ -799,6 +821,7 @@ impl Memory {
         Self {
             size,
             base: None,
+            segment: None,
             symbol: None,
             tmp_symbol: None,
             index: None,
@@ -812,6 +835,7 @@ impl Memory {
         Self {
             size,
             base: Some(base),
+            segment: None,
             symbol: None,
             tmp_symbol: None,
             index: None,
@@ -825,6 +849,7 @@ impl Memory {
         Self {
             size,
             base: Some(base),
+            segment: None,
             symbol: None,
             tmp_symbol: None,
             index: Some(index),
@@ -838,6 +863,7 @@ impl Memory {
         Self {
             size,
             base: Some(base),
+            segment: None,
             symbol: None,
             tmp_symbol: None,
             index: None,
@@ -856,6 +882,7 @@ impl Memory {
         Self {
             size,
             base: Some(base),
+            segment: None,
             symbol: None,
             tmp_symbol: None,
             index: Some(index),
@@ -869,6 +896,7 @@ impl Memory {
         Self {
             size,
             base: Some(base),
+            segment: None,
             symbol: None,
             tmp_symbol: None,
             index: Some(index),
@@ -887,6 +915,7 @@ impl Memory {
         Self {
             size,
             base: None,
+            segment: None,
             symbol: None,
             tmp_symbol: None,
             index: Some(index),
@@ -906,6 +935,7 @@ impl Memory {
         Self {
             size,
             base: Some(base),
+            segment: None,
             symbol: None,
             tmp_symbol: None,
             index: Some(index),
@@ -930,6 +960,10 @@ impl Display for Memory {
             write!(f, "{}", tmp_symbol)?;
         }
 
+        if let Some(segment) = &self.segment {
+            write!(f, "%{}:", segment)?;
+        }
+
         if let Some(displacement) = self.displacement {
             let value = match displacement {
                 Immediate::Immediate8(value) => value as i64,
@@ -940,7 +974,9 @@ impl Display for Memory {
             write!(f, "{:+}", value)?;
         }
 
-        write!(f, "(")?;
+        if self.segment.is_none() {
+            write!(f, "(")?;
+        }
 
         if let Some(base) = self.base {
             write!(f, "{}", base)?;
@@ -970,7 +1006,9 @@ impl Display for Memory {
             write!(f, "{}", scale)?;
         }
 
-        write!(f, ")")?;
+        if self.segment.is_none() {
+            write!(f, ")")?;
+        }
 
         Ok(())
     }
