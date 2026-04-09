@@ -2052,6 +2052,16 @@ jit!(
 
 // TODO: Requires redirecting stdout/stderr
 // jit!(static_call, "static_call", Version::Default, &[], 0, false, false);
+//
+jit!(
+    segmented_tls,
+    "segmented_tls",
+    Version::Default,
+    &[],
+    42,
+    false,
+    false
+);
 
 mod interpreter_only {
     use super::*;

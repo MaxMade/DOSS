@@ -72,6 +72,7 @@ use crate::assembly::operand::Memory as AsmMemory;
 use crate::assembly::operand::Operand as AsmOperand;
 use crate::assembly::operand::Register as AsmRegister;
 use crate::assembly::operand::Scale as AsmScale;
+use crate::assembly::operand::Segment as AsmSegment;
 use crate::assembly::or::Or as AsmOr;
 use crate::assembly::pop::Pop as AsmPop;
 use crate::assembly::push::Push as AsmPush;
@@ -189,6 +190,7 @@ impl CodeGenerationPass {
             LirOperand::VirtualRegisterPair(_, _) => {
                 panic!("The input (lowered) code must not contain any virtual registers!")
             }
+            LirOperand::InlineAssembly(_) => todo!(),
         }
     }
 
@@ -753,6 +755,7 @@ impl CodeGenerationPass {
             LirOperand::Blob(blob) => Self::assemble_static_lir_blob(compiler, &blob[..]),
             LirOperand::Null(size) => AsmOperand::Null(*size),
             LirOperand::String(string) => AsmOperand::String(string.clone()),
+            LirOperand::InlineAssembly(_) => todo!(),
         }
     }
 }
@@ -1198,34 +1201,68 @@ impl Pass for CodeGenerationPass {
                             }
                         }
 
-                        let target = Self::assemble_lir_operand(
-                            &mut state,
-                            compiler_state,
-                            &lir_call.get_target(),
-                        );
-                        let mut asm_call = AsmCall::new(target);
+                        match lir_call.get_target() {
+                            LirOperand::InlineAssembly(assembly) => {
+                                let mut operands = lir_call
+                                    .get_dst()
+                                    .into_iter()
+                                    .chain(lir_call.get_parameters().into_iter());
+                                match assembly.as_str() {
+                                    "movq %gs:0x00, $0" => {
+                                        let asm_src = AsmOperand::Memory(AsmMemory {
+                                            size: arch::WORD_SIZE,
+                                            segment: Some(AsmSegment::GS),
+                                            base: None,
+                                            symbol: None,
+                                            tmp_symbol: None,
+                                            index: None,
+                                            scale: None,
+                                            displacement: Some(AsmImmediate::Immediate8(0)),
+                                        });
 
-                        // Transform static call information
-                        if let Some(info) = lir_call.get_static_call_info() {
-                            if let Some(parameter) = state.parameters.get(&info.paramter()) {
-                                let base_offset = info.base_offset();
-                                let callback_offset = info.callback_offset();
-                                let symbol = info.symbol().clone();
+                                        let asm_dst = Self::assemble_lir_operand(
+                                            &mut state,
+                                            compiler_state,
+                                            operands.next().unwrap(),
+                                        );
 
-                                let info = AsmStaticCallSource::new(
-                                    parameter.clone(),
-                                    base_offset,
-                                    callback_offset,
-                                    symbol,
-                                );
-                                asm_call.set_static_call_info(Some(info));
+                                        let asm_mov =
+                                            AsmInstruction::Mov(AsmMov::new(asm_src, asm_dst));
+
+                                        asm_basic_block.append_instruction(asm_mov);
+                                    }
+                                    _ => todo!("Unsupported inline assembly string: {}", assembly),
+                                };
                             }
-                        }
+                            target => {
+                                let target =
+                                    Self::assemble_lir_operand(&mut state, compiler_state, &target);
+                                let mut asm_call = AsmCall::new(target);
 
-                        let mut asm_call = AsmInstruction::Call(asm_call);
-                        asm_call.set_debug_loc(lir_call.get_debug_loc().cloned());
+                                // Transform static call information
+                                if let Some(info) = lir_call.get_static_call_info() {
+                                    if let Some(parameter) = state.parameters.get(&info.paramter())
+                                    {
+                                        let base_offset = info.base_offset();
+                                        let callback_offset = info.callback_offset();
+                                        let symbol = info.symbol().clone();
 
-                        asm_basic_block.append_instruction(asm_call);
+                                        let info = AsmStaticCallSource::new(
+                                            parameter.clone(),
+                                            base_offset,
+                                            callback_offset,
+                                            symbol,
+                                        );
+                                        asm_call.set_static_call_info(Some(info));
+                                    }
+                                }
+
+                                let mut asm_call = AsmInstruction::Call(asm_call);
+                                asm_call.set_debug_loc(lir_call.get_debug_loc().cloned());
+
+                                asm_basic_block.append_instruction(asm_call);
+                            }
+                        };
                     }
                     crate::lowered::instruction::Instruction::Cmp(lir_cmp) => {
                         let left_src = Self::assemble_lir_operand(
@@ -1360,7 +1397,7 @@ impl Pass for CodeGenerationPass {
 
                         let mut asm_lea = match (&src, &index, scale, displacement) {
                             (AsmOperand::Memory(src), None, None, None) => AsmInstruction::Lea(AsmLea::new(AsmOperand::Memory(src.clone()), dst.clone())),
-                            (AsmOperand::Memory(AsmMemory { size, base: Some(mem_base), index: None, scale: _, displacement: mem_displacement, symbol: None, tmp_symbol: None }), Some(AsmOperand::Immediate(lea_index)), Some(lea_scale), lea_displacement) => {
+                            (AsmOperand::Memory(AsmMemory { size, segment: None, base: Some(mem_base), index: None, scale: _, displacement: mem_displacement, symbol: None, tmp_symbol: None }), Some(AsmOperand::Immediate(lea_index)), Some(lea_scale), lea_displacement) => {
                                 let mem_displacement: i64 = match mem_displacement {
                                     Some(mem_displacement) => (*mem_displacement).try_into().unwrap(),
                                     None => 0,
@@ -1376,7 +1413,7 @@ impl Pass for CodeGenerationPass {
                                 let src = AsmOperand::Memory(AsmMemory::base_displacement(*size, *mem_base, displacement));
                                 AsmInstruction::Lea(AsmLea::new(src, dst.clone()))
                             }
-                            (AsmOperand::Memory(AsmMemory { size, base: Some(mem_base), index: None, scale: _, displacement: mem_displacement, symbol: None, tmp_symbol: None}), None, _, lea_displacement) => {
+                            (AsmOperand::Memory(AsmMemory { size, segment: None, base: Some(mem_base), index: None, scale: _, displacement: mem_displacement, symbol: None, tmp_symbol: None}), None, _, lea_displacement) => {
                                 let mem_displacement: i64 = match mem_displacement {
                                     Some(mem_displacement) => (*mem_displacement).try_into().unwrap(),
                                     None => 0,
@@ -1401,7 +1438,7 @@ impl Pass for CodeGenerationPass {
                                 let src = AsmOperand::Memory(AsmMemory::base_displacement(8, *reg, displacement));
                                 AsmInstruction::Lea(AsmLea::new(src, dst.clone()))
                             }
-                            (AsmOperand::Memory(AsmMemory { size, base: Some(mem_base), index: None, scale: _, displacement: mem_displacement, symbol: None, tmp_symbol: None}), Some(AsmOperand::Register(lea_index)), Some(lea_scale), lea_displacement) => {
+                            (AsmOperand::Memory(AsmMemory { size, segment: None, base: Some(mem_base), index: None, scale: _, displacement: mem_displacement, symbol: None, tmp_symbol: None}), Some(AsmOperand::Register(lea_index)), Some(lea_scale), lea_displacement) => {
                                 let mem_displacement: i64 = match mem_displacement {
                                     Some(mem_displacement) => (*mem_displacement).try_into().unwrap(),
                                     None => 0,
@@ -1532,6 +1569,7 @@ impl Pass for CodeGenerationPass {
                                 AsmOperand::Memory(AsmMemory {
                                     size: _,
                                     base: Some(base),
+                                    segment: None,
                                     symbol: None,
                                     tmp_symbol: None,
                                     index: None,
