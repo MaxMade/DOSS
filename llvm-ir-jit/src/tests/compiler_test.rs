@@ -3846,6 +3846,15 @@ mod asm {
         // compile_asm!(tacle_fmref, "tacle_fmref", Version::Default, &[], 0, true);
         // compile_asm!(tacle_susan, "tacle_susan", Version::Default, &[], 0, true);
     }
+
+    compile_asm!(
+        segmented_tls,
+        "segmented_tls",
+        Version::Default,
+        &[],
+        42,
+        true
+    );
 }
 
 mod obj {
@@ -5282,6 +5291,15 @@ mod obj {
     // compile_obj!(tacle_fmref, "tacle_fmref", Version::Default, &[], 0, false);
     // compile_obj!(tacle_susan, "tacle_susan", Version::Default, &[], 0, false);
 
+    compile_obj!(
+        segmented_tls,
+        "segmented_tls",
+        Version::Default,
+        &[],
+        42,
+        false
+    );
+
     mod spectrev1_mitigation {
         use super::*;
 
@@ -6530,5 +6548,14 @@ mod obj {
         // compile_obj!(tacle_epic, "tacle_epic", Version::Default, &[], 0, true);
         // compile_obj!(tacle_fmref, "tacle_fmref", Version::Default, &[], 0, true);
         // compile_obj!(tacle_susan, "tacle_susan", Version::Default, &[], 0, true);
+
+        compile_obj!(
+            segmented_tls,
+            "segmented_tls",
+            Version::Default,
+            &[],
+            42,
+            true
+        );
     }
 }

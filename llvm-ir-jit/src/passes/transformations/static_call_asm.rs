@@ -266,35 +266,35 @@ impl StaticCall {
             let label_4 = CodeGenerationPass::allocate_label();
 
             /*
-            * /* Case 0: NULL Check */
-            * 0:
-            *     test %<reg>, %<reg>
-            *     mov $-1, %rax
-            *     jz 4f
-            *
-            * /* Case 1: Conflict */
-            * 1:
-            *     lea symbol(%rip), %r10
-            *     mov (%r10), %r10
-            *     lea offset(%<reg>), %r11
-            *     mov (%r11), %r11
-            *     cmp %r10, %r11
-            *     jz 4f
-            *
-            * /* Case 2: Zero Check */
-            * 2:
-            *     test %r10, %r10
-            *     mov %r11, %rax
-            *     jz 4f
-            *
-            * /* Case 3: No update */
-            * 3:
-            *
-            * /* Write result */
-            * 4:
-            *     lea symbol(%rip), %r10
-            *     mov %rax, %r10
-            */
+             * /* Case 0: NULL Check */
+             * 0:
+             *     test %<reg>, %<reg>
+             *     mov $-1, %rax
+             *     jz 4f
+             *
+             * /* Case 1: Conflict */
+             * 1:
+             *     lea symbol(%rip), %r10
+             *     mov (%r10), %r10
+             *     lea offset(%<reg>), %r11
+             *     mov (%r11), %r11
+             *     cmp %r10, %r11
+             *     jz 4f
+             *
+             * /* Case 2: Zero Check */
+             * 2:
+             *     test %r10, %r10
+             *     mov %r11, %rax
+             *     jz 4f
+             *
+             * /* Case 3: No update */
+             * 3:
+             *
+             * /* Write result */
+             * 4:
+             *     lea symbol(%rip), %r10
+             *     mov %rax, %r10
+             */
 
             // /* Case 0: NULL Check */
             // 0:

@@ -77,7 +77,9 @@ C_SRCS = \
 	var_args_stack_alignment \
 	\
 	btree \
-	kv_store
+	kv_store \
+	\
+	segmented_tls
 
 LL_SRCS = \
 	main_spilling
