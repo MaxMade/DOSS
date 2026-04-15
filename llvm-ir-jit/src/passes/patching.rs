@@ -148,19 +148,12 @@ impl Patching {
 
     /// Apply updates.
     ///
-    /// This function applies the previously added [`Update`]s. Hereby, all prior analysis results
-    /// will be updated as well (e.g. the information of the
-    /// [`LifetimePass`](crate::passes::analysis::lifetime::LifetimePass) will be updated and,
-    /// thus, will remain valid).
+    /// This function applies the previously added [`Update`]s.
     pub fn apply_updates(&mut self, function: &mut Function) {
         // Sort updates stably
         self.updates
             .make_contiguous()
             .sort_by(|a, b| a.get_position().cmp(&b.get_position()));
-
-        //
-        // Apply update
-        //
 
         let symbol_id = function.get_symbol().id();
         let mut offset = 0isize;

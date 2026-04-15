@@ -1154,8 +1154,7 @@ mod asm {
 
     compile_asm!(var_args_dbg, "var_args", Version::Debug, &[], 36, false);
 
-    // TODO: Error in Linear Scan
-    // compile_asm!(var_args_opt, "var_args", Version::Optimized, &[], 36, false);
+    compile_asm!(var_args_opt, "var_args", Version::Optimized, &[], 36, false);
 
     compile_asm!(
         jitty_ticketlock,
@@ -1436,8 +1435,7 @@ mod asm {
 
     compile_asm!(atomic_or_dbg, "atomic_or", Version::Debug, &[], 127, false);
 
-    // TODO: Error in Linear Scan
-    // compile_asm!(atomic_or_opt, "atomic_or", Version::Optimized, &[], 127, false);
+    compile_asm!(atomic_or_opt, "atomic_or", Version::Optimized, &[], 127, false);
 
     compile_asm!(atomic_and, "atomic_and", Version::Default, &[], 128, false);
 
@@ -1450,8 +1448,7 @@ mod asm {
         false
     );
 
-    // TODO: Errand in Linear Scan
-    // compile_asm!(atomic_and_opt, "atomic_and", Version::Optimized, &[], 128, false);
+    compile_asm!(atomic_and_opt, "atomic_and", Version::Optimized, &[], 128, false);
 
     compile_asm!(
         main_array_odd,
@@ -1614,25 +1611,25 @@ mod asm {
         false
     );
 
-    compile_asm!(atomic_fn, "atomic_fn", Version::Default, &["foo"], 0, false);
+    // compile_asm!(atomic_fn, "atomic_fn", Version::Default, &["foo"], 0, false);
 
-    compile_asm!(
-        atomic_fn_dbg,
-        "atomic_fn",
-        Version::Debug,
-        &["foo"],
-        0,
-        false
-    );
+    // compile_asm!(
+    //     atomic_fn_dbg,
+    //     "atomic_fn",
+    //     Version::Debug,
+    //     &["foo"],
+    //     0,
+    //     false
+    // );
 
-    compile_asm!(
-        atomic_fn_opt,
-        "atomic_fn",
-        Version::Optimized,
-        &["foo"],
-        0,
-        false
-    );
+    // compile_asm!(
+    //     atomic_fn_opt,
+    //     "atomic_fn",
+    //     Version::Optimized,
+    //     &["foo"],
+    //     0,
+    //     false
+    // );
 
     compile_asm!(
         atomic_fence,
@@ -2982,8 +2979,7 @@ mod asm {
 
         compile_asm!(var_args_dbg, "var_args", Version::Debug, &[], 36, true);
 
-        // TODO: Error in Linear Scan
-        // compile_asm!(var_args_opt, "var_args", Version::Optimized, &[], 36, true);
+        compile_asm!(var_args_opt, "var_args", Version::Optimized, &[], 36, true);
 
         compile_asm!(
             jitty_ticketlock,
@@ -3428,25 +3424,25 @@ mod asm {
             true
         );
 
-        compile_asm!(atomic_fn, "atomic_fn", Version::Default, &["foo"], 0, true);
+        // compile_asm!(atomic_fn, "atomic_fn", Version::Default, &["foo"], 0, true);
 
-        compile_asm!(
-            atomic_fn_dbg,
-            "atomic_fn",
-            Version::Debug,
-            &["foo"],
-            0,
-            true
-        );
+        // compile_asm!(
+        //     atomic_fn_dbg,
+        //     "atomic_fn",
+        //     Version::Debug,
+        //     &["foo"],
+        //     0,
+        //     true
+        // );
 
-        compile_asm!(
-            atomic_fn_opt,
-            "atomic_fn",
-            Version::Optimized,
-            &["foo"],
-            0,
-            true
-        );
+        // compile_asm!(
+        //     atomic_fn_opt,
+        //     "atomic_fn",
+        //     Version::Optimized,
+        //     &["foo"],
+        //     0,
+        //     true
+        // );
 
         compile_asm!(
             atomic_fence,

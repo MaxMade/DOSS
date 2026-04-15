@@ -32,6 +32,8 @@ pub enum Operand {
     VirtualRegisterIndirect(VirtualRegisterIndirect),
     /// Indirect Physical Register
     PhysicalRegisterIndirect(PhysicalRegisterIndirect),
+    /// Indirect Physical Register with Offset
+    PhysicalRegisterIndirectOffset(PhysicalRegisterIndirect, isize),
     /// Blob operand for composite operands (e.g. array initializer of global variables).
     Blob(Vec<Operand>),
     /// Null operand.
@@ -61,6 +63,9 @@ impl Operand {
             Operand::PhysicalRegister(phs_reg) => Ok(phs_reg.size()),
             Operand::VirtualRegisterIndirect(virt_reg_indirect) => Ok(virt_reg_indirect.size()),
             Operand::PhysicalRegisterIndirect(phys_reg_indirect) => Ok(phys_reg_indirect.size()),
+            Operand::PhysicalRegisterIndirectOffset(phys_reg_indirect_offset, _) => {
+                Ok(phys_reg_indirect_offset.size())
+            }
             Operand::Blob(_) => Err(()),
             Operand::Null(_) => Err(()),
             Operand::String(_) => Err(()),
@@ -86,6 +91,7 @@ impl Operand {
             Operand::PhysicalRegister(phs_reg) => Ok(phs_reg.size()),
             Operand::VirtualRegisterIndirect(_) => Err(()),
             Operand::PhysicalRegisterIndirect(_) => Err(()),
+            Operand::PhysicalRegisterIndirectOffset(_, _) => Err(()),
             Operand::Blob(_) => Err(()),
             Operand::Null(_) => Err(()),
             Operand::String(_) => Err(()),
@@ -114,6 +120,9 @@ impl Display for Operand {
             Operand::PhysicalRegister(operand) => write!(f, "{}", operand),
             Operand::VirtualRegisterIndirect(operand) => write!(f, "{}", operand),
             Operand::PhysicalRegisterIndirect(operand) => write!(f, "{}", operand),
+            Operand::PhysicalRegisterIndirectOffset(operand, offset) => {
+                write!(f, "{}{:+}", operand, offset)
+            }
             Operand::Blob(operands) => {
                 write!(f, "[")?;
                 let len = operands.len();
@@ -164,6 +173,15 @@ pub struct LocalVariable {
 }
 
 impl LocalVariable {
+    /// Create a new [`LocalVariable`].
+    pub const fn new(identifier: u32, size: u32, alignment: u32) -> Self {
+        Self {
+            identifier,
+            size,
+            alignment,
+        }
+    }
+
     /// Get size of [`LocalVariable`] in bytes.
     pub fn size(&self) -> usize {
         self.size as usize
@@ -191,6 +209,7 @@ impl TryFrom<Operand> for LocalVariable {
             Operand::PhysicalRegisterPair(_, _) => Err(()),
             Operand::VirtualRegisterIndirect(_) => Err(()),
             Operand::PhysicalRegisterIndirect(_) => Err(()),
+            Operand::PhysicalRegisterIndirectOffset(_, _) => Err(()),
             Operand::Blob(_) => Err(()),
             Operand::Null(_) => Err(()),
             Operand::String(_) => Err(()),
@@ -396,6 +415,7 @@ impl TryFrom<Operand> for Immediate {
             Operand::PhysicalRegisterPair(_, _) => Err(()),
             Operand::VirtualRegisterIndirect(_) => Err(()),
             Operand::PhysicalRegisterIndirect(_) => Err(()),
+            Operand::PhysicalRegisterIndirectOffset(_, _) => Err(()),
             Operand::Blob(_) => Err(()),
             Operand::Null(_) => Err(()),
             Operand::String(_) => Err(()),
@@ -1028,6 +1048,7 @@ impl TryFrom<Operand> for PhysicalRegister {
             Operand::PhysicalRegisterPair(_, _) => Err(()),
             Operand::VirtualRegisterIndirect(_) => Err(()),
             Operand::PhysicalRegisterIndirect(_) => Err(()),
+            Operand::PhysicalRegisterIndirectOffset(_, _) => Err(()),
             Operand::Blob(_) => Err(()),
             Operand::Null(_) => Err(()),
             Operand::String(_) => Err(()),
@@ -1322,6 +1343,7 @@ impl TryFrom<Operand> for VirtualRegister {
             Operand::PhysicalRegisterPair(_, _) => Err(()),
             Operand::VirtualRegisterIndirect(_) => Err(()),
             Operand::PhysicalRegisterIndirect(_) => Err(()),
+            Operand::PhysicalRegisterIndirectOffset(_, _) => Err(()),
             Operand::Blob(_) => Err(()),
             Operand::Null(_) => Err(()),
             Operand::String(_) => Err(()),
@@ -1394,6 +1416,7 @@ impl TryFrom<Operand> for VirtualRegisterIndirect {
             Operand::PhysicalRegisterPair(_, _) => Err(()),
             Operand::VirtualRegisterIndirect(virt_reg_indir) => Ok(virt_reg_indir),
             Operand::PhysicalRegisterIndirect(_) => Err(()),
+            Operand::PhysicalRegisterIndirectOffset(_, _) => Err(()),
             Operand::Blob(_) => Err(()),
             Operand::Null(_) => Err(()),
             Operand::String(_) => Err(()),
@@ -1466,6 +1489,7 @@ impl TryFrom<Operand> for PhysicalRegisterIndirect {
             Operand::PhysicalRegisterPair(_, _) => Err(()),
             Operand::VirtualRegisterIndirect(_) => Err(()),
             Operand::PhysicalRegisterIndirect(phys_reg_indir) => Ok(phys_reg_indir.clone()),
+            Operand::PhysicalRegisterIndirectOffset(_, _) => Err(()),
             Operand::Blob(_) => Err(()),
             Operand::Null(_) => Err(()),
             Operand::String(_) => Err(()),

@@ -10,7 +10,6 @@ use crate::debug::location::Location;
 use crate::lowered::instruction::InstructionIndex;
 use crate::lowered::instruction::LoweredInstruction;
 use crate::lowered::operand::Operand;
-use crate::lowered::operand::PhysicalRegister;
 use crate::lowered::operand::VirtualRegister;
 
 /// `CALL` instructions
@@ -26,9 +25,6 @@ pub struct Call {
 
     // (Optional) destination operand
     dst: Option<Operand>,
-
-    // List of used caller saved registers
-    used_caller_saved_regs: Vec<PhysicalRegister>,
 
     debug_loc: Option<Location>,
 
@@ -141,8 +137,12 @@ impl Display for Call {
                 write!(f, "{}", parameter)?;
             }
         }
-        write!(f, "])")?;
-        Ok(())
+        write!(f, "]")?;
+
+        if let Some(dst) = &self.dst {
+            write!(f, " -> {}", dst)?;
+        }
+        write!(f, ")")
     }
 }
 
@@ -158,7 +158,6 @@ impl Call {
             target,
             parameters: Vec::from_iter(parameters),
             dst,
-            used_caller_saved_regs: Vec::new(),
             debug_loc: None,
             static_call: None,
         }
@@ -203,20 +202,6 @@ impl Call {
     /// Set [`StaticCallSource`].
     pub fn set_static_call_info(&mut self, src: Option<StaticCallSource>) {
         self.static_call = src;
-    }
-
-    /// Get an [`Iterator`] over all active caller-saved [`PhysicalRegister`]s.
-    pub fn used_caller_saved_regs(&self) -> Iter<'_, PhysicalRegister> {
-        self.used_caller_saved_regs.iter()
-    }
-
-    /// Get an [`Iterator`] over all active caller-saved [`PhysicalRegister`]s.
-    pub fn set_used_caller_saved_regs<Iter: Iterator<Item = PhysicalRegister>>(
-        &mut self,
-        phys_regs: Iter,
-    ) {
-        self.used_caller_saved_regs.clear();
-        self.used_caller_saved_regs.extend(phys_regs);
     }
 }
 

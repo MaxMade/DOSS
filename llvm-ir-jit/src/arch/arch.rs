@@ -1,11 +1,11 @@
 //! Architecture-specific information.
 
-#![allow(unused)]
-
 use crate::lowered::instruction::Instruction;
+use crate::lowered::instruction::LoweredInstruction;
 use crate::lowered::operand::Operand;
 use crate::lowered::operand::PhysicalRegister;
 use crate::lowered::operand::VirtualRegister;
+use crate::lowered::operand::VirtualRegisterIndirect;
 
 /// Requested stack alignment for x86_64 according to System-V ABI.
 pub const STACK_ALIGNMENT: usize = 16;
@@ -25,6 +25,24 @@ pub const SUPPORTED_IMMEDIATE_SIGN_EXTENSION: bool = true;
 
 /// Support size of displacement values (in bytes) in instruction encoding
 pub const SUPPORTED_DISPLACEMENT_SIZE_INSTRUCTIONS: usize = 2;
+
+/// Registers.
+pub const LIR_REGS: [crate::lowered::operand::PhysicalRegister; 14] = [
+    crate::lowered::operand::PhysicalRegister::R8,
+    crate::lowered::operand::PhysicalRegister::R9,
+    crate::lowered::operand::PhysicalRegister::R10,
+    crate::lowered::operand::PhysicalRegister::R11,
+    crate::lowered::operand::PhysicalRegister::R12,
+    crate::lowered::operand::PhysicalRegister::R13,
+    crate::lowered::operand::PhysicalRegister::R14,
+    crate::lowered::operand::PhysicalRegister::R15,
+    crate::lowered::operand::PhysicalRegister::RAX,
+    crate::lowered::operand::PhysicalRegister::RBX,
+    crate::lowered::operand::PhysicalRegister::RCX,
+    crate::lowered::operand::PhysicalRegister::RDI,
+    crate::lowered::operand::PhysicalRegister::RDX,
+    crate::lowered::operand::PhysicalRegister::RSI,
+];
 
 /// Number of parameter registers.
 pub const NUM_PARAM_REGS: usize = LIR_PARAM_REGS.len();
@@ -104,6 +122,28 @@ pub const ASSEMBLY_CALLER_SAVED_REGS: [crate::assembly::operand::Register; 9] = 
     crate::assembly::operand::Register::R11,
 ];
 
+/// Precedence for register allocation.
+pub const LIR_REGISTER_ALLOCATION_PRECEDENCE: [crate::lowered::operand::PhysicalRegister; 14] = [
+    // Caller-saved Registers
+    // Callee-saved Registers
+    crate::lowered::operand::PhysicalRegister::RBX,
+    crate::lowered::operand::PhysicalRegister::R12,
+    crate::lowered::operand::PhysicalRegister::R13,
+    crate::lowered::operand::PhysicalRegister::R14,
+    crate::lowered::operand::PhysicalRegister::R15,
+    // Used by several instructions
+    crate::lowered::operand::PhysicalRegister::RAX,
+    // Parameter Registers (reverse order)
+    crate::lowered::operand::PhysicalRegister::R11,
+    crate::lowered::operand::PhysicalRegister::R10,
+    crate::lowered::operand::PhysicalRegister::R9,
+    crate::lowered::operand::PhysicalRegister::R8,
+    crate::lowered::operand::PhysicalRegister::RCX,
+    crate::lowered::operand::PhysicalRegister::RDX,
+    crate::lowered::operand::PhysicalRegister::RSI,
+    crate::lowered::operand::PhysicalRegister::RDI,
+];
+
 /// Registers saved by callee (if further needed).
 pub const ASSEMBLY_CALLEE_SAVED_REGS: [crate::assembly::operand::Register; 5] = [
     crate::assembly::operand::Register::RBX,
@@ -119,160 +159,289 @@ pub const MAXIMUM_INSTRUCTION_SIZE: usize = 17;
 /// Required function alignment (in bytes).
 pub const FUNCTION_ALIGNMENT: usize = 16;
 
+fn register_hint<F>(operand: &Operand, hint: PhysicalRegister, callback: F, defined: bool)
+where
+    F: FnMut(&VirtualRegister, Option<PhysicalRegister>, bool),
+{
+    let mut callback = callback;
+
+    match operand {
+        Operand::VirtualRegister(virt_reg) => {
+            callback(virt_reg, Some(hint), defined);
+        }
+        Operand::VirtualRegisterPair(_, _) => {
+            panic!("Unexpected operand for register hint: {}", operand);
+        }
+        Operand::VirtualRegisterIndirect(_) => {
+            panic!("Unexpected operand for register hint: {}", operand);
+        }
+        _ => { /* Nothing to do here! */ }
+    };
+}
+
+fn no_register_hint<F>(operand: &Operand, callback: F, defined: bool)
+where
+    F: FnMut(&VirtualRegister, Option<PhysicalRegister>, bool),
+{
+    let mut callback = callback;
+
+    match operand {
+        Operand::VirtualRegister(virt_reg) => {
+            callback(virt_reg, None, defined);
+        }
+        Operand::VirtualRegisterPair(virt_reg_a, virt_reg_b) => {
+            callback(virt_reg_a, None, defined);
+            callback(virt_reg_b, None, defined);
+        }
+        Operand::VirtualRegisterIndirect(virt_reg_indirect) => {
+            callback(&virt_reg_indirect.virt_reg, None, false);
+        }
+        _ => { /* Nothing to do here! */ }
+    };
+}
+
+fn no_register_hints<I, F>(instruction: &I, callback: F)
+where
+    I: LoweredInstruction,
+    F: FnMut(&VirtualRegister, Option<PhysicalRegister>, bool),
+{
+    let mut callback = callback;
+
+    instruction.for_each_input_operand(|operand| {
+        no_register_hint(operand, &mut callback, false);
+    });
+
+    instruction.for_each_output_operand(|operand| {
+        no_register_hint(operand, &mut callback, true);
+    });
+}
+
 /// Get register hints for lowered instruction.
 pub fn register_hints<F>(instruction: &Instruction, callback: F)
 where
-    F: FnMut(&VirtualRegister, &PhysicalRegister),
+    F: FnMut(&VirtualRegister, Option<PhysicalRegister>, bool),
 {
     let mut callback = callback;
 
     match instruction {
-        Instruction::Add(add) => { /* Nothing to do here! */ }
-        Instruction::And(and) => { /* Nothing to do here! */ }
+        Instruction::Add(add) => {
+            no_register_hints(add, callback);
+        }
+        Instruction::And(and) => {
+            no_register_hints(and, &mut callback);
+        }
         Instruction::Call(call) => {
-            // Process source operands
-            for (parameter, phys_reg) in call.get_parameters().zip(LIR_PARAM_REGS.iter()) {
-                if let Operand::VirtualRegister(virt_reg) = parameter {
-                    let size = virt_reg.size();
-                    let phys_reg = phys_reg.resize(virt_reg.size());
-                    callback(virt_reg, &phys_reg);
-                }
-            }
-            // Process destination operands
-            if let Some(dst) = call.get_dst() {
-                match dst {
+            // Process parameter registers
+            for (i, operand) in call.get_parameters().take(NUM_PARAM_REGS).enumerate() {
+                match operand {
                     Operand::VirtualRegister(virt_reg) => {
-                        let size = virt_reg.size();
-                        let phys_reg = LIR_RET_VAL_REGS[0].resize(size);
-                        callback(virt_reg, &phys_reg);
+                        callback(virt_reg, Some(LIR_PARAM_REGS[i]), false)
                     }
-                    Operand::VirtualRegisterPair(virt_reg_a, virt_reg_b) => {
-                        let size = virt_reg_a.size();
-                        let phys_reg = LIR_RET_VAL_REGS[0].resize(size);
-                        callback(virt_reg_a, &phys_reg);
-
-                        let size = virt_reg_b.size();
-                        let phys_reg = LIR_RET_VAL_REGS[1].resize(size);
-                        callback(virt_reg_b, &phys_reg);
-                    }
-                    _ => panic!(),
+                    _ => panic!("Unexpected operand {} for {}", operand, call),
                 };
             }
-        }
-        Instruction::Cmp(cmp) => { /* Nothing to do here! */ }
-        Instruction::AtomicExchange(exchange) => { /* Nothing to do here! */ }
-        Instruction::AtomicCompareExchange(cmpxchg) => match cmpxchg.get_expected() {
-            Operand::VirtualRegister(virt_reg) => {
-                let phys_reg = PhysicalRegister::RAX.resize(virt_reg.size());
-                callback(virt_reg, &phys_reg);
-            }
-            _ => panic!(),
-        },
-        Instruction::AtomicExchangeAdd(exchange_add) => { /* Nothing to do here! */ }
-        Instruction::AtomicExchangeSub(exchange_sub) => { /* Nothing to do here! */ }
-        Instruction::AtomicLoad(load) => { /* Nothing to do here! */ }
-        Instruction::AtomicStore(store) => { /* Nothing to do here! */ }
-        Instruction::UDiv(udiv) => {
-            match udiv.get_quotient() {
-                Operand::VirtualRegister(virt_reg) => {
-                    let phys_reg = PhysicalRegister::RAX.resize(virt_reg.size());
-                    callback(virt_reg, &phys_reg);
-                }
-                _ => panic!(),
-            }
 
-            match udiv.get_remainder() {
-                Operand::VirtualRegister(virt_reg) => {
-                    let phys_reg = PhysicalRegister::RDX.resize(virt_reg.size());
-                    callback(virt_reg, &phys_reg);
-                }
-                _ => panic!(),
-            }
-
-            match udiv.get_dividend() {
-                Operand::VirtualRegister(virt_reg) => {
-                    let phys_reg = PhysicalRegister::RAX.resize(virt_reg.size());
-                    callback(virt_reg, &phys_reg);
-                }
-                _ => panic!(),
-            }
-        }
-        Instruction::SDiv(sdiv) => {
-            match sdiv.get_quotient() {
-                Operand::VirtualRegister(virt_reg) => {
-                    let phys_reg = PhysicalRegister::RAX.resize(virt_reg.size());
-                    callback(virt_reg, &phys_reg);
-                }
-                _ => panic!(),
-            }
-
-            match sdiv.get_remainder() {
-                Operand::VirtualRegister(virt_reg) => {
-                    let phys_reg = PhysicalRegister::RDX.resize(virt_reg.size());
-                    callback(virt_reg, &phys_reg);
-                }
-                _ => panic!(),
-            }
-
-            match sdiv.get_dividend() {
-                Operand::VirtualRegister(virt_reg) => {
-                    let phys_reg = PhysicalRegister::RAX.resize(virt_reg.size());
-                    callback(virt_reg, &phys_reg);
-                }
-                _ => panic!(),
-            }
-        }
-        Instruction::Jmp(jmp) => { /* Nothing to do here! */ }
-        Instruction::Lea(lea) => { /* Nothing to do here! */ }
-        Instruction::Mov(mov) => { /* Nothing to do here! */ }
-        Instruction::MovSx(mov_sx) => { /* Nothing to do here! */ }
-        Instruction::CMov(cmov) => { /* Nothing to do here! */ }
-        Instruction::MovZx(mov_zx) => { /* Nothing to do here! */ }
-        Instruction::MovAbs(movabs) => { /* Nothing to do here! */ }
-        Instruction::Mul(mul) => { /* Nothing to do here! */ }
-        Instruction::Or(or) => { /* Nothing to do here! */ }
-        Instruction::Push(push) => { /* Nothing to do here! */ }
-        Instruction::Pop(pop) => { /* Nothing to do here! */ }
-        Instruction::Ret(ret) => {
-            match ret.get_src() {
+            // Process return value
+            match call.get_dst() {
                 Some(Operand::VirtualRegister(virt_reg)) => {
-                    let phys_reg = LIR_RET_VAL_REGS[0].resize(virt_reg.size());
-                    callback(virt_reg, &phys_reg);
+                    register_hint(
+                        &Operand::VirtualRegister(virt_reg.clone()),
+                        LIR_RET_VAL_REGS[0],
+                        &mut callback,
+                        true,
+                    );
                 }
                 Some(Operand::VirtualRegisterPair(virt_reg_a, virt_reg_b)) => {
-                    let phys_reg = LIR_RET_VAL_REGS[0].resize(virt_reg_a.size());
-                    callback(virt_reg_a, &phys_reg);
-
-                    let phys_reg = LIR_RET_VAL_REGS[1].resize(virt_reg_b.size());
-                    callback(virt_reg_b, &phys_reg);
+                    register_hint(
+                        &Operand::VirtualRegister(virt_reg_a.clone()),
+                        LIR_RET_VAL_REGS[0],
+                        &mut callback,
+                        true,
+                    );
+                    register_hint(
+                        &Operand::VirtualRegister(virt_reg_b.clone()),
+                        LIR_RET_VAL_REGS[1],
+                        &mut callback,
+                        true,
+                    );
                 }
                 _ => { /* Nothing to do here! */ }
+            };
+
+            // Process parameter registers
+            for (i, operand) in call.get_parameters().enumerate() {
+                match LIR_PARAM_REGS.get(i) {
+                    Some(phys_reg) => {
+                        match operand {
+                            Operand::VirtualRegister(virt_reg) => {
+                                callback(virt_reg, Some(*phys_reg), false)
+                            }
+                            _ => panic!("Unexpected operand {} for {}", operand, call),
+                        };
+                    }
+                    None => { /* First assign hinted registers, then others... */ }
+                };
             }
+
+            // Process remaining parameters
+            for operand in call.get_parameters().skip(NUM_PARAM_REGS) {
+                no_register_hint(operand, &mut callback, false);
+            }
+
+            // Process target
+            no_register_hint(&call.get_target(), &mut callback, false);
+        }
+        Instruction::Cmp(cmp) => {
+            no_register_hints(cmp, callback);
+        }
+        Instruction::AtomicExchange(atomic_exchange) => {
+            no_register_hints(atomic_exchange, callback);
+        }
+        Instruction::AtomicFence(atomic_fence) => {
+            no_register_hints(atomic_fence, callback);
+        }
+        Instruction::AtomicCompareExchange(_) => todo!(),
+        Instruction::AtomicExchangeAdd(atomic_xadd) => {
+            no_register_hints(atomic_xadd, callback);
+        }
+        Instruction::AtomicExchangeSub(atomic_xsub) => {
+            no_register_hints(atomic_xsub, callback);
+        }
+        Instruction::AtomicExchangeOr(atomic_xor) => {
+            register_hint(atomic_xor.get_dst(), PhysicalRegister::RAX, &mut callback, true);
+
+            atomic_xor.for_each_input_operand(|operand| {
+                no_register_hint(operand, &mut callback, false);
+            });
+        }
+        Instruction::AtomicExchangeAnd(atomic_xand) => {
+            register_hint(atomic_xand.get_dst(), PhysicalRegister::RAX, &mut callback, true);
+
+            atomic_xand.for_each_input_operand(|operand| {
+                no_register_hint(operand, &mut callback, false);
+            });
+        }
+
+        Instruction::AtomicLoad(atomic_load) => {
+            no_register_hints(atomic_load, callback);
+        }
+        Instruction::AtomicStore(atomic_store) => {
+            no_register_hints(atomic_store, callback);
+        }
+        Instruction::UDiv(div) => {
+            // quotient:remainder = divisor / dividend
+            //     %rax:%rdx      =    %rax      <reg>
+            //
+            //     %rdx:-         =    %rax      <reg>
+            //        -:%rdx      =    %rax      <reg>
+            //
+            // Division:          Remainder
+            // push %rax          push %rax
+            // xor %rdx, %rdx     xor %rdx, %rdx
+            // udiv <reg>         udiv <reg>
+            // mov %rax, %rdx     %pop %rax
+            // pop %rax
+            register_hint(
+                div.get_divisor(),
+                PhysicalRegister::RAX,
+                &mut callback,
+                false,
+            );
+
+            if let Some(quotient) = div.get_quotient() {
+                register_hint(quotient, PhysicalRegister::RDX, &mut callback, true);
+            }
+
+            if let Some(remainder) = div.get_remainder() {
+                register_hint(remainder, PhysicalRegister::RDX, &mut callback, true);
+            }
+
+            no_register_hint(div.get_dividend(), &mut callback, false);
+        }
+        Instruction::SDiv(div) => {
+            // quotient:remainder = divisor / dividend
+            //     %rax:%rdx      =    %rax      <reg>
+            //
+            //     %rdx:-         =    %rax      <reg>
+            //        -:%rdx      =    %rax      <reg>
+            //
+            // Division:          Remainder
+            // push %rax          push %rax
+            // cwd/cdq/cqo        cwd/cdq/cqo
+            // idiv <reg>         idiv <reg>
+            // mov %rax, %rdx     %pop %rax
+            // pop %rax
+            register_hint(
+                div.get_divisor(),
+                PhysicalRegister::RAX,
+                &mut callback,
+                false,
+            );
+            if let Some(quotient) = div.get_quotient() {
+                register_hint(quotient, PhysicalRegister::RDX, &mut callback, true);
+            }
+
+            if let Some(remainder) = div.get_remainder() {
+                register_hint(remainder, PhysicalRegister::RDX, &mut callback, true);
+            }
+
+            no_register_hint(div.get_dividend(), &mut callback, false);
+        }
+        Instruction::Jmp(jmp) => {
+            no_register_hints(jmp, callback);
+        }
+        Instruction::Lea(lea) => {
+            no_register_hints(lea, callback);
+        }
+        Instruction::Mov(mov) => {
+            no_register_hints(mov, callback);
+        }
+        Instruction::MovSx(movsx) => {
+            no_register_hints(movsx, callback);
+        }
+        Instruction::CMov(cmov) => {
+            no_register_hints(cmov, callback);
+        }
+        Instruction::MovZx(movzx) => {
+            no_register_hints(movzx, callback);
+        }
+        Instruction::MovAbs(_) => todo!(),
+        Instruction::Mul(mul) => {
+            no_register_hints(mul, &mut callback);
+        }
+        Instruction::Or(or) => {
+            no_register_hints(or, callback);
+        }
+        Instruction::Push(push) => {
+            no_register_hints(push, &mut callback);
+        }
+        Instruction::Pop(pop) => {
+            no_register_hints(pop, &mut callback);
+        }
+        Instruction::Ret(ret) => {
+            no_register_hints(ret, callback);
         }
         Instruction::Shift(shift) => {
-            if let Operand::VirtualRegister(virt_reg) = shift.get_src() {
-                let phys_reg = PhysicalRegister::RCX.resize(virt_reg.size());
-                callback(virt_reg, &phys_reg);
-            }
+            register_hint(
+                shift.get_right_src(),
+                PhysicalRegister::RCX,
+                &mut callback,
+                false,
+            );
+
+            no_register_hint(shift.get_dst(), &mut callback, true);
+
+            no_register_hint(shift.get_left_src(), &mut callback, false);
         }
-        Instruction::Sub(sub) => { /* Nothing to do here! */ }
-        Instruction::Unreachable(unreachable) => { /* Nothing to do here! */ }
-        Instruction::Xor(xor) => { /* Nothing to do here! */ }
-        Instruction::AtomicFence(_) => { /* Nothing to do here! */ }
-        Instruction::AtomicExchangeOr(exchange_or) => match exchange_or.get_dst() {
-            Operand::VirtualRegister(virt_reg) => {
-                let phys_reg = PhysicalRegister::RAX.resize(virt_reg.size());
-                callback(virt_reg, &phys_reg);
-            }
-            _ => panic!(),
-        },
-        Instruction::AtomicExchangeAnd(exchange_and) => match exchange_and.get_dst() {
-            Operand::VirtualRegister(virt_reg) => {
-                let phys_reg = PhysicalRegister::RAX.resize(virt_reg.size());
-                callback(virt_reg, &phys_reg);
-            }
-            _ => panic!(),
-        },
+        Instruction::Sub(sub) => {
+            no_register_hints(sub, &mut callback);
+        }
+        Instruction::Unreachable(unreachable) => {
+            no_register_hints(unreachable, &mut callback);
+        }
+        Instruction::Xor(xor) => {
+            no_register_hints(xor, &mut callback);
+        }
     }
 }
 

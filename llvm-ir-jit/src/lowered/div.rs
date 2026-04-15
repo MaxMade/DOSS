@@ -14,14 +14,13 @@ pub struct UDiv {
 
     /// Dividend operand.
     dividend: Operand,
-
     // Divisor operand.
     divisor: Operand,
 
     /// Quotient operand.
-    quotient: Operand,
+    quotient: Option<Operand>,
     /// Remainder operand.
-    remainder: Operand,
+    remainder: Option<Operand>,
 
     debug_loc: Option<Location>,
 }
@@ -31,28 +30,49 @@ impl Display for UDiv {
         if let Some(debug_loc) = &self.debug_loc {
             write!(f, "{}; ", debug_loc)?;
         }
-        write!(
-            f,
-            "udiv {}, {}, {}:{}",
-            self.dividend, self.divisor, self.quotient, self.remainder
-        )
+
+        match (&self.quotient, &self.remainder) {
+            (Some(quotient), None) => {
+                write!(
+                    f,
+                    "udiv {}, {}, {} (ignore remainder)",
+                    self.dividend, self.divisor, quotient
+                )
+            }
+            (None, Some(remainder)) => {
+                write!(
+                    f,
+                    "udiv {}, {}, {} (ignore quotient)",
+                    self.dividend, self.divisor, remainder
+                )
+            }
+            (None, None) => panic!(),
+            (Some(_), Some(_)) => panic!(),
+        }
     }
 }
 
 impl UDiv {
-    /// Create a new lowered `UDiv` instruction.
-    pub const fn new(
-        dividend: Operand,
-        divisor: Operand,
-        quotient: Operand,
-        remainder: Operand,
-    ) -> Self {
+    /// Create a new lowered `UDiv` for division instruction.
+    pub const fn division(dividend: Operand, divisor: Operand, quotient: Operand) -> Self {
         Self {
             idx: InstructionIndex::new(0),
             dividend,
             divisor,
-            quotient,
-            remainder,
+            quotient: Some(quotient),
+            remainder: None,
+            debug_loc: None,
+        }
+    }
+
+    /// Create a new lowered `UDiv` for calculating remainder instruction.
+    pub const fn remainder(dividend: Operand, divisor: Operand, remainder: Operand) -> Self {
+        Self {
+            idx: InstructionIndex::new(0),
+            dividend,
+            divisor,
+            quotient: None,
+            remainder: Some(remainder),
             debug_loc: None,
         }
     }
@@ -78,23 +98,23 @@ impl UDiv {
     }
 
     /// Get quotient [`Operand`].
-    pub fn get_quotient(&self) -> &Operand {
-        &self.quotient
+    pub fn get_quotient(&self) -> Option<&Operand> {
+        self.quotient.as_ref()
     }
 
     /// Set quotient [`Operand`].
     pub fn set_quotient(&mut self, operand: Operand) {
-        self.quotient = operand;
+        self.quotient = Some(operand);
     }
 
     /// Get remainder [`Operand`].
-    pub fn get_remainder(&self) -> &Operand {
-        &self.remainder
+    pub fn get_remainder(&self) -> Option<&Operand> {
+        self.remainder.as_ref()
     }
 
     /// Set remainder [`Operand`].
     pub fn set_remainder(&mut self, operand: Operand) {
-        self.remainder = operand;
+        self.remainder = Some(operand);
     }
 }
 
@@ -127,8 +147,12 @@ impl LoweredInstruction for UDiv {
 
     fn for_each_output_operand<F: FnMut(&Operand)>(&self, f: F) {
         let mut f = f;
-        f(&self.quotient);
-        f(&self.remainder);
+        if let Some(quotient) = &self.quotient {
+            f(quotient);
+        }
+        if let Some(remainder) = &self.remainder {
+            f(remainder);
+        }
     }
 
     fn for_each_input_operand_mut<F: FnMut(&mut Operand)>(&mut self, f: F) {
@@ -139,8 +163,12 @@ impl LoweredInstruction for UDiv {
 
     fn for_each_output_operand_mut<F: FnMut(&mut Operand)>(&mut self, f: F) {
         let mut f = f;
-        f(&mut self.quotient);
-        f(&mut self.remainder);
+        if let Some(quotient) = &mut self.quotient {
+            f(quotient);
+        }
+        if let Some(remainder) = &mut self.remainder {
+            f(remainder);
+        }
     }
 }
 
@@ -151,14 +179,13 @@ pub struct SDiv {
 
     /// Dividend operand.
     dividend: Operand,
-
     // Divisor operand.
     divisor: Operand,
 
     /// Quotient operand.
-    quotient: Operand,
+    quotient: Option<Operand>,
     /// Remainder operand.
-    remainder: Operand,
+    remainder: Option<Operand>,
 
     debug_loc: Option<Location>,
 }
@@ -168,28 +195,49 @@ impl Display for SDiv {
         if let Some(debug_loc) = &self.debug_loc {
             write!(f, "{}; ", debug_loc)?;
         }
-        write!(
-            f,
-            "udiv {}, {}, {}:{}",
-            self.dividend, self.divisor, self.quotient, self.remainder
-        )
+
+        match (&self.quotient, &self.remainder) {
+            (Some(quotient), None) => {
+                write!(
+                    f,
+                    "sdiv {}, {}, {} (ignore remainder)",
+                    self.dividend, self.divisor, quotient
+                )
+            }
+            (None, Some(remainder)) => {
+                write!(
+                    f,
+                    "sdiv {}, {}, {} (ignore quotient)",
+                    self.dividend, self.divisor, remainder
+                )
+            }
+            (None, None) => panic!(),
+            (Some(_), Some(_)) => panic!(),
+        }
     }
 }
 
 impl SDiv {
-    /// Create a new lowered `SDiv` instruction.
-    pub const fn new(
-        dividend: Operand,
-        divisor: Operand,
-        quotient: Operand,
-        remainder: Operand,
-    ) -> Self {
+    /// Create a new lowered `SDiv` for division instruction.
+    pub const fn division(dividend: Operand, divisor: Operand, quotient: Operand) -> Self {
         Self {
             idx: InstructionIndex::new(0),
             dividend,
             divisor,
-            quotient,
-            remainder,
+            quotient: Some(quotient),
+            remainder: None,
+            debug_loc: None,
+        }
+    }
+
+    /// Create a new lowered `SDiv` for calculating remainder instruction.
+    pub const fn remainder(dividend: Operand, divisor: Operand, remainder: Operand) -> Self {
+        Self {
+            idx: InstructionIndex::new(0),
+            dividend,
+            divisor,
+            quotient: None,
+            remainder: Some(remainder),
             debug_loc: None,
         }
     }
@@ -215,23 +263,23 @@ impl SDiv {
     }
 
     /// Get quotient [`Operand`].
-    pub fn get_quotient(&self) -> &Operand {
-        &self.quotient
+    pub fn get_quotient(&self) -> Option<&Operand> {
+        self.quotient.as_ref()
     }
 
     /// Set quotient [`Operand`].
     pub fn set_quotient(&mut self, operand: Operand) {
-        self.quotient = operand;
+        self.quotient = Some(operand);
     }
 
     /// Get remainder [`Operand`].
-    pub fn get_remainder(&self) -> &Operand {
-        &self.remainder
+    pub fn get_remainder(&self) -> Option<&Operand> {
+        self.remainder.as_ref()
     }
 
     /// Set remainder [`Operand`].
     pub fn set_remainder(&mut self, operand: Operand) {
-        self.remainder = operand;
+        self.remainder = Some(operand);
     }
 }
 
@@ -264,8 +312,12 @@ impl LoweredInstruction for SDiv {
 
     fn for_each_output_operand<F: FnMut(&Operand)>(&self, f: F) {
         let mut f = f;
-        f(&self.quotient);
-        f(&self.remainder);
+        if let Some(quotient) = &self.quotient {
+            f(quotient);
+        }
+        if let Some(remainder) = &self.remainder {
+            f(remainder);
+        }
     }
 
     fn for_each_input_operand_mut<F: FnMut(&mut Operand)>(&mut self, f: F) {
@@ -276,7 +328,11 @@ impl LoweredInstruction for SDiv {
 
     fn for_each_output_operand_mut<F: FnMut(&mut Operand)>(&mut self, f: F) {
         let mut f = f;
-        f(&mut self.quotient);
-        f(&mut self.remainder);
+        if let Some(quotient) = &mut self.quotient {
+            f(quotient);
+        }
+        if let Some(remainder) = &mut self.remainder {
+            f(remainder);
+        }
     }
 }

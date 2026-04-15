@@ -1,6 +1,5 @@
 //! Transformations of (lowered) intermediate representation.
 
-pub mod calling_convention;
 pub mod code_generation;
 pub mod dce;
 pub mod linear_scan;

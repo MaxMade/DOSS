@@ -195,7 +195,7 @@ impl Pass for LoopsPass {
 
         log::debug!(
             "Running {} pass on function '{}'",
-            PassIdentifier::CodeGeneration,
+            PassIdentifier::Loops,
             symbol.identifier()
         );
 

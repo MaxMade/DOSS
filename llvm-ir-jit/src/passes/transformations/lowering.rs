@@ -3,6 +3,8 @@
 use alloc::boxed::Box;
 use alloc::collections::BTreeMap;
 use alloc::vec::Vec;
+use llvm_ir_parser::bitcode::instructions::instruction::BinaryInstruction;
+use llvm_ir_parser::bitcode::instructions::instruction::HasDestinationOperand;
 use llvm_ir_parser::bitcode::program_counter::ProgramCounter;
 
 use crate::arch::arch;
@@ -52,7 +54,7 @@ use crate::lowered::shift;
 use crate::lowered::shift::Shift as LirShift;
 use crate::lowered::sub::Sub as LirSub;
 use crate::lowered::unreachable::Unreachable as LirUnreachable;
-use crate::lowered::xor::Xor;
+use crate::lowered::xor::Xor as LirXor;
 use crate::passes::pass::Pass;
 use crate::passes::pass::PassError;
 use crate::passes::pass::PassIdentifier;
@@ -589,16 +591,14 @@ impl LoweringPass {
                     right_src_operand.clone(),
                     lir_function,
                 );
-
-                let mov = LirInstruction::Mov(LirMov::new(left_src_operand, dst_operand.clone()));
-                lir_function.append_instruction(mov);
-                let src_operand = right_src_operand;
-
                 match opcode {
                     llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Add => todo!(),
                     llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Sub => {
-                        let sub =
-                            LirInstruction::Sub(LirSub::new(src_operand, dst_operand.clone()));
+                        let sub = LirInstruction::Sub(LirSub::new(
+                            left_src_operand,
+                            right_src_operand,
+                            dst_operand.clone(),
+                        ));
                         lir_function.append_instruction(sub);
                         dst_operand
                     }
@@ -842,16 +842,17 @@ impl LoweringPass {
                                         LirOperand::Immediate(LirImmediate::Imm32(
                                             element_size as u32,
                                         )),
-                                        shift,
+                                        shift.clone(),
                                     ));
                                     lir_function.curr_basic_block_mut().append_instruction(mov);
 
-                                    // Step 2: shift *= local_var
-                                    let shift = LirOperand::VirtualRegister(
+                                    // Step 2: offset = shift * local_var
+                                    let offset = LirOperand::VirtualRegister(
                                         lir_function
                                             .allocate_virtual_register(local_var.size() as u32),
                                     );
                                     let mul = LirInstruction::Mul(LirMul::new(
+                                        shift,
                                         Self::resolve_local_variable(
                                             state,
                                             compiler,
@@ -859,18 +860,18 @@ impl LoweringPass {
                                             local_var.clone(),
                                             lir_function,
                                         ),
-                                        shift.clone(),
+                                        offset.clone(),
                                     ));
                                     lir_function.curr_basic_block_mut().append_instruction(mul);
 
-                                    // Step 3: dst = src + shift
+                                    // Step 3: dst = src + offset
                                     let dst = LirOperand::VirtualRegister(
                                         lir_function.allocate_virtual_register(8u32),
                                     );
                                     let lea = LirLea::new(
                                         src.clone(),
                                         dst.clone(),
-                                        Some(shift),
+                                        Some(offset),
                                         Some(LirImmediate::Imm8(1)),
                                         None,
                                     );
@@ -945,7 +946,7 @@ impl LoweringPass {
                         }
                         LLVMOperand::GlobalVariable(_) => todo!(),
                         LLVMOperand::LocalVariable(local_var) => {
-                            // Implement array accesss either as scaled index
+                            // Implement array accesses either as scaled index
                             // or using addition/multiplications
                             let element_size = next_ty.size();
                             match element_size {
@@ -972,16 +973,17 @@ impl LoweringPass {
                                         LirOperand::Immediate(LirImmediate::Imm32(
                                             element_size as u32,
                                         )),
-                                        shift,
+                                        shift.clone(),
                                     ));
                                     lir_function.curr_basic_block_mut().append_instruction(mov);
 
-                                    // Step 2: shift *= local_var
-                                    let shift = LirOperand::VirtualRegister(
+                                    // Step 2: offset = shift * local_var
+                                    let offset = LirOperand::VirtualRegister(
                                         lir_function
                                             .allocate_virtual_register(local_var.size() as u32),
                                     );
                                     let mul = LirInstruction::Mul(LirMul::new(
+                                        shift,
                                         Self::resolve_local_variable(
                                             state,
                                             compiler,
@@ -989,18 +991,18 @@ impl LoweringPass {
                                             local_var.clone(),
                                             lir_function,
                                         ),
-                                        shift.clone(),
+                                        offset.clone(),
                                     ));
                                     lir_function.curr_basic_block_mut().append_instruction(mul);
 
-                                    // Step 3: dst = src + shift
+                                    // Step 3: dst = src + offset
                                     let dst = LirOperand::VirtualRegister(
                                         lir_function.allocate_virtual_register(8u32),
                                     );
                                     let lea = LirLea::new(
                                         src.clone(),
                                         dst.clone(),
-                                        Some(shift),
+                                        Some(offset),
                                         Some(LirImmediate::Imm8(1)),
                                         None,
                                     );
@@ -1350,7 +1352,8 @@ impl Pass for LoweringPass {
     }
 
     fn required_passes(&self) -> &[PassIdentifier] {
-        &[PassIdentifier::StaticCallLLVM]
+        // &[PassIdentifier::StaticCallLLVM]
+        &[]
     }
 
     fn invalidated_passes(&self) -> &[PassIdentifier] {
@@ -1421,33 +1424,19 @@ impl Pass for LoweringPass {
         }
 
         // Allocate a virtual register for each parameter
-        let label = lir_function.allocate_label();
-        lir_function.create_basic_block(label);
-        for (i, parameter) in llvm_function.parameters.iter().enumerate() {
-            let param_virt_reg = lir_function.allocate_virtual_register(parameter.size() as u32);
-            lir_function.mark_as_virt_parameter_register(param_virt_reg.clone(), i);
-
-            let src = LirOperand::VirtualRegister(param_virt_reg);
-            let dst = Self::resolve_local_variable(
+        for parameter in llvm_function.parameters.iter() {
+            let param_virt_reg = match Self::resolve_local_variable(
                 &mut state,
                 compiler,
                 compiler_state,
                 parameter.clone(),
                 &mut lir_function,
-            );
-
-            let mov = LirInstruction::Mov(LirMov::new(src, dst));
-            log::trace!("Move parameter to destination: {}", mov);
-
-            lir_function.append_instruction(mov);
+            ) {
+                LirOperand::VirtualRegister(virt_reg) => virt_reg,
+                _ => panic!(),
+            };
+            lir_function.add_virt_parameter_register(param_virt_reg.clone());
         }
-        let label = LirOperand::Label(
-            *basic_block_id_to_label
-                .get(&llvm_function.basic_blocks.first().unwrap().get_id())
-                .unwrap(),
-        );
-        let jmp = LirInstruction::Jmp(LirJmp::new_unconditional(label));
-        lir_function.append_instruction(jmp);
 
         // Prepare processing of static call information
         let old_static_call_info = compiler_state.static_call_info();
@@ -1484,7 +1473,7 @@ impl Pass for LoweringPass {
                         let size = instruction.ty.as_ref().size() as u32;
                         let alignment = instruction.alignment as u32;
 
-                        let operand = LirOperand::LocalVariable(lir_function.allocate_symbol(size, alignment));
+                        let operand = LirOperand::LocalVariable(lir_function.allocate_local_variable(size, alignment));
                         match &instruction.dst_operand {
                             LLVMOperand::LocalVariable(local_var) => {
                                 state.local_var_to_operand.insert(local_var.clone(), operand.clone());
@@ -1516,6 +1505,24 @@ impl Pass for LoweringPass {
                         mov.set_debug_loc(location.clone());
                         lir_function.append_instruction(mov);
                     }
+                    llvm_ir_parser::bitcode::instructions::instruction::Instruction::Ret(ret) => {
+                        let mut instruction = match &ret.operand {
+                            Some(operand) => {
+                                let operand = Self::resolve_operand(&mut state, compiler, compiler_state, operand.clone(), &mut lir_function);
+                                LirInstruction::Ret(LirRet::new(Some(operand)))
+                            }
+                            None => LirInstruction::Ret(LirRet::new(None)),
+                        };
+
+                        log::trace!(
+                            "Lowered '{}' to '{}'",
+                            ret,
+                            instruction
+                        );
+
+                        instruction.set_debug_loc(location.clone());
+                        lir_function.append_instruction(instruction);
+                    }
                     llvm_ir_parser::bitcode::instructions::instruction::Instruction::Load(load) => {
                         let src = match Self::resolve_operand(&mut state, compiler, compiler_state, load.src_operand.clone(), &mut lir_function) {
                             LirOperand::VirtualRegister(virt_reg) => LirOperand::VirtualRegisterIndirect(LirVirtualRegisterIndirect { virt_reg, size: load.dst_operand.typed().size() as u32}),
@@ -1546,7 +1553,75 @@ impl Pass for LoweringPass {
                                 mov.set_debug_loc(location.clone());
                                 lir_function.append_instruction(mov);
                             }
-                            (LirOperand::LocalVariable(src), LirOperand::VirtualRegisterPair(dst_a, dst_b)) => {
+                            // (LirOperand::LocalVariable(src), LirOperand::VirtualRegisterPair(dst_a, dst_b)) => {
+                            //     let tmp = lir_function.allocate_virtual_register(arch::WORD_SIZE as u32);
+                            //     let mut lea = LirInstruction::Lea(LirLea::new(LirOperand::LocalVariable(src.clone()), LirOperand::VirtualRegister(tmp.clone()), None, None, Some(LirImmediate::Imm8(0))));
+                            //     log::trace!(
+                            //         "Lowered '{}' to '{}' (as preparation)",
+                            //         instruction,
+                            //         lea
+                            //     );
+                            //     lea.set_debug_loc(location.clone());
+                            //     lir_function.append_instruction(lea);
+
+                            //     let mut mov = LirInstruction::Mov(LirMov::new(LirOperand::VirtualRegisterIndirect(LirVirtualRegisterIndirect{virt_reg: tmp, size: dst_a.size() as u32}), LirOperand::VirtualRegister(dst_a.clone())));
+                            //     log::trace!(
+                            //         "Lowered '{}' to '{}'",
+                            //         load,
+                            //         mov
+                            //     );
+                            //     mov.set_debug_loc(location.clone());
+                            //     lir_function.append_instruction(mov);
+
+                            //     let tmp = lir_function.allocate_virtual_register(arch::WORD_SIZE as u32);
+                            //     let mut lea = LirInstruction::Lea(LirLea::new(LirOperand::LocalVariable(src), LirOperand::VirtualRegister(tmp.clone()), None, None, Some(LirImmediate::Imm8(dst_a.size() as u8))));
+                            //     log::trace!(
+                            //         "Lowered '{}' to '{}' (as preparation)",
+                            //         instruction,
+                            //         lea
+                            //     );
+                            //     lea.set_debug_loc(location.clone());
+                            //     lir_function.append_instruction(lea);
+
+                            //     let mut mov = LirInstruction::Mov(LirMov::new(LirOperand::VirtualRegisterIndirect(LirVirtualRegisterIndirect{virt_reg: tmp, size: dst_b.size() as u32}), LirOperand::VirtualRegister(dst_b.clone())));
+                            //     log::trace!(
+                            //         "Lowered '{}' to '{}'",
+                            //         load,
+                            //         mov
+                            //     );
+                            //     mov.set_debug_loc(location.clone());
+                            //     lir_function.append_instruction(mov);
+                            // }
+                            // (LirOperand::VirtualRegisterIndirect(LirVirtualRegisterIndirect{virt_reg: src, size}), LirOperand::VirtualRegisterPair(dst_a, dst_b)) => {
+                            //     assert!(size as usize == dst_a.size() + dst_b.size());
+                            //     let mut mov = LirInstruction::Mov(LirMov::new(LirOperand::VirtualRegisterIndirect(LirVirtualRegisterIndirect{virt_reg: src.clone(), size: dst_a.size() as u32}), LirOperand::VirtualRegister(dst_a.clone())));
+                            //     log::trace!(
+                            //         "Lowered '{}' to '{}'",
+                            //         load,
+                            //         mov
+                            //     );
+                            //     mov.set_debug_loc(location.clone());
+                            //     lir_function.append_instruction(mov);
+
+                            //     let tmp = lir_function.allocate_virtual_register(arch::WORD_SIZE as u32);
+                            //     let mut lea = LirInstruction::Lea(LirLea::new(LirOperand::VirtualRegisterIndirect(LirVirtualRegisterIndirect{virt_reg: src, size}), LirOperand::VirtualRegister(tmp.clone()), None, None, Some(LirImmediate::Imm8(dst_a.size() as u8))));
+                            //     log::trace!(
+                            //         "Lowered '{}' to '{}' (as preparation)",
+                            //         instruction,
+                            //         lea
+                            //     );
+                            //     lea.set_debug_loc(location.clone());
+                            //     lir_function.append_instruction(lea);
+
+                            //     let mut mov = LirInstruction::Mov(LirMov::new(LirOperand::VirtualRegisterIndirect(LirVirtualRegisterIndirect{virt_reg: tmp, size: dst_b.size() as u32}), LirOperand::VirtualRegister(dst_b.clone())));
+                            //     log::trace!(
+                            //         "Lowered '{}' to '{}'",
+                            //         load,
+                            //         mov
+                            //     );
+                            //     mov.set_debug_loc(location.clone());
+                            //     lir_function.append_instruction(mov);
+                             (LirOperand::LocalVariable(src), LirOperand::VirtualRegisterPair(dst_a, dst_b)) => {
                                 let tmp = lir_function.allocate_virtual_register(arch::WORD_SIZE as u32);
                                 let mut lea = LirInstruction::Lea(LirLea::new(LirOperand::LocalVariable(src.clone()), LirOperand::VirtualRegister(tmp.clone()), None, None, Some(LirImmediate::Imm8(0))));
                                 log::trace!(
@@ -1584,301 +1659,11 @@ impl Pass for LoweringPass {
                                 );
                                 mov.set_debug_loc(location.clone());
                                 lir_function.append_instruction(mov);
-                            }
-                            (LirOperand::VirtualRegisterIndirect(LirVirtualRegisterIndirect{virt_reg: src, size}), LirOperand::VirtualRegisterPair(dst_a, dst_b)) => {
-                                assert!(size as usize == dst_a.size() + dst_b.size());
-                                let mut mov = LirInstruction::Mov(LirMov::new(LirOperand::VirtualRegisterIndirect(LirVirtualRegisterIndirect{virt_reg: src.clone(), size: dst_a.size() as u32}), LirOperand::VirtualRegister(dst_a.clone())));
-                                log::trace!(
-                                    "Lowered '{}' to '{}'",
-                                    load,
-                                    mov
-                                );
-                                mov.set_debug_loc(location.clone());
-                                lir_function.append_instruction(mov);
-
-                                let tmp = lir_function.allocate_virtual_register(arch::WORD_SIZE as u32);
-                                let mut lea = LirInstruction::Lea(LirLea::new(LirOperand::VirtualRegisterIndirect(LirVirtualRegisterIndirect{virt_reg: src, size}), LirOperand::VirtualRegister(tmp.clone()), None, None, Some(LirImmediate::Imm8(dst_a.size() as u8))));
-                                log::trace!(
-                                    "Lowered '{}' to '{}' (as preparation)",
-                                    instruction,
-                                    lea
-                                );
-                                lea.set_debug_loc(location.clone());
-                                lir_function.append_instruction(lea);
-
-                                let mut mov = LirInstruction::Mov(LirMov::new(LirOperand::VirtualRegisterIndirect(LirVirtualRegisterIndirect{virt_reg: tmp, size: dst_b.size() as u32}), LirOperand::VirtualRegister(dst_b.clone())));
-                                log::trace!(
-                                    "Lowered '{}' to '{}'",
-                                    load,
-                                    mov
-                                );
-                                mov.set_debug_loc(location.clone());
-                                lir_function.append_instruction(mov);
-                            }
+                            }                           // }
                             (src, dst) => panic!("Unexpected source/destination combination for MOV: {}/{} ({})", src, dst, instruction),
                         }
                     }
 
-                    llvm_ir_parser::bitcode::instructions::instruction::Instruction::Ret(ret) => {
-                        let mut instruction = match &ret.operand {
-                            Some(operand) => {
-                                let operand = Self::resolve_operand(&mut state, compiler, compiler_state, operand.clone(), &mut lir_function);
-
-                                // XXX: Generate immediate mov instruction (to satisfy register
-                                // contraints of x86)
-                                let tmp = match &operand {
-                                    LirOperand::VirtualRegister(_) | LirOperand::Immediate(_) => {
-                                        let tmp = LirOperand::VirtualRegister(lir_function.allocate_virtual_register(operand.try_size().unwrap() as _));
-                                        let mut mov = LirInstruction::Mov(LirMov::new(operand.clone(), tmp.clone()));
-                                        log::trace!(
-                                            "Lowered '{}' to '{}' (as preparation)",
-                                            instruction,
-                                            mov
-                                        );
-                                        mov.set_debug_loc(location.clone());
-                                        lir_function.append_instruction(mov);
-                                        tmp
-                                    }
-                                    LirOperand::VirtualRegisterPair(virt_reg_a, virt_reg_b) => {
-                                        let tmp_a = lir_function.allocate_virtual_register(virt_reg_a.size() as _);
-                                        let mut mov = LirInstruction::Mov(LirMov::new(LirOperand::VirtualRegister(virt_reg_a.clone()), LirOperand::VirtualRegister(tmp_a.clone())));
-                                        log::trace!(
-                                            "Lowered '{}' to '{}' (as preparation)",
-                                            instruction,
-                                            mov
-                                        );
-                                        mov.set_debug_loc(location.clone());
-                                        lir_function.append_instruction(mov);
-
-                                        let tmp_b = lir_function.allocate_virtual_register(virt_reg_b.size() as _);
-                                        let mut mov = LirInstruction::Mov(LirMov::new(LirOperand::VirtualRegister(virt_reg_b.clone()), LirOperand::VirtualRegister(tmp_b.clone())));
-                                        log::trace!(
-                                            "Lowered '{}' to '{}' (as preparation)",
-                                            instruction,
-                                            mov
-                                        );
-                                        mov.set_debug_loc(location.clone());
-                                        lir_function.append_instruction(mov);
-
-                                        LirOperand::VirtualRegisterPair(tmp_a, tmp_b)
-                                    }
-                                    _ => panic!("Unexpected operand for RET: {}", operand),
-                                };
-
-                                LirInstruction::Ret(LirRet::new(Some(tmp)))
-                            }
-                            None => LirInstruction::Ret(LirRet::new(None)),
-                        };
-
-                        log::trace!(
-                            "Lowered '{}' to '{}'",
-                            ret,
-                            instruction
-                        );
-
-                        instruction.set_debug_loc(location.clone());
-                        lir_function.append_instruction(instruction);
-                    }
-                    llvm_ir_parser::bitcode::instructions::instruction::Instruction::Call(instruction) => {
-                        if let LLVMOperand::Function(function) = &instruction.func {
-                            // Skip LLVM lifetime intrinsics
-                            if function.upgrade().unwrap().identifier.starts_with("llvm.lifetime") {
-                                continue;
-                            }
-
-                            // Skip LLVM debug intrinsics
-                            if function.upgrade().unwrap().identifier.starts_with("llvm.dbg") {
-                                continue;
-                            }
-                        }
-
-                        // XXX: Hacky workaround for compiler barrieres
-                        //
-                        // Currently, no optimizations are implemented which alter the order of
-                        // instructions. Thus, all compiler barrieres can be ignored!
-                        if let LLVMOperand::Constant(llvm_constant) = &instruction.func {
-                            if let llvm_ir_parser::bitcode::constant::Constant::Inlineasm { asm_string, constraints_string, ..  } = &*llvm_constant.as_ref() {
-                                if asm_string == "" {
-                                    if constraints_string == "~{memory},~{dirflag},~{fpsr},~{flags}" {
-                                        log::warn!("Ignoring compiler barrier: {}", instruction.func);
-                                        continue;
-                                    }
-                                }
-                            }
-                        }
-
-                        // Parse operands
-                        let (dst, dst_tmp) = match instruction.dst_operand.as_ref(){
-                            Some(dst) => {
-                                let dst = Self::resolve_operand(&mut state, compiler, compiler_state, dst.clone(), &mut lir_function);
-                                let tmp = match &dst {
-                                    LirOperand::VirtualRegister(virt_reg) => {
-                                        LirOperand::VirtualRegister(lir_function.allocate_virtual_register(virt_reg.size))
-                                    }
-                                    LirOperand::VirtualRegisterPair(virt_reg_a, virt_reg_b) => {
-                                        let tmp_a = lir_function.allocate_virtual_register(virt_reg_a.size);
-                                        let tmp_b = lir_function.allocate_virtual_register(virt_reg_b.size);
-                                        LirOperand::VirtualRegisterPair(tmp_a, tmp_b)
-                                    }
-                                    _ => panic!(),
-                                };
-                                (Some(dst), Some(tmp))
-                            }
-                            None => (None, None),
-                        };
-                        let mut parameters = Vec::new();
-                        // TODO: Move parameters accoring to calling convention to registers
-                        for parameter in instruction.parameters.iter() {
-                            match parameter {
-                                LLVMOperand::Function(func) => {
-                                    // Generate immediate mov instruction
-                                    let src = Self::resolve_operand(&mut state, compiler, compiler_state, LLVMOperand::Function(func.clone()), &mut lir_function);
-                                    let dst = LirOperand::VirtualRegister(lir_function.allocate_virtual_register(arch::WORD_SIZE as u32));
-                                    let mut lea = LirInstruction::Lea(LirLea::new(src, dst.clone(), None, None, None));
-                                    log::trace!(
-                                        "Lowered '{}' to '{}' (as preparation)",
-                                        instruction,
-                                        lea
-                                    );
-                                    lea.set_debug_loc(location.clone());
-                                    lir_function.append_instruction(lea);
-                                    parameters.push(dst);
-                                }
-                                LLVMOperand::Constant(constant) => {
-                                    let src = Self::resolve_constant(&mut state, compiler, compiler_state, constant.clone(), &mut lir_function);
-                                    let dst = LirOperand::VirtualRegister(lir_function.allocate_virtual_register(constant.size() as u32));
-
-                                    // Generate immediate mov instruction
-                                    let mut mov = LirInstruction::Mov(LirMov::new(src.clone(), dst.clone()));
-                                    log::trace!(
-                                        "Lowered '{}' to '{}' (as preparation)",
-                                        instruction,
-                                        mov
-                                    );
-                                    mov.set_debug_loc(location.clone());
-                                    lir_function.append_instruction(mov);
-                                    parameters.push(dst);
-                                }
-                                LLVMOperand::GlobalVariable(_) | LLVMOperand::LocalVariable(_) => {
-                                    let parameter = Self::resolve_operand(&mut state, compiler, compiler_state, parameter.clone(), &mut lir_function);
-                                    let parameter = match parameter {
-                                        LirOperand::LocalVariable(_) => {
-                                            let dst = LirOperand::VirtualRegister(lir_function.allocate_virtual_register(arch::WORD_SIZE as u32));
-                                            let src = parameter;
-
-                                            // Generate immediate mov instruction
-                                            let mut lea = LirInstruction::Lea(LirLea::new(src, dst.clone(), None, None, None));
-                                            log::trace!(
-                                                "Lowered '{}' to '{}' (as preparation)",
-                                                instruction,
-                                                lea
-                                            );
-                                            lea.set_debug_loc(location.clone());
-                                            lir_function.append_instruction(lea);
-                                            dst
-                                        }
-                                        LirOperand::VirtualRegister(_) => {
-                                            let dst = LirOperand::VirtualRegister(lir_function.allocate_virtual_register(parameter.try_size().unwrap() as u32));
-                                            let src = parameter;
-
-                                            // Generate immediate mov instruction
-                                            let mut mov = LirInstruction::Mov(LirMov::new(src, dst.clone()));
-                                            log::trace!(
-                                                "Lowered '{}' to '{}' (as preparation)",
-                                                instruction,
-                                                mov
-                                            );
-                                            mov.set_debug_loc(location.clone());
-                                            lir_function.append_instruction(mov);
-                                            dst
-                                        }
-                                        LirOperand::Symbol(_) => todo!(),
-                                        LirOperand::Immediate(_) => todo!(),
-                                        LirOperand::VirtualRegisterIndirect(_) => todo!(),
-                                        _ => panic!(),
-                                    };
-                                    parameters.push(parameter);
-                                }
-                                LLVMOperand::Metadata(_) => todo!(),
-                            }
-                        }
-                        let target = match &instruction.func {
-                            LLVMOperand::Function(func) => Self::resolve_static_function(compiler, func.upgrade().unwrap()),
-                            _ => Self::resolve_operand(&mut state, compiler, compiler_state, instruction.func.clone(), &mut lir_function),
-                        };
-
-                        let mut call = LirCall::new(parameters.into_iter(), target, dst_tmp.clone());
-
-                        // Update static call information
-                        if let Some(old_static_call_info) = old_static_call_info {
-                            if let Ok(index) = old_static_call_info.as_slice().binary_search_by(|info| info.pc().cmp(&instruction.get_pc())) {
-                                let old = &old_static_call_info.as_slice()[index];
-
-                                // Find associated parameter
-                                let llvm_parameter = old.source();
-                                let lir_parameter = match lir_function.virt_parameter_iter()
-                                    .zip(llvm_function.parameters.iter())
-                                    .find(|(_, parameter)| **parameter == llvm_parameter) {
-                                    Some((Some(virt_reg), _)) => virt_reg.clone(),
-                                    _ => panic!(),
-                                };
-                                let base_offset = old.base_offset();
-                                let callback_offset = old.callback_offset();
-                                let symbol = old.symbol().clone();
-
-                                let new = StaticCallSource::new(lir_parameter, base_offset, callback_offset, symbol);
-                                call.set_static_call_info(Some(new));
-                            };
-                        }
-
-
-                        // Generate call instruction
-                        let mut call = LirInstruction::Call(call);
-                        log::trace!(
-                            "Lowered '{}' to '{}'",
-                            instruction,
-                            call
-                        );
-
-                        call.set_debug_loc(location.clone());
-                        lir_function.append_instruction(call);
-
-                        // Generate immediate mov instruction
-                        match (dst, dst_tmp) {
-                            (Some(LirOperand::VirtualRegister(dst)), Some(LirOperand::VirtualRegister(dst_tmp))) => {
-                                let mut mov = LirInstruction::Mov(LirMov::new(LirOperand::VirtualRegister(dst_tmp), LirOperand::VirtualRegister(dst)));
-                                log::trace!(
-                                    "Lowered '{}' to '{}' (as preparation)",
-                                    instruction,
-                                    mov
-                                );
-                                mov.set_debug_loc(location.clone());
-                                lir_function.append_instruction(mov);
-                            }
-
-                            (Some(LirOperand::VirtualRegisterPair(dst_a, dst_b)), Some(LirOperand::VirtualRegisterPair(dst_tmp_a, dst_tmp_b))) => {
-                                let mut mov = LirInstruction::Mov(LirMov::new(LirOperand::VirtualRegister(dst_tmp_a), LirOperand::VirtualRegister(dst_a)));
-                                log::trace!(
-                                    "Lowered '{}' to '{}' (as preparation)",
-                                    instruction,
-                                    mov
-                                );
-                                mov.set_debug_loc(location.clone());
-                                lir_function.append_instruction(mov);
-
-                                let mut mov = LirInstruction::Mov(LirMov::new(LirOperand::VirtualRegister(dst_tmp_b), LirOperand::VirtualRegister(dst_b)));
-                                log::trace!(
-                                    "Lowered '{}' to '{}' (as preparation)",
-                                    instruction,
-                                    mov
-                                );
-                                mov.set_debug_loc(location.clone());
-                                lir_function.append_instruction(mov);
-                            }
-                            (None, None) => { /* Nothing to do here! */ }
-                            _ => panic!(),
-                        }
-                    }
                     llvm_ir_parser::bitcode::instructions::instruction::Instruction::ICmp(instruction) => {
                         let left_src = Self::resolve_operand(&mut state, compiler, compiler_state, instruction.left_src_operand.clone(), &mut lir_function);
                         let right_src = Self::resolve_operand(&mut state, compiler, compiler_state, instruction.right_src_operand.clone(), &mut lir_function);
@@ -1910,6 +1695,7 @@ impl Pass for LoweringPass {
                         cmp.set_debug_loc(location.clone());
                         lir_function.append_instruction(cmp);
                     }
+
                     llvm_ir_parser::bitcode::instructions::instruction::Instruction::Br(instruction) => {
                         if let Some(basic_block_id) = instruction.dst_label {
                             let label = basic_block_id_to_label.get(&basic_block_id).unwrap().clone();
@@ -1988,249 +1774,39 @@ impl Pass for LoweringPass {
 
                         panic!("Expected unconditional/conditional jump, got {}", instruction);
                     }
-                    llvm_ir_parser::bitcode::instructions::instruction::Instruction::BinOp(instruction) => {
-                        if instruction.opcode == llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Sdiv {
-                            let quotient = Self::resolve_operand(&mut state, compiler, compiler_state, instruction.dst_operand.clone(), &mut lir_function);
-                            let remainder = LirOperand::VirtualRegister(lir_function.allocate_virtual_register(instruction.dst_operand.typed().size() as u32));
-                            let dividend = Self::resolve_operand(&mut state, compiler, compiler_state, instruction.left_src_operand.clone(), &mut lir_function);
-                            let divisor = Self::resolve_operand(&mut state, compiler, compiler_state, instruction.right_src_operand.clone(), &mut lir_function);
 
-                            // XXX: Generate immediate mov instruction (to satisfy register
-                            // contraints of x86)
-                            let tmp = LirOperand::VirtualRegister(lir_function.allocate_virtual_register(dividend.try_size().unwrap() as _));
-                            let mut mov = LirInstruction::Mov(LirMov::new(dividend, tmp.clone()));
-                            log::trace!(
-                                "Lowered '{}' to '{}' (as preparation)",
-                                instruction,
-                                mov
-                            );
-                            mov.set_debug_loc(location.clone());
-                            lir_function.append_instruction(mov);
-
-                            let mut sdiv = LirInstruction::SDiv(LirSDiv::new(tmp, divisor, quotient, remainder));
-                            log::trace!(
-                                "Lowered '{}' to '{}'",
-                                instruction,
-                                sdiv
-                            );
-                            sdiv.set_debug_loc(location.clone());
-                            lir_function.append_instruction(sdiv);
-                            continue;
-
-                        } else if instruction.opcode == llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Udiv {
-                            let quotient = Self::resolve_operand(&mut state, compiler, compiler_state, instruction.dst_operand.clone(), &mut lir_function);
-                            let remainder = LirOperand::VirtualRegister(lir_function.allocate_virtual_register(instruction.dst_operand.typed().size() as u32));
-                            let dividend = Self::resolve_operand(&mut state, compiler, compiler_state, instruction.left_src_operand.clone(), &mut lir_function);
-                            let divisor = Self::resolve_operand(&mut state, compiler, compiler_state, instruction.right_src_operand.clone(), &mut lir_function);
-
-                            // XXX: Generate immediate mov instruction (to satisfy register
-                            // contraints of x86)
-                            let tmp = LirOperand::VirtualRegister(lir_function.allocate_virtual_register(dividend.try_size().unwrap() as _));
-                            let mut mov = LirInstruction::Mov(LirMov::new(dividend, tmp.clone()));
-                            log::trace!(
-                                "Lowered '{}' to '{}' (as preparation)",
-                                instruction,
-                                mov
-                            );
-                            mov.set_debug_loc(location.clone());
-                            lir_function.append_instruction(mov);
-
-                            let mut udiv = LirInstruction::UDiv(LirUDiv::new(tmp, divisor, quotient, remainder));
-                            log::trace!(
-                                "Lowered '{}' to '{}'",
-                                instruction,
-                                udiv
-                            );
-                            udiv.set_debug_loc(location.clone());
-                            lir_function.append_instruction(udiv);
-                            continue;
-                        } else if instruction.opcode == llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Srem {
-                            let quotient = LirOperand::VirtualRegister(lir_function.allocate_virtual_register(instruction.dst_operand.typed().size() as u32));
-                            let remainder = Self::resolve_operand(&mut state, compiler, compiler_state, instruction.dst_operand.clone(), &mut lir_function);
-                            let dividend = Self::resolve_operand(&mut state, compiler, compiler_state, instruction.left_src_operand.clone(), &mut lir_function);
-                            let divisor = Self::resolve_operand(&mut state, compiler, compiler_state, instruction.right_src_operand.clone(), &mut lir_function);
-
-                            // XXX: Generate immediate mov instruction (to satisfy register
-                            // contraints of x86)
-                            let tmp = LirOperand::VirtualRegister(lir_function.allocate_virtual_register(dividend.try_size().unwrap() as _));
-                            let mut mov = LirInstruction::Mov(LirMov::new(dividend, tmp.clone()));
-                            log::trace!(
-                                "Lowered '{}' to '{}' (as preparation)",
-                                instruction,
-                                mov
-                            );
-                            mov.set_debug_loc(location.clone());
-                            lir_function.append_instruction(mov);
-
-                            let mut sdiv = LirInstruction::SDiv(LirSDiv::new(tmp, divisor, quotient, remainder));
-                            log::trace!(
-                                "Lowered '{}' to '{}'",
-                                instruction,
-                                sdiv
-                            );
-                            sdiv.set_debug_loc(location.clone());
-                            lir_function.append_instruction(sdiv);
-                            continue;
-                        } else if instruction.opcode == llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Urem {
-                            let quotient = LirOperand::VirtualRegister(lir_function.allocate_virtual_register(instruction.dst_operand.typed().size() as u32));
-                            let remainder = Self::resolve_operand(&mut state, compiler, compiler_state, instruction.dst_operand.clone(), &mut lir_function);
-                            let dividend = Self::resolve_operand(&mut state, compiler, compiler_state, instruction.left_src_operand.clone(), &mut lir_function);
-                            let divisor = Self::resolve_operand(&mut state, compiler, compiler_state, instruction.right_src_operand.clone(), &mut lir_function);
-
-                            // XXX: Generate immediate mov instruction (to satisfy register
-                            // contraints of x86)
-                            let tmp = LirOperand::VirtualRegister(lir_function.allocate_virtual_register(dividend.try_size().unwrap() as _));
-                            let mut mov = LirInstruction::Mov(LirMov::new(dividend, tmp.clone()));
-                            log::trace!(
-                                "Lowered '{}' to '{}' (as preparation)",
-                                instruction,
-                                mov
-                            );
-                            mov.set_debug_loc(location.clone());
-                            lir_function.append_instruction(mov);
-
-                            let mut udiv = LirInstruction::UDiv(LirUDiv::new(tmp, divisor, quotient, remainder));
-                            log::trace!(
-                                "Lowered '{}' to '{}'",
-                                instruction,
-                                udiv
-                            );
-                            udiv.set_debug_loc(location.clone());
-                            lir_function.append_instruction(udiv);
-                            continue;
-                        }
-
+                    llvm_ir_parser::bitcode::instructions::instruction::Instruction::Gep(instruction) => {
+                        let base_ty = instruction.base_ty.clone();
+                        let offset = &instruction.offsets[..];
+                        let src = instruction.src_operand.clone();
                         let dst = Self::resolve_operand(&mut state, compiler, compiler_state, instruction.dst_operand.clone(), &mut lir_function);
-                        let src = Self::resolve_operand(&mut state, compiler, compiler_state, instruction.left_src_operand.clone(), &mut lir_function);
+                        Self::resolve_gep(&mut state, compiler, compiler_state, &mut lir_function, base_ty, src, Some(dst), offset);
+                    }
+                    llvm_ir_parser::bitcode::instructions::instruction::Instruction::Phi(instruction) => {
+                        let dst = Self::resolve_operand(&mut state, compiler, compiler_state, instruction.dst_operand.clone(), &mut lir_function);
+                        let mut srcs = Vec::with_capacity(instruction.src_operands.len());
+                        for (basic_block_id, src_operand) in instruction.src_operands.iter() {
+                            let label = *basic_block_id_to_label.get(basic_block_id).unwrap();
+                            // XXX: Handle global variables, such as
+                            //   %313 = phi ptr [ @.str.5, %310 ], [ @.str.6, %311 ]
+                            // correctly.
+                            let src = if let LLVMOperand::GlobalVariable(global_var) = src_operand {
+                                Self::resolve_static_global_variable(compiler, global_var.clone())
+                            } else {
+                                Self::resolve_operand(&mut state, compiler, compiler_state, src_operand.clone(), &mut lir_function)
+                            };
+                            srcs.push((label, src));
+                        }
 
-                        // Generate immediate mov instruction
-                        let mut mov = LirInstruction::Mov(LirMov::new(src, dst.clone()));
+                        // Generate phi instruction
+                        let phi = LirPhi::new(srcs.into_iter(), dst);
                         log::trace!(
-                            "Lowered '{}' to '{}' (as preparation)",
+                            "Lowered '{}' to '{}'",
                             instruction,
-                            mov
+                            phi
                         );
-                        mov.set_debug_loc(location.clone());
-                        lir_function.append_instruction(mov);
 
-                        let src = Self::resolve_operand(&mut state, compiler, compiler_state, instruction.right_src_operand.clone(), &mut lir_function);
-
-                        match instruction.opcode {
-                            llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Add => {
-                                // Generate add instruction
-                                let mut add = LirInstruction::Add(LirAdd::new(src, dst.clone() ));
-                                log::trace!(
-                                    "Lowered '{}' to '{}'",
-                                    instruction,
-                                    add
-                                );
-                                add.set_debug_loc(location.clone());
-                                lir_function.append_instruction(add);
-                            }
-                            llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Sub => {
-                                // Generate add instruction
-                                let mut sub = LirInstruction::Sub(LirSub::new(src, dst.clone() ));
-                                log::trace!(
-                                    "Lowered '{}' to '{}'",
-                                    instruction,
-                                    sub
-                                );
-                                sub.set_debug_loc(location.clone());
-                                lir_function.append_instruction(sub);
-                            }
-                            llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Mul => {
-                                // Generate add instruction
-                                let mut mul = LirInstruction::Mul(LirMul::new(src, dst.clone()));
-                                log::trace!(
-                                    "Lowered '{}' to '{}'",
-                                    instruction,
-                                    mul
-                                );
-                                mul.set_debug_loc(location.clone());
-                                lir_function.append_instruction(mul);
-                            }
-                            llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Udiv => panic!("Udiv requires special handling due to being three-address instruction"),
-                            llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Sdiv => panic!("Sdiv requires special handling due to being three-address instruction"),
-                            llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Urem => panic!("Urem requires special handling due to being three-address instruction"),
-                            llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Srem => panic!("Urem requires special handling due to being three-address instruction"),
-                            llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Shl => {
-                                // Generate shift instruction
-                                let mut shift = LirInstruction::Shift(LirShift::new(shift::Mode::Logical, shift::Direction::Left, src, dst.clone()));
-                                log::trace!(
-                                    "Lowered '{}' to '{}'",
-                                    instruction,
-                                    shift
-                                );
-                                shift.set_debug_loc(location.clone());
-                                lir_function.append_instruction(shift);
-                            }
-                            llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Lshr => {
-                                // Generate shift instruction
-                                let mut shift = LirInstruction::Shift(LirShift::new(shift::Mode::Logical, shift::Direction::Right, src, dst.clone()));
-                                log::trace!(
-                                    "Lowered '{}' to '{}'",
-                                    instruction,
-                                    shift
-                                );
-                                shift.set_debug_loc(location.clone());
-                                lir_function.append_instruction(shift);
-                            }
-                            llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Ashr => {
-                                // Generate shift instruction
-                                let mut shift = LirInstruction::Shift(LirShift::new(shift::Mode::Arithmtic, shift::Direction::Right, src, dst.clone()));
-                                log::trace!(
-                                    "Lowered '{}' to '{}'",
-                                    instruction,
-                                    shift
-                                );
-                                shift.set_debug_loc(location.clone());
-                                lir_function.append_instruction(shift);
-                            }
-                            llvm_ir_parser::parser::codes::opcode::BinaryOpcode::And => {
-                                // Generate and instruction
-                                let mut and = LirInstruction::And(LirAnd::new(src, dst.clone() ));
-                                log::trace!(
-                                    "Lowered '{}' to '{}'",
-                                    instruction,
-                                    and
-                                );
-                                and.set_debug_loc(location.clone());
-                                lir_function.append_instruction(and);
-                            }
-                            llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Or => {
-                                // Generate and instruction
-                                let mut and = LirInstruction::Or(LirOr::new(src, dst.clone() ));
-                                log::trace!(
-                                    "Lowered '{}' to '{}'",
-                                    instruction,
-                                    and
-                                );
-                                and.set_debug_loc(location.clone());
-                                lir_function.append_instruction(and);
-                            }
-                            llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Xor => {
-                                // Generate and instruction
-                                let mut and = LirInstruction::Xor(Xor::new(src, dst.clone() ));
-                                log::trace!(
-                                    "Lowered '{}' to '{}'",
-                                    instruction,
-                                    and
-                                );
-                                and.set_debug_loc(location.clone());
-                                lir_function.append_instruction(and);
-                            }
-                        }
-
-                        if matches!(instruction.dst_operand.typed().as_ref(), LLVMType::Integer { width } if *width == 1) {
-                            let mut and = LirInstruction::And(LirAnd::new(LirOperand::Immediate(LirImmediate::Imm8(1)), dst));
-                            log::trace!(
-                                "Lowered '{}' to '{}' (as postprocessing)",
-                                instruction,
-                                and
-                            );
-                            and.set_debug_loc(location.clone());
-                            lir_function.append_instruction(and);
-                        }
+                        lir_function.curr_basic_block_mut().add_phi(phi);
                     }
                     llvm_ir_parser::bitcode::instructions::instruction::Instruction::CastOp(instruction) => {
                         match instruction.opcode {
@@ -2238,7 +1814,7 @@ impl Pass for LoweringPass {
                                 let src = Self::resolve_operand(&mut state, compiler, compiler_state, instruction.src_operand.clone(), &mut lir_function);
                                 let dst = Self::resolve_operand(&mut state, compiler, compiler_state, instruction.dst_operand.clone(), &mut lir_function);
 
-                                let tmp = LirOperand::LocalVariable(lir_function.allocate_symbol(instruction.src_operand.typed().size() as u32, instruction.src_operand.typed().alignment() as u32));
+                                let tmp = LirOperand::LocalVariable(lir_function.allocate_local_variable(instruction.src_operand.typed().size() as u32, instruction.src_operand.typed().alignment() as u32));
 
                                 // Generate mov instructions
                                 let mut mov0 = LirInstruction::Mov(LirMov::new(src.clone(), tmp.clone()));
@@ -2299,7 +1875,7 @@ impl Pass for LoweringPass {
                                 } else {
                                     let size = usize::max(src_size, dst_size);
                                     let alignment = usize::max(src_alignment, dst_alignment);
-                                    let tmp = LirOperand::LocalVariable(lir_function.allocate_symbol(size as u32, alignment as u32));
+                                    let tmp = LirOperand::LocalVariable(lir_function.allocate_local_variable(size as u32, alignment as u32));
 
                                     // XXX:Optimize me to omit additional memory access
                                     let zero = match dst_size {
@@ -2433,86 +2009,166 @@ impl Pass for LoweringPass {
                             llvm_ir_parser::parser::codes::opcode::CastOpcode::AddrspaceCast => todo!(),
                         }
                     }
-                    llvm_ir_parser::bitcode::instructions::instruction::Instruction::Gep(instruction) => {
-                        let base_ty = instruction.base_ty.clone();
-                        let offset = &instruction.offsets[..];
-                        let src = instruction.src_operand.clone();
-                        let dst = Self::resolve_operand(&mut state, compiler, compiler_state, instruction.dst_operand.clone(), &mut lir_function);
-                        Self::resolve_gep(&mut state, compiler, compiler_state, &mut lir_function, base_ty, src, Some(dst), offset);
-                    }
-                    llvm_ir_parser::bitcode::instructions::instruction::Instruction::Phi(instruction) => {
-                        let dst = Self::resolve_operand(&mut state, compiler, compiler_state, instruction.dst_operand.clone(), &mut lir_function);
-                        let mut srcs = Vec::with_capacity(instruction.src_operands.len());
-                        for (basic_block_id, src_operand) in instruction.src_operands.iter() {
-                            let label = *basic_block_id_to_label.get(basic_block_id).unwrap();
-                            // XXX: Handle global variables, such as
-                            //   %313 = phi ptr [ @.str.5, %310 ], [ @.str.6, %311 ]
-                            // correctly.
-                            let src = if let LLVMOperand::GlobalVariable(global_var) = src_operand {
-                                Self::resolve_static_global_variable(compiler, global_var.clone())
-                            } else {
-                                Self::resolve_operand(&mut state, compiler, compiler_state, src_operand.clone(), &mut lir_function)
+                    llvm_ir_parser::bitcode::instructions::instruction::Instruction::Call(instruction) => {
+                        if let LLVMOperand::Function(function) = &instruction.func {
+                            // Skip LLVM lifetime intrinsics
+                            if function.upgrade().unwrap().identifier.starts_with("llvm.lifetime") {
+                                continue;
+                            }
+
+                            // Skip LLVM debug intrinsics
+                            if function.upgrade().unwrap().identifier.starts_with("llvm.dbg") {
+                                continue;
+                            }
+                        }
+
+                        // Parse operands
+                        let dst = match instruction.dst_operand.as_ref(){
+                            Some(dst) => Some(Self::resolve_operand(&mut state, compiler, compiler_state, dst.clone(), &mut lir_function)),
+                            None => None,
+                        };
+                        let mut parameters = Vec::new();
+
+                        for parameter in instruction.parameters.iter().take(arch::NUM_PARAM_REGS) {
+                            match parameter {
+                                LLVMOperand::Function(func) => {
+                                    // Generate immediate mov instruction
+                                    let src = Self::resolve_operand(&mut state, compiler, compiler_state, LLVMOperand::Function(func.clone()), &mut lir_function);
+                                    let dst = LirOperand::VirtualRegister(lir_function.allocate_virtual_register(arch::WORD_SIZE as u32));
+                                    let mut lea = LirInstruction::Lea(LirLea::new(src, dst.clone(), None, None, None));
+                                    log::trace!(
+                                        "Lowered '{}' to '{}' (as preparation)",
+                                        instruction,
+                                        lea
+                                    );
+                                    lea.set_debug_loc(location.clone());
+                                    lir_function.append_instruction(lea);
+                                    parameters.push(dst);
+                                }
+
+
+                                LLVMOperand::Constant(constant) => {
+                                    let src = Self::resolve_constant(&mut state, compiler, compiler_state, constant.clone(), &mut lir_function);
+                                    let dst = LirOperand::VirtualRegister(lir_function.allocate_virtual_register(constant.size() as u32));
+
+                                    // Generate immediate mov instruction
+                                    let mut mov = LirInstruction::Mov(LirMov::new(src.clone(), dst.clone()));
+                                    log::trace!(
+                                        "Lowered '{}' to '{}' (as preparation)",
+                                        instruction,
+                                        mov
+                                    );
+                                    mov.set_debug_loc(location.clone());
+                                    lir_function.append_instruction(mov);
+                                    parameters.push(dst);
+                                }
+                                LLVMOperand::GlobalVariable(_) | LLVMOperand::LocalVariable(_) => {
+                                    let parameter = Self::resolve_operand(&mut state, compiler, compiler_state, parameter.clone(), &mut lir_function);
+                                    let parameter = match parameter {
+                                        LirOperand::LocalVariable(_) => {
+                                            let dst = LirOperand::VirtualRegister(lir_function.allocate_virtual_register(arch::WORD_SIZE as u32));
+                                            let src = parameter;
+
+                                            // Generate immediate mov instruction
+                                            let mut lea = LirInstruction::Lea(LirLea::new(src, dst.clone(), None, None, None));
+                                            log::trace!(
+                                                "Lowered '{}' to '{}' (as preparation)",
+                                                instruction,
+                                                lea
+                                            );
+                                            lea.set_debug_loc(location.clone());
+                                            lir_function.append_instruction(lea);
+                                            dst
+                                        }
+                                        LirOperand::VirtualRegister(_) => {
+                                            parameter
+                                        }
+                                        LirOperand::Symbol(_) => todo!(),
+                                        LirOperand::Immediate(_) => todo!(),
+                                        LirOperand::VirtualRegisterIndirect(_) => todo!(),
+                                        _ => panic!(),
+                                    };
+                                    parameters.push(parameter);
+                                }
+                                LLVMOperand::Metadata(_) => todo!(),
+                            }
+                        }
+                        for parameter in instruction.parameters.iter().skip(arch::NUM_PARAM_REGS) {
+                            let parameter = match parameter {
+                                LLVMOperand::Constant(constant) => Self::resolve_static_constant(compiler, constant.clone()),
+                                LLVMOperand::Function(_) => todo!(),
+                                LLVMOperand::GlobalVariable(_) | LLVMOperand::LocalVariable(_) => {
+                                    let parameter = Self::resolve_operand(&mut state, compiler, compiler_state, parameter.clone(), &mut lir_function);
+                                    match parameter {
+                                        LirOperand::LocalVariable(_) => {
+                                            let dst = LirOperand::VirtualRegister(lir_function.allocate_virtual_register(arch::WORD_SIZE as u32));
+                                            let src = parameter;
+
+                                            // Generate immediate mov instruction
+                                            let mut lea = LirInstruction::Lea(LirLea::new(src, dst.clone(), None, None, None));
+                                            log::trace!(
+                                                "Lowered '{}' to '{}' (as preparation)",
+                                                instruction,
+                                                lea
+                                            );
+                                            lea.set_debug_loc(location.clone());
+                                            lir_function.append_instruction(lea);
+                                            dst
+                                        }
+                                        LirOperand::VirtualRegister(_) => {
+                                            parameter
+                                        }
+                                        LirOperand::Symbol(_) => todo!(),
+                                        LirOperand::Immediate(_) => todo!(),
+                                        LirOperand::VirtualRegisterIndirect(_) => todo!(),
+                                        _ => panic!(),
+                                    }
+                                }
+                                LLVMOperand::Metadata(_) => todo!(),
                             };
-                            srcs.push((label, src));
+                            parameters.push(parameter);
                         }
 
-                        // Generate phi instruction
-                        let phi = LirPhi::new(srcs.into_iter(), dst);
+                        let target = match &instruction.func {
+                            LLVMOperand::Function(func) => Self::resolve_static_function(compiler, func.upgrade().unwrap()),
+                            _ => Self::resolve_operand(&mut state, compiler, compiler_state, instruction.func.clone(), &mut lir_function),
+                        };
+
+                        let mut call = LirCall::new(parameters.into_iter(), target, dst);
+
+                        // Update static call information
+                        if let Some(old_static_call_info) = old_static_call_info {
+                            if let Ok(index) = old_static_call_info.as_slice().binary_search_by(|info| info.pc().cmp(&instruction.get_pc())) {
+                                let old = &old_static_call_info.as_slice()[index];
+
+                                // Find associated parameter
+                                let llvm_parameter = old.source();
+                                let lir_parameter = match lir_function.virt_parameter_iter()
+                                    .zip(llvm_function.parameters.iter())
+                                    .find(|(_, parameter)| **parameter == llvm_parameter) {
+                                    Some((virt_reg, _)) => virt_reg.clone(),
+                                    _ => panic!(),
+                                };
+                                let base_offset = old.base_offset();
+                                let callback_offset = old.callback_offset();
+                                let symbol = old.symbol().clone();
+
+                                let new = StaticCallSource::new(lir_parameter, base_offset, callback_offset, symbol);
+                                call.set_static_call_info(Some(new));
+                            };
+                        }
+
+
+                        // Generate call instruction
+                        let mut call = LirInstruction::Call(call);
                         log::trace!(
                             "Lowered '{}' to '{}'",
                             instruction,
-                            phi
+                            call
                         );
 
-                        lir_function.curr_basic_block_mut().add_phi(phi);
-                    }
-                    llvm_ir_parser::bitcode::instructions::instruction::Instruction::Switch(instruction) => {
-                        let left_src = Self::resolve_operand(&mut state, compiler, compiler_state, instruction.condition.clone(), &mut lir_function);
-
-                        let right_srcs: Vec<_> = instruction.values.iter().map(|operand| Self::resolve_operand(&mut state, compiler, compiler_state, operand.clone(), &mut lir_function)).zip(instruction.labels.iter()).collect();
-                        for (right_src, basic_block_id) in right_srcs {
-                            let dst = LirOperand::VirtualRegister(lir_function
-                                .allocate_virtual_register(arch::WORD_SIZE as u32));
-
-                            // Generate cmp instruction
-                            let mut cmp = LirInstruction::Cmp(LirCmp::new(left_src.clone(), right_src.clone(), Some(dst.clone()), LirPredicate::Eq));
-                            log::trace!(
-                                "Lowered '{}' to '{}'",
-                                instruction,
-                                cmp
-                            );
-
-                            cmp.set_debug_loc(location.clone());
-                            lir_function.append_instruction(cmp);
-
-                            // Generate jmp instruction
-                            let label = basic_block_id_to_label.get(&basic_block_id).unwrap().clone();
-                            let mut jmp = LirInstruction::Jmp(LirJmp::new_conditional(LirOperand::Label(label), Some(dst), LirPredicate::Eq ));
-                            log::trace!(
-                                "Lowered '{}' to '{}'",
-                                instruction,
-                                jmp
-                            );
-
-                            jmp.set_debug_loc(location.clone());
-                            lir_function.append_instruction(jmp);
-                        }
-
-                        // Generate jmp instruction
-                        let label = basic_block_id_to_label.get(&instruction.default_label).unwrap().clone();
-                        let mut jmp = LirInstruction::Jmp(LirJmp::new_unconditional(LirOperand::Label(label)));
-                        log::trace!(
-                            "Lowered '{}' to '{}'",
-                            instruction,
-                            jmp
-                        );
-
-                        jmp.set_debug_loc(location.clone());
-                        lir_function.append_instruction(jmp);
-                    }
-                    llvm_ir_parser::bitcode::instructions::instruction::Instruction::Unreachable(_) => {
-                        LirInstruction::Unreachable(LirUnreachable::new()).set_debug_loc(location.clone());
-                        lir_function.append_instruction(LirInstruction::Unreachable(LirUnreachable::new()));
+                        call.set_debug_loc(location.clone());
+                        lir_function.append_instruction(call);
                     }
                     llvm_ir_parser::bitcode::instructions::instruction::Instruction::Select(select) => {
                         let dst = Self::resolve_operand(&mut state, compiler, compiler_state, select.dst_operand.clone(), &mut lir_function);
@@ -2569,7 +2225,262 @@ impl Pass for LoweringPass {
                         cmov.set_debug_loc(location.clone());
                         lir_function.append_instruction(cmov);
                     }
-                    llvm_ir_parser::bitcode::instructions::instruction::Instruction::ExtractValue(instruction) => {
+                    llvm_ir_parser::bitcode::instructions::instruction::Instruction::Switch(instruction) => {
+                        let left_src = Self::resolve_operand(&mut state, compiler, compiler_state, instruction.condition.clone(), &mut lir_function);
+
+                        let right_srcs: Vec<_> = instruction.values.iter().map(|operand| Self::resolve_operand(&mut state, compiler, compiler_state, operand.clone(), &mut lir_function)).zip(instruction.labels.iter()).collect();
+                        for (right_src, basic_block_id) in right_srcs {
+                            let dst = LirOperand::VirtualRegister(lir_function
+                                .allocate_virtual_register(arch::WORD_SIZE as u32));
+
+                            // Generate cmp instruction
+                            let mut cmp = LirInstruction::Cmp(LirCmp::new(left_src.clone(), right_src.clone(), Some(dst.clone()), LirPredicate::Eq));
+                            log::trace!(
+                                "Lowered '{}' to '{}'",
+                                instruction,
+                                cmp
+                            );
+
+                            cmp.set_debug_loc(location.clone());
+                            lir_function.append_instruction(cmp);
+
+                            // Generate jmp instruction
+                            let label = basic_block_id_to_label.get(&basic_block_id).unwrap().clone();
+                            let mut jmp = LirInstruction::Jmp(LirJmp::new_conditional(LirOperand::Label(label), Some(dst), LirPredicate::Eq ));
+                            log::trace!(
+                                "Lowered '{}' to '{}'",
+                                instruction,
+                                jmp
+                            );
+
+                            jmp.set_debug_loc(location.clone());
+                            lir_function.append_instruction(jmp);
+                        }
+
+                        // Generate jmp instruction
+                        let label = basic_block_id_to_label.get(&instruction.default_label).unwrap().clone();
+                        let mut jmp = LirInstruction::Jmp(LirJmp::new_unconditional(LirOperand::Label(label)));
+                        log::trace!(
+                            "Lowered '{}' to '{}'",
+                            instruction,
+                            jmp
+                        );
+
+                        jmp.set_debug_loc(location.clone());
+                        lir_function.append_instruction(jmp);
+                    }
+                    llvm_ir_parser::bitcode::instructions::instruction::Instruction::BinOp(instruction) => {
+                        let (dst, fixup) = match instruction.dst_operand.typed().as_ref() {
+                            LLVMType::Integer { width } if *width == 1 => {
+                                let fixup = Self::resolve_operand(&mut state, compiler, compiler_state, instruction.get_destination_operand(), &mut lir_function);
+                                let tmp = LirOperand::VirtualRegister(lir_function.allocate_virtual_register(1));
+                                (tmp, fixup)
+                            }
+                            _ => {
+                                let dst = Self::resolve_operand(&mut state, compiler, compiler_state, instruction.get_destination_operand(), &mut lir_function);
+                                let fixup = dst.clone();
+                                (dst, fixup)
+                            }
+                        };
+
+                        let mut bin_op = match instruction.opcode {
+                            llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Add => {
+                                let left_src = Self::resolve_operand(&mut state, compiler, compiler_state, instruction.get_left_operand(), &mut lir_function);
+                                let right_src = Self::resolve_operand(&mut state, compiler, compiler_state, instruction.get_right_operand(), &mut lir_function);
+
+                                LirInstruction::Add(LirAdd::new(left_src, right_src, dst.clone()))
+                            }
+                            llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Sub => {
+                                let left_src = Self::resolve_operand(&mut state, compiler, compiler_state, instruction.get_left_operand(), &mut lir_function);
+                                let right_src = Self::resolve_operand(&mut state, compiler, compiler_state, instruction.get_right_operand(), &mut lir_function);
+
+                                LirInstruction::Sub(LirSub::new(left_src, right_src, dst.clone()))
+
+                            }
+                            llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Mul => {
+                                let left_src = match Self::resolve_operand(&mut state, compiler, compiler_state, instruction.get_left_operand(), &mut lir_function) {
+                                    operand @ LirOperand::Immediate(immediate) => {
+                                        // XXX: Generate immediate mov instruction (to satisfy register
+                                        // constraint of x86)
+                                        let tmp = LirOperand::VirtualRegister(lir_function.allocate_virtual_register(immediate.size() as _));
+                                        let mut mov = LirInstruction::Mov(LirMov::new(operand, tmp.clone()));
+                                        log::trace!(
+                                            "Lowered '{}' to '{}' (as preparation)",
+                                            instruction,
+                                            mov
+                                        );
+                                        mov.set_debug_loc(location.clone());
+                                        lir_function.append_instruction(mov);
+
+                                        tmp
+                                    }
+                                    left_src @ LirOperand::VirtualRegister(_) => left_src,
+                                    _ => todo!(),
+                                };
+                                let right_src = Self::resolve_operand(&mut state, compiler, compiler_state, instruction.get_right_operand(), &mut lir_function);
+
+                                LirInstruction::Mul(LirMul::new(left_src, right_src, dst.clone()))
+
+                            },
+                            llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Udiv => {
+                                let divisor = Self::resolve_operand(&mut state, compiler, compiler_state, instruction.get_left_operand(), &mut lir_function);
+                                let dividend = match Self::resolve_operand(&mut state, compiler, compiler_state, instruction.get_right_operand(), &mut lir_function) {
+                                    operand @ LirOperand::VirtualRegister(_) => operand,
+                                    operand @ LirOperand::Immediate(_) => {
+                                        // Generate immediate mov instruction (to satisfy register constraints of x86)
+                                        let tmp = LirOperand::VirtualRegister(lir_function.allocate_virtual_register(operand.try_size().unwrap() as _));
+                                        let mut mov = LirInstruction::Mov(LirMov::new(operand, tmp.clone()));
+                                        log::trace!(
+                                            "Lowered '{}' to '{}' (as preparation)",
+                                            instruction,
+                                            mov
+                                        );
+                                        mov.set_debug_loc(location.clone());
+                                        lir_function.append_instruction(mov);
+
+                                        tmp
+                                    }
+                                    _ => todo!(),
+                                };
+                                let quotient = Self::resolve_operand(&mut state, compiler, compiler_state, instruction.get_destination_operand(), &mut lir_function);
+
+                                LirInstruction::UDiv(LirUDiv::division(dividend, divisor, quotient))
+                            }
+                            llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Sdiv => {
+                                let divisor = Self::resolve_operand(&mut state, compiler, compiler_state, instruction.get_left_operand(), &mut lir_function);
+                                let dividend = match Self::resolve_operand(&mut state, compiler, compiler_state, instruction.get_right_operand(), &mut lir_function) {
+                                    operand @ LirOperand::VirtualRegister(_) => operand,
+                                    operand @ LirOperand::Immediate(_) => {
+                                        // Generate immediate mov instruction (to satisfy register constraints of x86)
+                                        let tmp = LirOperand::VirtualRegister(lir_function.allocate_virtual_register(operand.try_size().unwrap() as _));
+                                        let mut mov = LirInstruction::Mov(LirMov::new(operand, tmp.clone()));
+                                        log::trace!(
+                                            "Lowered '{}' to '{}' (as preparation)",
+                                            instruction,
+                                            mov
+                                        );
+                                        mov.set_debug_loc(location.clone());
+                                        lir_function.append_instruction(mov);
+
+                                        tmp
+                                    }
+                                    _ => todo!(),
+                                };
+                                let quotient = Self::resolve_operand(&mut state, compiler, compiler_state, instruction.get_destination_operand(), &mut lir_function);
+
+                                LirInstruction::SDiv(LirSDiv::division(dividend, divisor, quotient))
+                            }
+                            llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Urem => {
+                                let divisor = Self::resolve_operand(&mut state, compiler, compiler_state, instruction.get_left_operand(), &mut lir_function);
+                                let dividend = match Self::resolve_operand(&mut state, compiler, compiler_state, instruction.get_right_operand(), &mut lir_function) {
+                                    operand @ LirOperand::VirtualRegister(_) => operand,
+                                    operand @ LirOperand::Immediate(_) => {
+                                        // Generate immediate mov instruction (to satisfy register constraints of x86)
+                                        let tmp = LirOperand::VirtualRegister(lir_function.allocate_virtual_register(operand.try_size().unwrap() as _));
+                                        let mut mov = LirInstruction::Mov(LirMov::new(operand, tmp.clone()));
+                                        log::trace!(
+                                            "Lowered '{}' to '{}' (as preparation)",
+                                            instruction,
+                                            mov
+                                        );
+                                        mov.set_debug_loc(location.clone());
+                                        lir_function.append_instruction(mov);
+
+                                        tmp
+                                    }
+                                    _ => todo!(),
+                                };
+                                let remainder = Self::resolve_operand(&mut state, compiler, compiler_state, instruction.get_destination_operand(), &mut lir_function);
+
+                                LirInstruction::UDiv(LirUDiv::remainder(dividend, divisor, remainder))
+                            }
+                            llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Srem => {
+                                let divisor = Self::resolve_operand(&mut state, compiler, compiler_state, instruction.get_left_operand(), &mut lir_function);
+                                let dividend = match Self::resolve_operand(&mut state, compiler, compiler_state, instruction.get_right_operand(), &mut lir_function) {
+                                    operand @ LirOperand::VirtualRegister(_) => operand,
+                                    operand @ LirOperand::Immediate(_) => {
+                                        // Generate immediate mov instruction (to satisfy register constraints of x86)
+                                        let tmp = LirOperand::VirtualRegister(lir_function.allocate_virtual_register(operand.try_size().unwrap() as _));
+                                        let mut mov = LirInstruction::Mov(LirMov::new(operand, tmp.clone()));
+                                        log::trace!(
+                                            "Lowered '{}' to '{}' (as preparation)",
+                                            instruction,
+                                            mov
+                                        );
+                                        mov.set_debug_loc(location.clone());
+                                        lir_function.append_instruction(mov);
+
+                                        tmp
+                                    }
+                                    _ => todo!(),
+                                };
+                                let remainder = Self::resolve_operand(&mut state, compiler, compiler_state, instruction.get_destination_operand(), &mut lir_function);
+
+                                LirInstruction::SDiv(LirSDiv::remainder(dividend, divisor, remainder))
+                            }
+                            llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Shl => {
+                                let left_src = Self::resolve_operand(&mut state, compiler, compiler_state, instruction.get_left_operand(), &mut lir_function);
+                                let right_src = Self::resolve_operand(&mut state, compiler, compiler_state, instruction.get_right_operand(), &mut lir_function);
+
+                                LirInstruction::Shift(LirShift::new(shift::Mode::Arithmtic, shift::Direction::Left, left_src, right_src, dst.clone()))
+                            }
+                            llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Lshr => {
+                                let left_src = Self::resolve_operand(&mut state, compiler, compiler_state, instruction.get_left_operand(), &mut lir_function);
+                                let right_src = Self::resolve_operand(&mut state, compiler, compiler_state, instruction.get_right_operand(), &mut lir_function);
+
+                                LirInstruction::Shift(LirShift::new(shift::Mode::Logical, shift::Direction::Right, left_src, right_src, dst.clone()))
+                            }
+                            llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Ashr => {
+                                let left_src = Self::resolve_operand(&mut state, compiler, compiler_state, instruction.get_left_operand(), &mut lir_function);
+                                let right_src = Self::resolve_operand(&mut state, compiler, compiler_state, instruction.get_right_operand(), &mut lir_function);
+
+                                LirInstruction::Shift(LirShift::new(shift::Mode::Arithmtic, shift::Direction::Right, left_src, right_src, dst.clone()))
+                            }
+                            llvm_ir_parser::parser::codes::opcode::BinaryOpcode::And => {
+                                let left_src = Self::resolve_operand(&mut state, compiler, compiler_state, instruction.get_left_operand(), &mut lir_function);
+                                let right_src = Self::resolve_operand(&mut state, compiler, compiler_state, instruction.get_right_operand(), &mut lir_function);
+
+                                LirInstruction::And(LirAnd::new(left_src, right_src, dst.clone()))
+
+                            }
+                            llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Or => {
+                                let left_src = Self::resolve_operand(&mut state, compiler, compiler_state, instruction.get_left_operand(), &mut lir_function);
+                                let right_src = Self::resolve_operand(&mut state, compiler, compiler_state, instruction.get_right_operand(), &mut lir_function);
+
+                                LirInstruction::Or(LirOr::new(left_src, right_src, dst.clone()))
+                            }
+                            llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Xor => {
+                                let left_src = Self::resolve_operand(&mut state, compiler, compiler_state, instruction.get_left_operand(), &mut lir_function);
+                                let right_src = Self::resolve_operand(&mut state, compiler, compiler_state, instruction.get_right_operand(), &mut lir_function);
+
+                                LirInstruction::Xor(LirXor::new(left_src, right_src, dst.clone()))
+
+                            }
+                        };
+
+                        log::trace!(
+                            "Lowered '{}' to '{}'",
+                            instruction,
+                            bin_op
+                        );
+                        bin_op.set_debug_loc(location.clone());
+                        lir_function.append_instruction(bin_op);
+
+                        if dst != fixup {
+                            let mut and = LirInstruction::And(LirAnd::new(dst, LirOperand::Immediate(LirImmediate::Imm8(1)), fixup));
+                            log::trace!(
+                                "Lowered '{}' to '{}' (as postprocessing)",
+                                instruction,
+                                and
+                            );
+                            and.set_debug_loc(location.clone());
+                            lir_function.append_instruction(and);
+                        }
+                    }
+                    llvm_ir_parser::bitcode::instructions::instruction::Instruction::Unreachable(_) => {
+                        LirInstruction::Unreachable(LirUnreachable::new()).set_debug_loc(location.clone());
+                        lir_function.append_instruction(LirInstruction::Unreachable(LirUnreachable::new()));
+                    }llvm_ir_parser::bitcode::instructions::instruction::Instruction::ExtractValue(instruction) => {
                         let src = Self::resolve_operand(&mut state, compiler, compiler_state, instruction.src_operand.clone(), &mut lir_function);
                         let dst = Self::resolve_operand(&mut state, compiler, compiler_state, instruction.dst_operand.clone(), &mut lir_function);
                         let indices = &instruction.indices[..];
@@ -2605,67 +2516,18 @@ impl Pass for LoweringPass {
 
                         todo!();
                     }
-                    llvm_ir_parser::bitcode::instructions::instruction::Instruction::CompareExchange(instruction) => {
-                        let src = match Self::resolve_operand(&mut state, compiler, compiler_state, instruction.src_operand.clone(), &mut lir_function) {
-                            LirOperand::VirtualRegister(operand) => {
-                                let virtual_reg_indirect= LirVirtualRegisterIndirect {
-                                    virt_reg: operand,
-                                    size: instruction.next_value.typed().size() as u32,
-                                };
-                                LirOperand::VirtualRegisterIndirect(virtual_reg_indirect)
-                            }
-                            _ => todo!(),
-                        };
-                        let expected = Self::resolve_operand(&mut state, compiler, compiler_state, instruction.expected_value.clone(), &mut lir_function);
-                        let desired = Self::resolve_operand(&mut state, compiler, compiler_state, instruction.next_value.clone(), &mut lir_function);
-                        let dst = Self::resolve_operand(&mut state, compiler, compiler_state, instruction.dst_operand.clone(), &mut lir_function);
-                        // XXX: Hacky way to simplify ordering constraints
-                        let failure_ordering = Self::reslove_ordering(instruction.failure_ordering);
-                        let success_ordering = Self::reslove_ordering(instruction.success_ordering);
-                        let ordering = match success_ordering == failure_ordering {
-                            true => success_ordering,
-                            false => LirOrdering::SeqentialConsistency,
-                        };
+                    llvm_ir_parser::bitcode::instructions::instruction::Instruction::AtomicFence(instruction) => {
+                        let ordering = Self::reslove_ordering(instruction.ordering);
+                        let mut fence = LirInstruction::AtomicFence(LirAtomicFence::new(ordering));
 
-                        // XXX: Generate immediate mov instruction (to satisfy register
-                        // contraints of x86)
-                        let tmp = LirOperand::VirtualRegister(lir_function.allocate_virtual_register(expected.try_size().unwrap() as _));
-                        let mut mov = LirInstruction::Mov(LirMov::new(expected, tmp.clone()));
-                        log::trace!(
-                            "Lowered '{}' to '{}' (as preparation)",
-                            instruction,
-                            mov
-                        );
-                        mov.set_debug_loc(location.clone());
-                        lir_function.append_instruction(mov);
-
-                        let desired = match desired {
-                            LirOperand::Immediate(..) => {
-                                // XXX: Generate immediate mov instruction (to satisfy register
-                                // contraints of x86)
-                                let tmp = LirOperand::VirtualRegister(lir_function.allocate_virtual_register(desired.try_size().unwrap() as _));
-                                let mut mov = LirInstruction::Mov(LirMov::new(desired, tmp.clone()));
-                                log::trace!(
-                                    "Lowered '{}' to '{}' (as preparation)",
-                                    instruction,
-                                    mov
-                                );
-                                mov.set_debug_loc(location.clone());
-                                lir_function.append_instruction(mov);
-                                tmp
-                            }
-                            LirOperand::VirtualRegister(..) => desired,
-                            _ => panic!(),
-                        };
-
-                        let mut cmpxchg = LirInstruction::AtomicCompareExchange(AtomicCompareExchange::new(dst, src, tmp, desired, ordering));
                         log::trace!(
                             "Lowered '{}' to '{}'",
                             instruction,
-                            cmpxchg
+                            fence
                         );
-                        cmpxchg.set_debug_loc(location.clone());
-                        lir_function.append_instruction(cmpxchg);
+
+                        fence.set_debug_loc(location.clone());
+                        lir_function.append_instruction(fence);
                     }
                     llvm_ir_parser::bitcode::instructions::instruction::Instruction::AtomicRMW(instruction) => {
                         match instruction.opcode {
@@ -2675,7 +2537,7 @@ impl Pass for LoweringPass {
                                 let dst = Self::resolve_operand(&mut state, compiler, compiler_state, instruction.dst_operand.clone(), &mut lir_function);
                                 let src = match Self::resolve_operand(&mut state, compiler, compiler_state, instruction.src_operand.clone(), &mut lir_function) {
                                     LirOperand::VirtualRegister(operand) => {
-                                        let virtual_reg_indirect= LirVirtualRegisterIndirect {
+                                        let virtual_reg_indirect = LirVirtualRegisterIndirect {
                                             virt_reg: operand,
                                             size: instruction.next_value.typed().size() as u32,
                                         };
@@ -2683,18 +2545,22 @@ impl Pass for LoweringPass {
                                     }
                                     _ => todo!(),
                                 };
-                                let next_value = Self::resolve_operand(&mut state, compiler, compiler_state, instruction.next_value.clone(), &mut lir_function);
 
-                                // Generate immediate mov instruction
-                                let mut mov = LirInstruction::Mov(LirMov::new(next_value.clone(), dst.clone()));
-                                log::trace!(
-                                    "Lowered '{}' to '{}' (as preparation)",
-                                    instruction,
-                                    mov
-                                );
-                                mov.set_debug_loc(location.clone());
-                                lir_function.append_instruction(mov);
-                                let next_value = dst.clone();
+                                let next_value = match Self::resolve_operand(&mut state, compiler, compiler_state, instruction.next_value.clone(), &mut lir_function) {
+                                    LirOperand::Immediate(immediate) => {
+                                        let next_value = LirOperand::VirtualRegister(lir_function.allocate_virtual_register(immediate.size() as _));
+                                        let mut mov = LirInstruction::Mov(LirMov::new(LirOperand::Immediate(immediate), next_value.clone()));
+                                        log::trace!(
+                                            "Lowered '{}' to '{}' (as preparation)",
+                                            instruction,
+                                            mov
+                                        );
+                                        mov.set_debug_loc(location.clone());
+                                        lir_function.append_instruction(mov);
+                                        next_value
+                                    }
+                                    operand => operand,
+                                };
 
                                 let mut exchange = LirInstruction::AtomicExchange(LirAtomicExchange::new(src, next_value, dst, ordering));
                                 log::trace!(
@@ -2719,18 +2585,22 @@ impl Pass for LoweringPass {
                                     }
                                     _ => todo!(),
                                 };
-                                let next_value = Self::resolve_operand(&mut state, compiler, compiler_state, instruction.next_value.clone(), &mut lir_function);
 
-                                // Generate immediate mov instruction
-                                let mut mov = LirInstruction::Mov(LirMov::new(next_value.clone(), dst.clone()));
-                                log::trace!(
-                                    "Lowered '{}' to '{}' (as preparation)",
-                                    instruction,
-                                    mov
-                                );
-                                mov.set_debug_loc(location.clone());
-                                lir_function.append_instruction(mov);
-                                let next_value = dst.clone();
+                                let next_value = match Self::resolve_operand(&mut state, compiler, compiler_state, instruction.next_value.clone(), &mut lir_function) {
+                                    LirOperand::Immediate(immediate) => {
+                                        let next_value = LirOperand::VirtualRegister(lir_function.allocate_virtual_register(immediate.size() as _));
+                                        let mut mov = LirInstruction::Mov(LirMov::new(LirOperand::Immediate(immediate), next_value.clone()));
+                                        log::trace!(
+                                            "Lowered '{}' to '{}' (as preparation)",
+                                            instruction,
+                                            mov
+                                        );
+                                        mov.set_debug_loc(location.clone());
+                                        lir_function.append_instruction(mov);
+                                        next_value
+                                    }
+                                    operand => operand,
+                                };
 
                                 let mut exchange_add = LirInstruction::AtomicExchangeAdd(LirAtomicExchangeAdd::new(src, next_value, dst, ordering));
                                 log::trace!(
@@ -2755,27 +2625,31 @@ impl Pass for LoweringPass {
                                     }
                                     _ => todo!(),
                                 };
-                                let next_value = Self::resolve_operand(&mut state, compiler, compiler_state, instruction.next_value.clone(), &mut lir_function);
 
-                                // Generate immediate mov instruction
-                                let mut mov = LirInstruction::Mov(LirMov::new(next_value.clone(), dst.clone()));
-                                log::trace!(
-                                    "Lowered '{}' to '{}' (as preparation)",
-                                    instruction,
-                                    mov
-                                );
-                                mov.set_debug_loc(location.clone());
-                                lir_function.append_instruction(mov);
-                                let next_value = dst.clone();
+                                let next_value = match Self::resolve_operand(&mut state, compiler, compiler_state, instruction.next_value.clone(), &mut lir_function) {
+                                    LirOperand::Immediate(immediate) => {
+                                        let next_value = LirOperand::VirtualRegister(lir_function.allocate_virtual_register(immediate.size() as _));
+                                        let mut mov = LirInstruction::Mov(LirMov::new(LirOperand::Immediate(immediate), next_value.clone()));
+                                        log::trace!(
+                                            "Lowered '{}' to '{}' (as preparation)",
+                                            instruction,
+                                            mov
+                                        );
+                                        mov.set_debug_loc(location.clone());
+                                        lir_function.append_instruction(mov);
+                                        next_value
+                                    }
+                                    operand => operand,
+                                };
 
-                                let mut exchange_sub = LirInstruction::AtomicExchangeSub(LirAtomicExchangeSub::new(src, next_value, dst, ordering));
+                                let mut exchange_add = LirInstruction::AtomicExchangeSub(LirAtomicExchangeSub::new(src, next_value, dst, ordering));
                                 log::trace!(
                                     "Lowered '{}' to '{}'",
                                     instruction,
-                                    exchange_sub
+                                    exchange_add
                                 );
-                                exchange_sub.set_debug_loc(location.clone());
-                                lir_function.append_instruction(exchange_sub);
+                                exchange_add.set_debug_loc(location.clone());
+                                lir_function.append_instruction(exchange_add);
                             }
                             llvm_ir_parser::parser::codes::opcode::RMWOperation::And => {
                                 // Resolve source, next value, destination and ordering
@@ -2791,7 +2665,22 @@ impl Pass for LoweringPass {
                                     }
                                     _ => todo!(),
                                 };
-                                let next_value = Self::resolve_operand(&mut state, compiler, compiler_state, instruction.next_value.clone(), &mut lir_function);
+
+                                let next_value = match Self::resolve_operand(&mut state, compiler, compiler_state, instruction.next_value.clone(), &mut lir_function) {
+                                    LirOperand::Immediate(immediate) => {
+                                        let next_value = LirOperand::VirtualRegister(lir_function.allocate_virtual_register(immediate.size() as _));
+                                        let mut mov = LirInstruction::Mov(LirMov::new(LirOperand::Immediate(immediate), next_value.clone()));
+                                        log::trace!(
+                                            "Lowered '{}' to '{}' (as preparation)",
+                                            instruction,
+                                            mov
+                                        );
+                                        mov.set_debug_loc(location.clone());
+                                        lir_function.append_instruction(mov);
+                                        next_value
+                                    }
+                                    operand => operand,
+                                };
 
                                 let mut exchange_and = LirInstruction::AtomicExchangeAnd(LirAtomicExchangeAnd::new(src, next_value, dst, ordering));
                                 log::trace!(
@@ -2817,7 +2706,22 @@ impl Pass for LoweringPass {
                                     }
                                     _ => todo!(),
                                 };
-                                let next_value = Self::resolve_operand(&mut state, compiler, compiler_state, instruction.next_value.clone(), &mut lir_function);
+
+                                let next_value = match Self::resolve_operand(&mut state, compiler, compiler_state, instruction.next_value.clone(), &mut lir_function) {
+                                    LirOperand::Immediate(immediate) => {
+                                        let next_value = LirOperand::VirtualRegister(lir_function.allocate_virtual_register(immediate.size() as _));
+                                        let mut mov = LirInstruction::Mov(LirMov::new(LirOperand::Immediate(immediate), next_value.clone()));
+                                        log::trace!(
+                                            "Lowered '{}' to '{}' (as preparation)",
+                                            instruction,
+                                            mov
+                                        );
+                                        mov.set_debug_loc(location.clone());
+                                        lir_function.append_instruction(mov);
+                                        next_value
+                                    }
+                                    operand => operand,
+                                };
 
                                 let mut exchange_or = LirInstruction::AtomicExchangeOr(LirAtomicExchangeOr::new(src, next_value, dst, ordering));
                                 log::trace!(
@@ -2878,18 +2782,8 @@ impl Pass for LoweringPass {
                         atomic_store.set_debug_loc(location.clone());
                         lir_function.append_instruction(atomic_store);
                     }
-                    llvm_ir_parser::bitcode::instructions::instruction::Instruction::AtomicFence(instruction) => {
-                        let ordering = Self::reslove_ordering(instruction.ordering);
-                        let mut fence = LirInstruction::AtomicFence(LirAtomicFence::new(ordering));
-
-                        log::trace!(
-                            "Lowered '{}' to '{}'",
-                            instruction,
-                            fence
-                        );
-
-                        fence.set_debug_loc(location.clone());
-                        lir_function.append_instruction(fence);
+                    instruction => {
+                        panic!("Unsupported instruction: {}", instruction);
                     }
                 }
             }

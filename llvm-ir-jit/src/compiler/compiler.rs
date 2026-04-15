@@ -37,7 +37,6 @@ use crate::passes::analysis::cfg::CFG;
 use crate::passes::analysis::def_use::DefinitionUses;
 use crate::passes::analysis::dfn::DFN;
 use crate::passes::analysis::dom::DomTree;
-use crate::passes::analysis::lifetime::Lifetimes;
 use crate::passes::analysis::loops::Loops;
 use crate::passes::analysis::static_call_llvm::StaticCallInfo;
 use crate::passes::manager::PassManager;
@@ -112,9 +111,6 @@ pub struct CompilerState {
     /// Loop Information.
     loops: Option<Loops>,
 
-    /// Lifetime Information for each [`VirtualRegister`](crate::lowered::operand::VirtualRegister).
-    lifetimes: Option<Lifetimes>,
-
     /// Assembly Function..
     assembly_function: Option<AsmFunction>,
 
@@ -149,7 +145,6 @@ impl CompilerState {
             dfn: None,
             dom: None,
             loops: None,
-            lifetimes: None,
             assembly_function: None,
             static_call_info: None,
             label_mappings: None,
@@ -358,32 +353,6 @@ impl CompilerState {
     /// Invalidate [`Loops`].
     pub fn invalidate_loops(&mut self) {
         self.loops = None;
-    }
-
-    /// Set [`Lifetimes`].
-    pub fn set_lifetimes(&mut self, lifetimes: Lifetimes) {
-        self.lifetimes = Some(lifetimes);
-    }
-
-    /// Get [`Lifetimes`].
-    /// # Panics
-    ///
-    /// This function will panic, if no [`Lifetimes`] is currently set.
-    pub fn lifetimes(&self) -> &Lifetimes {
-        self.lifetimes.as_ref().unwrap()
-    }
-
-    /// Take [`Lifetimes`].
-    /// # Panics
-    ///
-    /// This function will panic, if no [`Lifetimes`] is currently set.
-    pub fn take_lifetimes(&mut self) -> Lifetimes {
-        self.lifetimes.take().unwrap()
-    }
-
-    /// Invalidate [`Lifetimes`].
-    pub fn invalidate_lifetimes(&mut self) {
-        self.lifetimes = None;
     }
 
     /// Set [`AsmFunction`].
