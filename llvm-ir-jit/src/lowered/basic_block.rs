@@ -4,12 +4,19 @@ use core::fmt::Display;
 use core::slice::Iter;
 use core::slice::IterMut;
 
+use alloc::collections::btree_map::BTreeMap;
+use alloc::collections::btree_map::Keys;
+use alloc::collections::btree_set;
+use alloc::collections::btree_set::BTreeSet;
 use alloc::vec::Vec;
 
 use crate::compiler::symbol::SymbolID;
 use crate::lowered::instruction::Instruction;
 use crate::lowered::instruction::LoweredInstruction;
 use crate::lowered::label::Label;
+use crate::lowered::operand::Operand;
+use crate::lowered::operand::PhysicalRegister;
+use crate::lowered::operand::VirtualRegister;
 use crate::lowered::phi::Phi;
 use crate::lowered::position::Position;
 
@@ -278,6 +285,16 @@ impl BasicBlock {
         self.instructions[offset - 1] = instruction;
     }
 
+    /// Prepend instruction to basic block
+    ///
+    /// # Caution
+    /// This function will **not** update the position nubmering. An explicit call of
+    /// [`Function::update_position_numbers`](crate::lowered::function::Function::update_position_numbers) or
+    /// [`Self::update_position_numbers`] is necessary.
+    pub fn prepend_instruction(&mut self, instruction: Instruction) {
+        self.instructions.insert(0, instruction);
+    }
+
     /// Append instruction to basic block
     ///
     /// # Caution
@@ -291,6 +308,27 @@ impl BasicBlock {
     /// existance of a terminator Instruction at the end of each basic block.
     pub fn append_instruction(&mut self, instruction: Instruction) {
         self.instructions.push(instruction)
+    }
+
+    /// Append non-terminator instruction to basic block
+    ///
+    /// If last instruction of basic block refers to terminator instruction,
+    /// insert it before. Otherwise, append it.
+    ///
+    /// # Caution
+    /// This function will **not** update the position nubmering. An explicit call of
+    /// [`Function::update_position_numbers`](crate::lowered::function::Function::update_position_numbers) or
+    /// [`Self::update_position_numbers`] is necessary.
+    pub fn append_non_terminator_instruction(&mut self, instruction: Instruction) {
+        if let Some(last) = self.instructions.last() {
+            if last.is_terminator() {
+                self.instructions
+                    .insert(self.instructions.len() - 1, instruction);
+                return;
+            }
+        }
+
+        self.append_instruction(instruction);
     }
 
     /// Get an iterator over all instructions.

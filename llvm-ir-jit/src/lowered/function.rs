@@ -1,8 +1,10 @@
 //! Abstraction of a function.
 
+use alloc::collections::btree_map::BTreeMap;
 use alloc::slice::Iter;
 use alloc::slice::IterMut;
 use alloc::vec;
+use alloc::vec::IntoIter;
 use alloc::vec::Vec;
 use core::borrow::Borrow;
 use core::fmt::Display;
@@ -31,8 +33,8 @@ pub struct Function {
     basic_blocks: Vec<BasicBlock>,
     symbols: Vec<LocalVariable>,
     virt_regs: Vec<VirtualRegister>,
-    parameter_virt_regs: Vec<Option<VirtualRegister>>,
-    parameter_phys_regs: Vec<Option<PhysicalRegister>>,
+    parameter_virt_regs: Vec<VirtualRegister>,
+    parameter_phys_regs: BTreeMap<VirtualRegister, Option<PhysicalRegister>>,
     labels: Vec<Label>,
     used_callee_saved_regs: Vec<PhysicalRegister>,
 
@@ -105,7 +107,7 @@ impl Function {
             symbols: Vec::new(),
             virt_regs: Vec::new(),
             parameter_virt_regs: Vec::new(),
-            parameter_phys_regs: Vec::new(),
+            parameter_phys_regs: BTreeMap::new(),
             labels: vec![entry_label, exit_label],
             basic_blocks: vec![entry_basic_block, exit_basic_block],
             debug_info: None,
@@ -134,8 +136,17 @@ impl Function {
         self.debug_loc = debug_loc;
     }
 
-    /// Allocate a new `LocalSymbol` (aka. memory operand) in the scope of the current function.
-    pub fn allocate_symbol(&mut self, size: u32, alignment: u32) -> LocalVariable {
+    /// Try to add a new [`LocalVariable`].
+    pub fn try_add_local_variable(&mut self, local_variable: LocalVariable) {
+        if self.symbols.len() != local_variable.identifier as _ {
+            panic!("Unable to add invalid local variable: {}", local_variable);
+        }
+
+        self.symbols.push(local_variable);
+    }
+
+    /// Allocate a new [`LocalVariable`] (aka. memory operand) in the scope of the current function.
+    pub fn allocate_local_variable(&mut self, size: u32, alignment: u32) -> LocalVariable {
         let symbol = LocalVariable {
             identifier: u32::try_from(self.symbols.len()).unwrap(),
             size,
@@ -160,8 +171,6 @@ impl Function {
     /// Remove *unused* [`VirtualRegister`].
     pub fn free_virtual_register(&mut self, virt_reg: &VirtualRegister) {
         self.virt_regs.retain(|element| element != virt_reg);
-        self.parameter_virt_regs
-            .retain(|element| !matches!(element, Some(element) if element == virt_reg));
     }
 
     /// Allocate a new `Label` in the scope of the current function.
@@ -237,41 +246,37 @@ impl Function {
             .retain(|basic_block| basic_block.get_id() != id);
     }
 
-    /// Set (zero-based) `pos`ition of `virt_reg`.
-    pub fn mark_as_virt_parameter_register(&mut self, virt_reg: VirtualRegister, pos: usize) {
-        if pos > self.parameter_virt_regs.len() {
-            self.parameter_virt_regs.resize(pos, None);
-        }
-        self.parameter_virt_regs.insert(pos, Some(virt_reg));
-    }
-
-    /// Set (zero-based) `pos`ition of `phys_reg` corresponding to the associated `virt_reg` (even
-    /// if the actual value is passed via the stack and later loaded into a register).
-    pub fn mark_as_phys_parameter_register(&mut self, phys_reg: PhysicalRegister, pos: usize) {
-        if pos > self.parameter_phys_regs.len() {
-            self.parameter_phys_regs.resize(pos, None);
-        }
-        self.parameter_phys_regs.insert(pos, Some(phys_reg));
+    /// Add `virt_reg` as parameter.
+    pub fn add_virt_parameter_register(&mut self, virt_reg: VirtualRegister) {
+        self.parameter_virt_regs.push(virt_reg.clone());
+        self.parameter_phys_regs.insert(virt_reg, None);
     }
 
     /// Get position `virt_reg` if it is a parameter.
     pub fn get_pos_of_virt_parameter(&self, virt_reg: &VirtualRegister) -> Option<usize> {
         self.parameter_virt_regs
             .iter()
-            .enumerate()
-            .find(|(_, drag)| (**drag).as_ref() == Some(&virt_reg))
-            .map(|(i, _)| i)
+            .position(|curr| curr == virt_reg)
     }
 
     /// Iterate over every virtual register used to store a parameter (even if the actual value is
     /// passed via the stack and later loaded into a register).
-    pub fn virt_parameter_iter(&self) -> Iter<'_, Option<VirtualRegister>> {
+    pub fn virt_parameter_iter(&self) -> Iter<'_, VirtualRegister> {
         self.parameter_virt_regs.iter()
     }
+    /// Add `virt_reg`/`phys_reg` pair as parameter.
+    pub fn add_phys_parameter_register(
+        &mut self,
+        virt_reg: VirtualRegister,
+        phys_reg: PhysicalRegister,
+    ) {
+        assert!(self.parameter_virt_regs.contains(&virt_reg));
+        self.parameter_phys_regs.insert(virt_reg, Some(phys_reg));
+    }
 
-    /// Iterate over every physical register used to store a parameter.
-    pub fn phys_parameter_iter(&self) -> Iter<'_, Option<PhysicalRegister>> {
-        self.parameter_phys_regs.iter()
+    /// Try to get [`PhysicalRegister`] for [`VirtualRegister`].
+    pub fn get_phys_parameter(&self, virt_reg: &VirtualRegister) -> Option<PhysicalRegister> {
+        self.parameter_phys_regs.get(virt_reg).unwrap().clone()
     }
 
     /// Get an (mutable) iterator over all basic_blocks in programm order (including
@@ -295,7 +300,7 @@ impl Function {
     }
 
     /// Get an iterator over each [`LocalVariable`] (aka. memory operands).
-    pub fn local_symbols(&self) -> Iter<'_, LocalVariable> {
+    pub fn local_variables(&self) -> Iter<'_, LocalVariable> {
         self.symbols.iter()
     }
 

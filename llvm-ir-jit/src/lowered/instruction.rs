@@ -2,6 +2,7 @@
 
 use core::fmt::Display;
 
+use crate::arch::arch;
 use crate::debug::location::Location;
 use crate::lowered::add::Add;
 use crate::lowered::and::And;
@@ -25,6 +26,7 @@ use crate::lowered::mov::MovAbs;
 use crate::lowered::mov::{Mov, MovSx, MovZx};
 use crate::lowered::mul::Mul;
 use crate::lowered::operand::Operand;
+use crate::lowered::operand::PhysicalRegisterIndirect;
 use crate::lowered::or::Or;
 use crate::lowered::pop::Pop;
 use crate::lowered::push::Push;
@@ -33,6 +35,7 @@ use crate::lowered::shift::Shift;
 use crate::lowered::sub::Sub;
 use crate::lowered::unreachable::Unreachable;
 use crate::lowered::xor::Xor;
+use crate::passes::transformations::linear_scan::RegisterAssignment;
 
 /// Abstraction of a single lowered instruction.
 #[derive(Debug, Clone)]
@@ -306,6 +309,44 @@ pub trait LoweredInstruction {
     fn for_each_output_operand_mut<F: FnMut(&mut Operand)>(&mut self, f: F) {
         let _ = f;
         todo!()
+    }
+
+    /// Assign [`PhysicalRegister`] to [`VirtualRegister`].
+    fn assign_physical_register(&mut self, assignment: &RegisterAssignment) {
+        let cb = |operand: &mut Operand| match operand {
+            Operand::VirtualRegister(virt_reg) => {
+                let phys_reg = assignment
+                    .current(virt_reg)
+                    .unwrap()
+                    .resize(virt_reg.size());
+                *operand = Operand::PhysicalRegister(phys_reg);
+            }
+            Operand::VirtualRegisterPair(virt_reg_a, virt_reg_b) => {
+                let phys_reg_a = assignment
+                    .current(virt_reg_a)
+                    .unwrap()
+                    .resize(virt_reg_a.size());
+                let phys_reg_b = assignment
+                    .current(virt_reg_b)
+                    .unwrap()
+                    .resize(virt_reg_b.size());
+                *operand = Operand::PhysicalRegisterPair(phys_reg_a, phys_reg_b);
+            }
+            Operand::VirtualRegisterIndirect(virt_reg_indirect) => {
+                let phys_reg = assignment
+                    .current(&virt_reg_indirect.virt_reg)
+                    .unwrap()
+                    .resize(arch::WORD_SIZE);
+                *operand = Operand::PhysicalRegisterIndirect(PhysicalRegisterIndirect {
+                    phys_reg,
+                    size: virt_reg_indirect.size,
+                });
+            }
+            _ => {}
+        };
+
+        self.for_each_input_operand_mut(cb);
+        self.for_each_output_operand_mut(cb);
     }
 }
 
@@ -653,6 +694,62 @@ impl LoweredInstruction for Instruction {
             Instruction::Sub(instruction) => instruction.for_each_output_operand_mut(f),
             Instruction::Unreachable(instruction) => instruction.for_each_output_operand_mut(f),
             Instruction::Xor(instruction) => instruction.for_each_output_operand_mut(f),
+        }
+    }
+
+    fn assign_physical_register(&mut self, assignment: &RegisterAssignment) {
+        match self {
+            Instruction::Add(instruction) => instruction.assign_physical_register(assignment),
+            Instruction::And(instruction) => instruction.assign_physical_register(assignment),
+            Instruction::Call(instruction) => instruction.assign_physical_register(assignment),
+            Instruction::Cmp(instruction) => instruction.assign_physical_register(assignment),
+            Instruction::AtomicExchange(instruction) => {
+                instruction.assign_physical_register(assignment)
+            }
+            Instruction::AtomicFence(instruction) => {
+                instruction.assign_physical_register(assignment)
+            }
+            Instruction::AtomicCompareExchange(instruction) => {
+                instruction.assign_physical_register(assignment)
+            }
+            Instruction::AtomicExchangeAdd(instruction) => {
+                instruction.assign_physical_register(assignment)
+            }
+            Instruction::AtomicExchangeSub(instruction) => {
+                instruction.assign_physical_register(assignment)
+            }
+            Instruction::AtomicExchangeOr(instruction) => {
+                instruction.assign_physical_register(assignment)
+            }
+            Instruction::AtomicExchangeAnd(instruction) => {
+                instruction.assign_physical_register(assignment)
+            }
+            Instruction::AtomicLoad(instruction) => {
+                instruction.assign_physical_register(assignment)
+            }
+            Instruction::AtomicStore(instruction) => {
+                instruction.assign_physical_register(assignment)
+            }
+            Instruction::UDiv(instruction) => instruction.assign_physical_register(assignment),
+            Instruction::SDiv(instruction) => instruction.assign_physical_register(assignment),
+            Instruction::Jmp(instruction) => instruction.assign_physical_register(assignment),
+            Instruction::Lea(instruction) => instruction.assign_physical_register(assignment),
+            Instruction::Mov(instruction) => instruction.assign_physical_register(assignment),
+            Instruction::MovSx(instruction) => instruction.assign_physical_register(assignment),
+            Instruction::CMov(instruction) => instruction.assign_physical_register(assignment),
+            Instruction::MovZx(instruction) => instruction.assign_physical_register(assignment),
+            Instruction::MovAbs(instruction) => instruction.assign_physical_register(assignment),
+            Instruction::Mul(instruction) => instruction.assign_physical_register(assignment),
+            Instruction::Or(instruction) => instruction.assign_physical_register(assignment),
+            Instruction::Push(instruction) => instruction.assign_physical_register(assignment),
+            Instruction::Pop(instruction) => instruction.assign_physical_register(assignment),
+            Instruction::Ret(instruction) => instruction.assign_physical_register(assignment),
+            Instruction::Shift(instruction) => instruction.assign_physical_register(assignment),
+            Instruction::Sub(instruction) => instruction.assign_physical_register(assignment),
+            Instruction::Unreachable(instruction) => {
+                instruction.assign_physical_register(assignment)
+            }
+            Instruction::Xor(instruction) => instruction.assign_physical_register(assignment),
         }
     }
 }

@@ -12,8 +12,11 @@ use crate::lowered::operand::Operand;
 pub struct Sub {
     idx: InstructionIndex,
 
-    /// Source operand.
-    src: Operand,
+    /// Left source operand.
+    left_src: Operand,
+
+    /// Write source operand.
+    right_src: Operand,
 
     /// Destination operand.
     dst: Operand,
@@ -26,16 +29,17 @@ impl Display for Sub {
         if let Some(debug_loc) = &self.debug_loc {
             write!(f, "{}; ", debug_loc)?;
         }
-        write!(f, "add {}, {}", self.src, self.dst)
+        write!(f, "add {}, {}, {}", self.left_src, self.right_src, self.dst)
     }
 }
 
 impl Sub {
     /// Create a new lowered `Sub` instruction.
-    pub const fn new(src: Operand, dst: Operand) -> Self {
+    pub const fn new(left_src: Operand, right_src: Operand, dst: Operand) -> Self {
         Self {
             idx: InstructionIndex::new(0),
-            src,
+            left_src,
+            right_src,
             dst,
             debug_loc: None,
         }
@@ -51,14 +55,24 @@ impl Sub {
         self.dst = dst;
     }
 
-    /// Get source [`Operand`].
-    pub fn get_src(&self) -> &Operand {
-        &self.src
+    /// Get left source [`Operand`].
+    pub fn get_left_src(&self) -> &Operand {
+        &self.left_src
     }
 
-    /// Set source [`Operand`].
-    pub fn set_src(&mut self, src: Operand) {
-        self.src = src;
+    /// Get right source [`Operand`].
+    pub fn get_right_src(&self) -> &Operand {
+        &self.right_src
+    }
+
+    /// Set left source [`Operand`].
+    pub fn set_left_src(&mut self, left_src: Operand) {
+        self.left_src = left_src;
+    }
+
+    /// Set right source [`Operand`].
+    pub fn set_right_src(&mut self, right_src: Operand) {
+        self.left_src = right_src;
     }
 }
 
@@ -85,7 +99,8 @@ impl LoweredInstruction for Sub {
 
     fn for_each_input_operand<F: FnMut(&Operand)>(&self, f: F) {
         let mut f = f;
-        f(&self.src);
+        f(&self.left_src);
+        f(&self.right_src);
     }
 
     fn for_each_output_operand<F: FnMut(&Operand)>(&self, f: F) {
@@ -95,7 +110,8 @@ impl LoweredInstruction for Sub {
 
     fn for_each_input_operand_mut<F: FnMut(&mut Operand)>(&mut self, f: F) {
         let mut f = f;
-        f(&mut self.src);
+        f(&mut self.left_src);
+        f(&mut self.right_src);
     }
 
     fn for_each_output_operand_mut<F: FnMut(&mut Operand)>(&mut self, f: F) {

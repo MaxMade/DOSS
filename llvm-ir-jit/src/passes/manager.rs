@@ -13,12 +13,10 @@ use crate::passes::analysis::cfg::CFGPass;
 use crate::passes::analysis::def_use::DefinitionUsesPass;
 use crate::passes::analysis::dfn::DFNPass;
 use crate::passes::analysis::dom::DomTreePass;
-use crate::passes::analysis::lifetime::LifetimePass;
 use crate::passes::analysis::loops::LoopsPass;
 use crate::passes::analysis::static_call_llvm::StaticCallPass as StaticCallLLVM;
 use crate::passes::pass::Pass;
 use crate::passes::pass::PassError;
-use crate::passes::transformations::calling_convention::CallingConventionPass;
 use crate::passes::transformations::code_generation::CodeGenerationPass;
 use crate::passes::transformations::dce::DCEPass;
 use crate::passes::transformations::linear_scan::LinearScanPass;
@@ -116,20 +114,20 @@ impl PassManager {
     fn base() -> Self {
         let mut pass_manager = Self::new();
 
-        let static_call_pass = StaticCallLLVM::new();
-        pass_manager.register_pass(static_call_pass);
+        // let static_call_pass = StaticCallLLVM::new();
+        // pass_manager.register_pass(static_call_pass);
 
-        let static_call_pass = StaticCallLowered::new();
-        pass_manager.register_pass(static_call_pass);
+        // let static_call_pass = StaticCallLowered::new();
+        // pass_manager.register_pass(static_call_pass);
 
-        let static_call_pass = StaticCallAsm::new();
-        pass_manager.register_pass(static_call_pass);
+        // let static_call_pass = StaticCallAsm::new();
+        // pass_manager.register_pass(static_call_pass);
 
         let lowering_pass = LoweringPass::new();
         pass_manager.register_pass(lowering_pass);
 
-        let def_uses_pass = DefinitionUsesPass::new();
-        pass_manager.register_pass(def_uses_pass);
+        // let def_uses_pass = DefinitionUsesPass::new();
+        // pass_manager.register_pass(def_uses_pass);
 
         let pre_simplification_pass = PreSimplificationPass::new();
         pass_manager.register_pass(pre_simplification_pass);
@@ -149,14 +147,8 @@ impl PassManager {
         let loop_pass = LoopsPass::new();
         pass_manager.register_pass(loop_pass);
 
-        let lifetime_pass = LifetimePass::new();
-        pass_manager.register_pass(lifetime_pass);
-
         let linear_scan = LinearScanPass::new();
         pass_manager.register_pass(linear_scan);
-
-        let calling_convention = CallingConventionPass::new();
-        pass_manager.register_pass(calling_convention);
 
         let code_generation = CodeGenerationPass::new();
         pass_manager.register_pass(code_generation);
@@ -164,8 +156,8 @@ impl PassManager {
         let spectrev1_mitigation = SpectreV1MitigationPass::new();
         pass_manager.register_pass(spectrev1_mitigation);
 
-        let post_simplification_pass = PostSimplificationPass::new();
-        pass_manager.register_pass(post_simplification_pass);
+        // let post_simplification_pass = PostSimplificationPass::new();
+        // pass_manager.register_pass(post_simplification_pass);
 
         pass_manager
     }

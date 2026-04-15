@@ -1,7 +1,7 @@
 //! Just-in-Time Compiler.
 
 #![no_std]
-#![warn(missing_docs)]
+// #![warn(missing_docs)]
 #![feature(allocator_api)]
 #![feature(vec_into_raw_parts)]
 #![feature(btreemap_alloc)]
