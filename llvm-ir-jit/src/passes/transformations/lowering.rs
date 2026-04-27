@@ -28,7 +28,6 @@ use crate::lowered::atomics::Load as AtomicLoad;
 use crate::lowered::atomics::Ordering as LirOrdering;
 use crate::lowered::atomics::Store as LirAtomicStore;
 use crate::lowered::call::Call as LirCall;
-use crate::lowered::call::StaticCallSource;
 use crate::lowered::cmp::Cmp as LirCmp;
 use crate::lowered::div::SDiv as LirSDiv;
 use crate::lowered::div::UDiv as LirUDiv;
@@ -1352,7 +1351,6 @@ impl Pass for LoweringPass {
     }
 
     fn required_passes(&self) -> &[PassIdentifier] {
-        // &[PassIdentifier::StaticCallLLVM]
         &[]
     }
 
@@ -1437,15 +1435,6 @@ impl Pass for LoweringPass {
             };
             lir_function.add_virt_parameter_register(param_virt_reg.clone());
         }
-
-        // Prepare processing of static call information
-        let old_static_call_info = compiler_state.static_call_info();
-        assert!(
-            old_static_call_info.is_none()
-                || matches!(old_static_call_info, Some(old_static_call_info) if old_static_call_info
-            .as_slice()
-            .is_sorted_by(|a, b| a.pc() < b.pc()))
-        );
 
         //
         // Step 2: Lower instructions
@@ -2134,30 +2123,7 @@ impl Pass for LoweringPass {
                             _ => Self::resolve_operand(&mut state, compiler, compiler_state, instruction.func.clone(), &mut lir_function),
                         };
 
-                        let mut call = LirCall::new(parameters.into_iter(), target, dst);
-
-                        // Update static call information
-                        if let Some(old_static_call_info) = old_static_call_info {
-                            if let Ok(index) = old_static_call_info.as_slice().binary_search_by(|info| info.pc().cmp(&instruction.get_pc())) {
-                                let old = &old_static_call_info.as_slice()[index];
-
-                                // Find associated parameter
-                                let llvm_parameter = old.source();
-                                let lir_parameter = match lir_function.virt_parameter_iter()
-                                    .zip(llvm_function.parameters.iter())
-                                    .find(|(_, parameter)| **parameter == llvm_parameter) {
-                                    Some((virt_reg, _)) => virt_reg.clone(),
-                                    _ => panic!(),
-                                };
-                                let base_offset = old.base_offset();
-                                let callback_offset = old.callback_offset();
-                                let symbol = old.symbol().clone();
-
-                                let new = StaticCallSource::new(lir_parameter, base_offset, callback_offset, symbol);
-                                call.set_static_call_info(Some(new));
-                            };
-                        }
-
+                        let call = LirCall::new(parameters.into_iter(), target, dst);
 
                         // Generate call instruction
                         let mut call = LirInstruction::Call(call);

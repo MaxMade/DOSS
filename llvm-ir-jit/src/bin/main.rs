@@ -71,11 +71,7 @@ struct MachineOptions {
 
 /// Optimization options
 #[derive(Parser, Debug)]
-struct OptimizationOptions {
-    /// Devirtualize indirect calls.
-    #[clap(long = "fstatic-call", value_parser, value_name = "static-call")]
-    static_call: bool,
-}
+struct OptimizationOptions {}
 
 /// JIT-related options
 #[derive(Parser, Debug)]
@@ -124,7 +120,6 @@ fn main() -> process::ExitCode {
 
     // Enable passed passes
     compiler_config.spectrev1_mitigation = cli.machine_options.spectrev1_mitigation;
-    compiler_config.static_call = cli.optimization_options.static_call;
     compiler_config.interpreter_only = cli.jit_options.interpreter_only;
 
     // Create bitcode abstraction
