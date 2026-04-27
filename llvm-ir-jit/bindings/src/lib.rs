@@ -11,13 +11,6 @@ pub extern "C" fn __jit_enable_spectrev1_mitigation(enabled: bool) -> bool {
     // DUMMY
 }
 
-/// Enable/disable [`StaticCallPass (Analysis)`](crate::passes::analysis::static_call::StaticCallPass))
-/// and [`StaticCallPass (Transformations)`](crate::passes::transformations::static_call::StaticCallPass)).
-#[unsafe(no_mangle)]
-pub extern "C" fn __jit_enable_static_call(enabled: bool) -> bool {
-    // Dummy
-}
-
 /// Recompile the complete bitcode.
 #[unsafe(no_mangle)]
 pub extern "C" fn __jit_recompile() {

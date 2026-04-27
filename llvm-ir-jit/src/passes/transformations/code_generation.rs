@@ -38,7 +38,6 @@ use crate::assembly::basic_block::BasicBlock as AsmBasicBlock;
 use crate::assembly::bsf::BSF as AsmBSF;
 use crate::assembly::bsr::BSR as AsmBSR;
 use crate::assembly::call::Call as AsmCall;
-use crate::assembly::call::StaticCallSource as AsmStaticCallSource;
 use crate::assembly::cmov::CMov as AsmCMov;
 use crate::assembly::cmp::Cmp as AsmCmp;
 use crate::assembly::cmpxchg::CmpXChg as AsmCmpXchg;
@@ -1254,27 +1253,8 @@ impl Pass for CodeGenerationPass {
                             target => {
                                 let target =
                                     Self::assemble_lir_operand(&mut state, compiler_state, &target);
-                                let mut asm_call = AsmCall::new(target);
 
-                                // Transform static call information
-                                if let Some(info) = lir_call.get_static_call_info() {
-                                    if let Some(parameter) = state.parameters.get(&info.paramter())
-                                    {
-                                        let base_offset = info.base_offset();
-                                        let callback_offset = info.callback_offset();
-                                        let symbol = info.symbol().clone();
-
-                                        let info = AsmStaticCallSource::new(
-                                            parameter.clone(),
-                                            base_offset,
-                                            callback_offset,
-                                            symbol,
-                                        );
-                                        asm_call.set_static_call_info(Some(info));
-                                    }
-                                }
-
-                                let mut asm_call = AsmInstruction::Call(asm_call);
+                                let mut asm_call = AsmInstruction::Call(AsmCall::new(target));
                                 asm_call.set_debug_loc(lir_call.get_debug_loc().cloned());
 
                                 asm_basic_block.append_instruction(asm_call);

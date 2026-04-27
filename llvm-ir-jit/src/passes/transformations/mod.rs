@@ -7,5 +7,3 @@ pub mod lowering;
 pub mod post_simplifications;
 pub mod pre_simplifications;
 pub mod spectrev1_mitigation;
-pub mod static_call_asm;
-pub mod static_call_lowered;

@@ -89,12 +89,6 @@ impl PartialEq for dyn Pass {
 /// Unique identifier for each transformation pass.
 #[derive(Debug, Clone, Copy, Eq, PartialEq, Ord, PartialOrd)]
 pub enum PassIdentifier {
-    /// Analysis pass on LLVM bitcode to identify potential static calls on.
-    StaticCallLLVM,
-    /// Transformation pass to inline potential static calls at lowered code level.
-    StaticCallLowered,
-    /// Transformation pass to inline potential static calls at assembly level.
-    StaticCallAsm,
     /// Transformation pass to lower LLVM IR to internal intermediate representation.
     Lowering,
     /// Transformation pass for early simplications targeting lowered intermediate representation.
@@ -132,9 +126,6 @@ pub enum PassIdentifier {
 impl Display for PassIdentifier {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
-            PassIdentifier::StaticCallLLVM => write!(f, "Static Call Analysis (LLVM)"),
-            PassIdentifier::StaticCallLowered => write!(f, "Static Call Transformation (Lowered)"),
-            PassIdentifier::StaticCallAsm => write!(f, "Static Call Transformation (Asm)"),
             PassIdentifier::Lowering => write!(f, "Lowering Transformation"),
             PassIdentifier::PreSimplification => write!(f, "Pre-Simplications"),
             PassIdentifier::PostSimplification => write!(f, "Post-Simplications"),

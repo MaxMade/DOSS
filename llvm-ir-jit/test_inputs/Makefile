@@ -76,9 +76,6 @@ C_SRCS = \
 	var_args \
 	var_args_stack_alignment \
 	\
-	btree \
-	kv_store \
-	\
 	segmented_tls
 
 LL_SRCS = \

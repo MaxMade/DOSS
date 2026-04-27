@@ -5,12 +5,10 @@ use core::slice::Iter;
 
 use alloc::vec::Vec;
 
-use crate::compiler::symbol::TemporarySymbol;
 use crate::debug::location::Location;
 use crate::lowered::instruction::InstructionIndex;
 use crate::lowered::instruction::LoweredInstruction;
 use crate::lowered::operand::Operand;
-use crate::lowered::operand::VirtualRegister;
 
 /// `CALL` instructions
 #[derive(Debug, Clone)]
@@ -27,100 +25,6 @@ pub struct Call {
     dst: Option<Operand>,
 
     debug_loc: Option<Location>,
-
-    static_call: Option<StaticCallSource>,
-}
-
-/// Source Operand (parameter) for static call
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
-pub struct StaticCallSource {
-    parameter: VirtualRegister,
-    base_offset: usize,
-    callback_offset: usize,
-    symbol: TemporarySymbol,
-}
-
-impl Display for StaticCallSource {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        write!(
-            f,
-            "{}+{}({})",
-            self.base_offset, self.callback_offset, self.parameter
-        )
-    }
-}
-
-impl StaticCallSource {
-    /// Create a new [`StaticCallSource`].
-    pub fn new(
-        parameter: VirtualRegister,
-        base_offset: usize,
-        callback_offset: usize,
-        symbol: TemporarySymbol,
-    ) -> Self {
-        Self {
-            parameter,
-            base_offset,
-            callback_offset,
-            symbol,
-        }
-    }
-
-    /// Get [`TemporarySymbol`].
-    pub fn symbol(&self) -> &TemporarySymbol {
-        &self.symbol
-    }
-
-    /// Get source parameter.
-    pub fn paramter(&self) -> &VirtualRegister {
-        &self.parameter
-    }
-
-    /// Get byte offset of callback structure relative to beginning.
-    ///
-    /// # Example
-    /// ```c
-    /// struct ops {
-    ///     void (*foo)(void);
-    ///     void (*bar)(void);
-    /// };
-    ///
-    /// struct state {
-    ///     int x;
-    ///     int y;
-    ///     struct ops ops;
-    /// };
-    ///
-    /// struct state *state = ...;
-    ///
-    /// // Base Offset: offsetof(typeof(*state), ops)
-    /// ```
-    pub fn base_offset(&self) -> usize {
-        self.base_offset
-    }
-
-    /// Get byte offset of callback relative to struct beginning.
-    ///
-    /// # Example
-    /// ```c
-    /// struct ops {
-    ///     void (*foo)(void);
-    ///     void (*bar)(void);
-    /// };
-    ///
-    /// struct state {
-    ///     int x;
-    ///     int y;
-    ///     struct ops ops;
-    /// };
-    ///
-    /// struct state *state = ...;
-    ///
-    /// // Callback Offset: offsetof(struct ops, bar)
-    /// ```
-    pub fn callback_offset(&self) -> usize {
-        self.callback_offset
-    }
 }
 
 impl Display for Call {
@@ -159,7 +63,6 @@ impl Call {
             parameters: Vec::from_iter(parameters),
             dst,
             debug_loc: None,
-            static_call: None,
         }
     }
 
@@ -192,16 +95,6 @@ impl Call {
     /// Set destination [`Operand`].
     pub fn set_dst(&mut self, dst: Option<Operand>) {
         self.dst = dst;
-    }
-
-    /// Get [`StaticCallSource`].
-    pub fn get_static_call_info(&self) -> Option<&StaticCallSource> {
-        self.static_call.as_ref()
-    }
-
-    /// Set [`StaticCallSource`].
-    pub fn set_static_call_info(&mut self, src: Option<StaticCallSource>) {
-        self.static_call = src;
     }
 }
 

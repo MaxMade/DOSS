@@ -13,12 +13,6 @@ extern "C" {
 bool __jit_enable_spectrev1_mitigation(bool enabled);
 
 /**
- * Enable/disable [`StaticCallPass (Analysis)`](crate::passes::analysis::static_call::StaticCallPass))
- * and [`StaticCallPass (Transformations)`](crate::passes::transformations::static_call::StaticCallPass)).
- */
-bool __jit_enable_static_call(bool enabled);
-
-/**
  * Recompile the complete bitcode.
  */
 void __jit_recompile(void);

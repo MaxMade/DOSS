@@ -37,7 +37,7 @@ use crate::passes::analysis::def_use::DefinitionUses;
 use crate::passes::analysis::dfn::DFN;
 use crate::passes::analysis::dom::DomTree;
 use crate::passes::analysis::loops::Loops;
-use crate::passes::analysis::static_call_llvm::StaticCallInfo;
+
 use crate::passes::manager::PassManager;
 use crate::passes::pass::PassError;
 use crate::passes::transformations::code_generation::CodeGenerationPass;
@@ -91,9 +91,6 @@ pub struct CompilerState {
     /// Lowered Function.
     lowered_function: Option<LirFunction>,
 
-    /// Information for static-call optimisation.
-    static_call_info: Option<StaticCallInfo>,
-
     /// Definition and Uses of each [`VirtualRegister`](crate::lowered::operand::VirtualRegister).
     def_uses: Option<DefinitionUses>,
 
@@ -119,10 +116,6 @@ pub struct CompilerState {
     /// [`SpectreV1MitigationPass`](crate::passes::transformations::spectrev1_mitigation::SpectreV1MitigationPass).
     spectrev1_mitigation: bool,
 
-    /// Enable flag for [`StaticCallPass (Analysis: LLVm)`](crate::passes::analysis::static_call_llvm::StaticCallPass))
-    /// and [`StaticCallPass (Transformations: Assembler)`](crate::passes::transformations::static_call_asm::StaticCallPass)).
-    static_call: bool,
-
     /// JIT mode.
     jit: bool,
 
@@ -141,11 +134,9 @@ impl CompilerState {
             dom: None,
             loops: None,
             assembly_function: None,
-            static_call_info: None,
             label_mappings: None,
 
             spectrev1_mitigation: false,
-            static_call: false,
             jit: false,
             interpreter_only: false,
         }
@@ -188,34 +179,6 @@ impl CompilerState {
     /// Invalidate [`LirFunction`].
     pub fn invalidate_lowered_function(&mut self) {
         self.lowered_function = None;
-    }
-
-    /// Set [`StaticCallInfo`].
-    ///
-    /// # Panics
-    ///
-    /// This function will panic, if another [`StaticCallInfo`] is already set.
-    pub fn set_static_call_info(&mut self, static_call: StaticCallInfo) {
-        if self.static_call_info.is_some() {
-            panic!("Existing static-call info must not be overwritten");
-        }
-
-        self.static_call_info = Some(static_call);
-    }
-
-    /// Get [`StaticCallInfo].
-    pub fn static_call_info(&self) -> Option<&StaticCallInfo> {
-        self.static_call_info.as_ref()
-    }
-
-    /// Take [`StaticCallInfo`].
-    pub fn take_static_call_info(&mut self) -> Option<StaticCallInfo> {
-        self.static_call_info.take()
-    }
-
-    /// Invalidate [`StaticCallInfo`].
-    pub fn invalidate_static_call_info(&mut self) {
-        self.static_call_info = None;
     }
 
     /// Set [`DefinitionUses`].
@@ -420,23 +383,6 @@ impl CompilerState {
         self.spectrev1_mitigation
     }
 
-    /// Enable/disable
-    /// [`StaticCallPass (Analysis)`](crate::passes::analysis::static_call_llvm::StaticCallPass))
-    /// and [`StaticCallPass (Transformations)`](crate::passes::transformations::static_call_asm::StaticCallPass))
-    pub fn set_static_call_enabled(&mut self, enabled: bool) -> bool {
-        let prev = self.static_call;
-        self.static_call = enabled;
-        prev
-    }
-
-    /// Check if
-    /// [`StaticCallPass (Analysis)`](crate::passes::analysis::static_call_llvm::StaticCallPass))
-    /// and [`StaticCallPass (Transformations)`](crate::passes::transformations::static_call_asm::StaticCallPass))
-    /// is enabled
-    pub fn is_static_call_enabled(&self) -> bool {
-        self.static_call
-    }
-
     /// Enable/disable JiT mode.
     pub fn set_jit_enabled(&mut self, enabled: bool) -> bool {
         let prev = self.jit;
@@ -468,10 +414,7 @@ pub struct CompilerConfiguration {
     /// Mitigate SpectreV1 CPU bug(s).
     pub spectrev1_mitigation: bool,
 
-    /// Static-Call optimisation.
-    pub static_call: bool,
-
-    /// Static-Call optimisation.
+    /// Only use interpreter
     pub interpreter_only: bool,
 }
 
@@ -496,12 +439,11 @@ pub struct Compiler {
     pub(crate) debug_info_seed: DebugInfoSeed,
 
     spectrev1_mitigation: AtomicBool,
-    static_call: AtomicBool,
     interpreter_only: AtomicBool,
 }
 
 impl Compiler {
-    /// Compile file and ouput GNU assembly.
+    /// Compile file and output GNU assembly.
     #[cfg(feature = "std")]
     pub fn asm(
         bitcode: Bitcode,
@@ -513,7 +455,7 @@ impl Compiler {
         //
         use alloc::vec::Vec;
         let pass_manager = PassManager::default();
-        let mut compiler = Self::raw(bitcode, pass_manager, config);
+        let compiler = Self::raw(bitcode, pass_manager, config);
         let mut assembler = GNUAssembler::new(output);
 
         //
@@ -585,28 +527,10 @@ impl Compiler {
             states.push(state);
         }
 
-        for state in states {
-            if let Some(static_call) = state.static_call_info() {
-                for result in static_call.as_slice() {
-                    let symbol = compiler.promote_temporary(result.symbol().clone());
-
-                    let global_var = compiler
-                        .assembly_gloabl_variables
-                        .get(&symbol.id())
-                        .unwrap();
-
-                    if let Err(error) = assembler.process_global_variable(&compiler, global_var) {
-                        log::error!("Unable to output global variables: {}", error);
-                        return Err(CompilerError::IO(error));
-                    }
-                }
-            }
-        }
-
         Ok(())
     }
 
-    /// Compile file and ouput relocatable object file.
+    /// Compile file and output relocatable object file.
     #[cfg(feature = "std")]
     pub fn obj(
         bitcode: Bitcode,
@@ -624,7 +548,7 @@ impl Compiler {
         use crate::assembler::assembler::ObjAssembler;
 
         let pass_manager = PassManager::default();
-        let mut compiler = Self::raw(bitcode, pass_manager, config);
+        let compiler = Self::raw(bitcode, pass_manager, config);
 
         let mut assembler = ObjAssembler::new();
 
@@ -670,20 +594,6 @@ impl Compiler {
 
         // Assemble function
         for state in states.iter_mut() {
-            if let Some(static_call_results) = state.static_call_info() {
-                for static_call in static_call_results.as_slice() {
-                    let tmp_symbol = static_call.symbol();
-                    let symbol = compiler.promote_temporary(tmp_symbol.clone());
-
-                    let global_var = compiler
-                        .assembly_gloabl_variables
-                        .get(&symbol.id())
-                        .unwrap();
-
-                    assembler.global_variable(global_var);
-                }
-            }
-
             let function = state.take_assembly_function();
             assembler.function(&function);
         }
@@ -729,7 +639,6 @@ impl Compiler {
             debug_info_seed: DebugInfoSeed::new(),
 
             spectrev1_mitigation: AtomicBool::new(config.spectrev1_mitigation),
-            static_call: AtomicBool::new(config.static_call),
             interpreter_only: AtomicBool::new(config.interpreter_only),
         };
 
@@ -793,7 +702,6 @@ impl Compiler {
     ) -> Result<(), CompilerError> {
         // Copy state of compiler configuration
         compiler_state.spectrev1_mitigation = self.is_spectrev1_mitigation_enabled();
-        compiler_state.static_call = self.is_static_call_enabled();
 
         match self.pass_manager.run_passes(symbol, self, compiler_state) {
             Ok(_) => Ok(()),
@@ -828,21 +736,6 @@ impl Compiler {
     /// is enabled
     pub fn is_spectrev1_mitigation_enabled(&self) -> bool {
         self.spectrev1_mitigation.load(AtomicOrdering::Relaxed)
-    }
-
-    /// Enable/disable
-    /// [`StaticCallPass (Analysis)`](crate::passes::analysis::static_call_llvm::StaticCallPass))
-    /// and [`StaticCallPass (Transformations)`](crate::passes::transformations::static_call_asm::StaticCallPass)) is enabled.
-    pub fn set_static_call_enabled(&self, enabled: bool) -> bool {
-        self.static_call.swap(enabled, AtomicOrdering::Relaxed)
-    }
-
-    /// Check if [`StaticCallPass
-    /// (Analysis)`](crate::passes::analysis::static_call_llvm::StaticCallPass)) and [`StaticCallPass
-    /// (Transformations)`](crate::passes::transformations::static_call_asm::StaticCallPass)) is
-    /// enabled.
-    pub fn is_static_call_enabled(&self) -> bool {
-        self.static_call.load(AtomicOrdering::Relaxed)
     }
 
     /// Enable/disable interpreter-only mode.

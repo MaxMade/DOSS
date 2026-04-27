@@ -14,7 +14,7 @@ use crate::passes::analysis::def_use::DefinitionUsesPass;
 use crate::passes::analysis::dfn::DFNPass;
 use crate::passes::analysis::dom::DomTreePass;
 use crate::passes::analysis::loops::LoopsPass;
-use crate::passes::analysis::static_call_llvm::StaticCallPass as StaticCallLLVM;
+
 use crate::passes::pass::Pass;
 use crate::passes::pass::PassError;
 use crate::passes::transformations::code_generation::CodeGenerationPass;
@@ -24,8 +24,6 @@ use crate::passes::transformations::lowering::LoweringPass;
 use crate::passes::transformations::post_simplifications::PostSimplificationPass;
 use crate::passes::transformations::pre_simplifications::PreSimplificationPass;
 use crate::passes::transformations::spectrev1_mitigation::SpectreV1MitigationPass;
-use crate::passes::transformations::static_call_asm::StaticCallPass as StaticCallAsm;
-use crate::passes::transformations::static_call_lowered::StaticCallPass as StaticCallLowered;
 
 /// [`Pass`] manager.
 ///
@@ -114,15 +112,6 @@ impl PassManager {
     fn base() -> Self {
         let mut pass_manager = Self::new();
 
-        // let static_call_pass = StaticCallLLVM::new();
-        // pass_manager.register_pass(static_call_pass);
-
-        // let static_call_pass = StaticCallLowered::new();
-        // pass_manager.register_pass(static_call_pass);
-
-        // let static_call_pass = StaticCallAsm::new();
-        // pass_manager.register_pass(static_call_pass);
-
         let lowering_pass = LoweringPass::new();
         pass_manager.register_pass(lowering_pass);
 
@@ -192,10 +181,7 @@ impl PassManager {
     }
 
     /// Cleanup volatile [`CompilerState`].
-    pub fn cleanup_state(
-        &self,
-        compiler_state: &mut CompilerState,
-    ) {
+    pub fn cleanup_state(&self, compiler_state: &mut CompilerState) {
         for pass in self.passes.iter() {
             pass.cleanup_state(compiler_state);
         }
