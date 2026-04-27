@@ -5,7 +5,6 @@ use crate::lowered::instruction::LoweredInstruction;
 use crate::lowered::operand::Operand;
 use crate::lowered::operand::PhysicalRegister;
 use crate::lowered::operand::VirtualRegister;
-use crate::lowered::operand::VirtualRegisterIndirect;
 
 /// Requested stack alignment for x86_64 according to System-V ABI.
 pub const STACK_ALIGNMENT: usize = 16;

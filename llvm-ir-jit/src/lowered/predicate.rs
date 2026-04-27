@@ -31,6 +31,25 @@ pub enum Predicate {
     ULe,
 }
 
+impl Predicate {
+    pub fn invert(self) -> Self {
+        match self {
+            Predicate::True => Predicate::False,
+            Predicate::False => Predicate::True,
+            Predicate::Eq => Predicate::Ne,
+            Predicate::Ne => Predicate::Eq,
+            Predicate::SGt => Predicate::SLe,
+            Predicate::SGe => Predicate::SLt,
+            Predicate::SLt => Predicate::SGe,
+            Predicate::SLe => Predicate::SGt,
+            Predicate::UGt => Predicate::ULe,
+            Predicate::UGe => Predicate::ULt,
+            Predicate::ULt => Predicate::UGe,
+            Predicate::ULe => Predicate::UGt,
+        }
+    }
+}
+
 impl Display for Predicate {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {

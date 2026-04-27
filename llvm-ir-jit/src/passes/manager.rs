@@ -115,8 +115,8 @@ impl PassManager {
         let lowering_pass = LoweringPass::new();
         pass_manager.register_pass(lowering_pass);
 
-        // let def_uses_pass = DefinitionUsesPass::new();
-        // pass_manager.register_pass(def_uses_pass);
+        let def_uses_pass = DefinitionUsesPass::new();
+        pass_manager.register_pass(def_uses_pass);
 
         let pre_simplification_pass = PreSimplificationPass::new();
         pass_manager.register_pass(pre_simplification_pass);
@@ -145,8 +145,8 @@ impl PassManager {
         let spectrev1_mitigation = SpectreV1MitigationPass::new();
         pass_manager.register_pass(spectrev1_mitigation);
 
-        // let post_simplification_pass = PostSimplificationPass::new();
-        // pass_manager.register_pass(post_simplification_pass);
+        let post_simplification_pass = PostSimplificationPass::new();
+        pass_manager.register_pass(post_simplification_pass);
 
         pass_manager
     }

@@ -6,9 +6,7 @@ use crate::assembly::condition::Condition;
 use crate::assembly::instruction::AssemblyInstruction;
 use crate::assembly::instruction::Prefix;
 use crate::assembly::operand::Operand;
-use crate::assembly::operand::Register;
 use crate::assembly::status_flags::StatusFlags;
-use crate::compiler::symbol::TemporarySymbol;
 use crate::debug::location::Location;
 
 /// `CALL` instruction
