@@ -308,14 +308,24 @@ where
             no_register_hints(atomic_xsub, callback);
         }
         Instruction::AtomicExchangeOr(atomic_xor) => {
-            register_hint(atomic_xor.get_dst(), PhysicalRegister::RAX, &mut callback, true);
+            register_hint(
+                atomic_xor.get_dst(),
+                PhysicalRegister::RAX,
+                &mut callback,
+                true,
+            );
 
             atomic_xor.for_each_input_operand(|operand| {
                 no_register_hint(operand, &mut callback, false);
             });
         }
         Instruction::AtomicExchangeAnd(atomic_xand) => {
-            register_hint(atomic_xand.get_dst(), PhysicalRegister::RAX, &mut callback, true);
+            register_hint(
+                atomic_xand.get_dst(),
+                PhysicalRegister::RAX,
+                &mut callback,
+                true,
+            );
 
             atomic_xand.for_each_input_operand(|operand| {
                 no_register_hint(operand, &mut callback, false);

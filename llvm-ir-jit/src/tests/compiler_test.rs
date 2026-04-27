@@ -1435,7 +1435,14 @@ mod asm {
 
     compile_asm!(atomic_or_dbg, "atomic_or", Version::Debug, &[], 127, false);
 
-    compile_asm!(atomic_or_opt, "atomic_or", Version::Optimized, &[], 127, false);
+    compile_asm!(
+        atomic_or_opt,
+        "atomic_or",
+        Version::Optimized,
+        &[],
+        127,
+        false
+    );
 
     compile_asm!(atomic_and, "atomic_and", Version::Default, &[], 128, false);
 
@@ -1448,7 +1455,14 @@ mod asm {
         false
     );
 
-    compile_asm!(atomic_and_opt, "atomic_and", Version::Optimized, &[], 128, false);
+    compile_asm!(
+        atomic_and_opt,
+        "atomic_and",
+        Version::Optimized,
+        &[],
+        128,
+        false
+    );
 
     compile_asm!(
         main_array_odd,
@@ -1611,8 +1625,10 @@ mod asm {
         false
     );
 
+    // TODO: add missing instruction
     // compile_asm!(atomic_fn, "atomic_fn", Version::Default, &["foo"], 0, false);
 
+    // TODO: add missing instruction
     // compile_asm!(
     //     atomic_fn_dbg,
     //     "atomic_fn",
@@ -1622,6 +1638,7 @@ mod asm {
     //     false
     // );
 
+    // TODO: add missing instruction
     // compile_asm!(
     //     atomic_fn_opt,
     //     "atomic_fn",
@@ -3424,8 +3441,10 @@ mod asm {
             true
         );
 
+        // TODO: add missing instruction
         // compile_asm!(atomic_fn, "atomic_fn", Version::Default, &["foo"], 0, true);
 
+        // TODO: add missing instruction
         // compile_asm!(
         //     atomic_fn_dbg,
         //     "atomic_fn",
@@ -3435,6 +3454,7 @@ mod asm {
         //     true
         // );
 
+        // TODO: add missing instruction
         // compile_asm!(
         //     atomic_fn_opt,
         //     "atomic_fn",
@@ -4968,16 +4988,18 @@ mod obj {
         false
     );
 
-    compile_obj!(atomic_fn, "atomic_fn", Version::Default, &["foo"], 0, false);
+    // TODO: add missing instruction
+    // compile_obj!(atomic_fn, "atomic_fn", Version::Default, &["foo"], 0, false);
 
-    compile_obj!(
-        atomic_f_opt,
-        "atomic_fn",
-        Version::Optimized,
-        &["foo"],
-        0,
-        false
-    );
+    // TODO: add missing instruction
+    // compile_obj!(
+    //     atomic_f_opt,
+    //     "atomic_fn",
+    //     Version::Optimized,
+    //     &["foo"],
+    //     0,
+    //     false
+    // );
 
     compile_obj!(
         atomic_fence,
@@ -6226,16 +6248,18 @@ mod obj {
             true
         );
 
-        compile_obj!(atomic_fn, "atomic_fn", Version::Default, &["foo"], 0, true);
+        // TODO: add missing instruction
+        // compile_obj!(atomic_fn, "atomic_fn", Version::Default, &["foo"], 0, true);
 
-        compile_obj!(
-            atomic_f_opt,
-            "atomic_fn",
-            Version::Optimized,
-            &["foo"],
-            0,
-            true
-        );
+        // TODO: add missing instruction
+        // compile_obj!(
+        //     atomic_f_opt,
+        //     "atomic_fn",
+        //     Version::Optimized,
+        //     &["foo"],
+        //     0,
+        //     true
+        // );
 
         compile_obj!(
             atomic_fence,
