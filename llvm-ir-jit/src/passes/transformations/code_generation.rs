@@ -1247,6 +1247,38 @@ impl Pass for CodeGenerationPass {
 
                                         asm_basic_block.append_instruction(asm_mov);
                                     }
+                                    "movq %gs:${1:a}, $0" => {
+                                        let asm_dst = Self::assemble_lir_operand(
+                                            &mut state,
+                                            compiler_state,
+                                            operands.next().unwrap(),
+                                        );
+
+                                        let asm_base = match Self::assemble_lir_operand(
+                                            &mut state,
+                                            compiler_state,
+                                            operands.next().unwrap(),
+                                        ) {
+                                            AsmOperand::Register(asm_base) => asm_base,
+                                            _ => todo!()
+                                        };
+
+                                        let asm_src = AsmOperand::Memory(AsmMemory {
+                                            size: arch::WORD_SIZE,
+                                            segment: Some(AsmSegment::GS),
+                                            base: Some(asm_base),
+                                            symbol: None,
+                                            tmp_symbol: None,
+                                            index: None,
+                                            scale: None,
+                                            displacement: None,
+                                        });
+
+                                        let asm_mov =
+                                            AsmInstruction::Mov(AsmMov::new(asm_src, asm_dst));
+
+                                        asm_basic_block.append_instruction(asm_mov);
+                                    }
                                     _ => todo!("Unsupported inline assembly string: {}", assembly),
                                 };
                             }

@@ -490,6 +490,27 @@ impl Assembler {
                     .unwrap();
                 state.buffer_add(&request[..]);
             }
+            Some(Operand::Memory(Memory {
+                size,
+                segment: Some(Segment::GS),
+                base: Some(base),
+                symbol: None,
+                tmp_symbol: None,
+                index: None,
+                scale: None,
+                displacement: None,
+            })) => {
+                let base = Self::assemble_register(state, base);
+                let src = ZydisOperand::mem_base_disp(*size as _, base, 0);
+
+                let request = ZydisEncoderRequest::new64(ZydisMnemonic::MOV)
+                    .add_operand(dst)
+                    .add_operand(src)
+                    .set_prefixes(InstructionAttributes::HAS_SEGMENT_GS)
+                    .encode()
+                    .unwrap();
+                state.buffer_add(&request[..]);
+            }
             _ => {
                 let src = instruction.get_src().unwrap();
                 let src = Self::assemble_operand(state, src);
