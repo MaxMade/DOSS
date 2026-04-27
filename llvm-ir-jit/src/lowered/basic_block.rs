@@ -4,19 +4,12 @@ use core::fmt::Display;
 use core::slice::Iter;
 use core::slice::IterMut;
 
-use alloc::collections::btree_map::BTreeMap;
-use alloc::collections::btree_map::Keys;
-use alloc::collections::btree_set;
-use alloc::collections::btree_set::BTreeSet;
 use alloc::vec::Vec;
 
 use crate::compiler::symbol::SymbolID;
 use crate::lowered::instruction::Instruction;
 use crate::lowered::instruction::LoweredInstruction;
 use crate::lowered::label::Label;
-use crate::lowered::operand::Operand;
-use crate::lowered::operand::PhysicalRegister;
-use crate::lowered::operand::VirtualRegister;
 use crate::lowered::phi::Phi;
 use crate::lowered::position::Position;
 

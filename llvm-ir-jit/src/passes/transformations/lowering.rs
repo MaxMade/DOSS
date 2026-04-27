@@ -5,7 +5,6 @@ use alloc::collections::BTreeMap;
 use alloc::vec::Vec;
 use llvm_ir_parser::bitcode::instructions::instruction::BinaryInstruction;
 use llvm_ir_parser::bitcode::instructions::instruction::HasDestinationOperand;
-use llvm_ir_parser::bitcode::program_counter::ProgramCounter;
 
 use crate::arch::arch;
 use crate::compiler::compiler::Compiler;
@@ -17,7 +16,6 @@ use crate::debug::state::State as DebugInfo;
 
 use crate::lowered::add::Add as LirAdd;
 use crate::lowered::and::And as LirAnd;
-use crate::lowered::atomics::CompareExchange as AtomicCompareExchange;
 use crate::lowered::atomics::Exchange as LirAtomicExchange;
 use crate::lowered::atomics::ExchangeAdd as LirAtomicExchangeAdd;
 use crate::lowered::atomics::ExchangeAnd as LirAtomicExchangeAnd;
@@ -1740,7 +1738,7 @@ impl Pass for LoweringPass {
                             };
 
                             // Generate first jmp instruction
-                            let mut jmp = LirInstruction::Jmp(LirJmp::new_conditional(LirOperand::Label(true_label), Some(condition), LirPredicate::True));
+                            let mut jmp = LirInstruction::Jmp(LirJmp::new_conditional(LirOperand::Label(false_label), Some(condition), LirPredicate::False));
                             log::trace!(
                                 "Lowered '{}' to '{}'",
                                 instruction,
@@ -1750,7 +1748,7 @@ impl Pass for LoweringPass {
                             lir_function.append_instruction(jmp);
 
                             // Generate second jmp instruction
-                            let mut jmp = LirInstruction::Jmp(LirJmp::new_unconditional(LirOperand::Label(false_label)));
+                            let mut jmp = LirInstruction::Jmp(LirJmp::new_unconditional(LirOperand::Label(true_label)));
                             log::trace!(
                                 "Lowered '{}' to '{}'",
                                 instruction,

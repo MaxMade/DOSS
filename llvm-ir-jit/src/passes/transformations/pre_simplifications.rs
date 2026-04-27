@@ -14,13 +14,16 @@ use crate::lowered::operand::Immediate;
 use crate::lowered::operand::Operand;
 use crate::lowered::operand::PhysicalRegister;
 use crate::lowered::position::Position;
+use crate::lowered::predicate::Predicate;
 use crate::lowered::push::Push;
 use crate::lowered::sub::Sub;
+use crate::passes::analysis::def_use::DefinitionUses;
 use crate::passes::pass::Pass;
 use crate::passes::pass::PassError;
 use crate::passes::pass::PassIdentifier;
 use crate::passes::patching::Insertion;
 use crate::passes::patching::Patching;
+use crate::passes::patching::Replacement;
 use crate::passes::patching::Update;
 
 struct State {
@@ -35,7 +38,7 @@ impl State {
     }
 }
 
-/// Early simplication pass operating on lowered intermediate representation.
+/// Early simplification pass operating on lowered intermediate representation.
 #[derive(Debug)]
 pub struct PreSimplificationPass {}
 
@@ -110,66 +113,57 @@ impl PreSimplificationPass {
         }
     }
 
-    // fn simplify_jumps(
-    //     state: &mut State,
-    //     compiler_state: &mut CompilerState,
-    //     function: &mut Function,
-    // ) {
-    //     let symbol = function.get_symbol();
-    //     let symbol_id = symbol.id();
-    //     let def_uses = compiler_state.def_uses();
-    //     for basic_block in function.basic_blocks() {
-    //         let basic_block_id = basic_block.get_id();
-    //         let mut instruction_iter = basic_block.instructions().peekable();
-    //         while let Some(instruction) = instruction_iter.next() {
-    //             let instruction_idx = instruction.get_idx();
-    //             let position = Position::new(symbol_id, basic_block_id, instruction_idx);
+    fn simplify_jumps(
+        state: &mut State,
+        compiler_state: &mut CompilerState,
+        function: &mut Function,
+        def_use: &DefinitionUses,
+    ) {
+        let _ = compiler_state;
 
-    //             // Found cmp intruction
-    //             if let Instruction::Cmp(cmp) = instruction {
-    //                 // Found a following jmp instruction
-    //                 if let Some(Instruction::Jmp(jmp)) = instruction_iter.peek() {
-    //                     let next_instruction_idx = jmp.get_idx();
-    //                     let next_position =
-    //                         Position::new(symbol_id, basic_block_id, next_instruction_idx);
+        let symbol_id = function.get_symbol().id();
 
-    //                     // Found cmp instruction with destination operand
-    //                     if let Some(Operand::VirtualRegister(dst)) = cmp.get_dst() {
-    //                         let mut uses = def_uses.get_uses(dst);
-    //                         // Found cmp instruction with destination operand and uses
-    //                         if let Some(next_use) = uses.next() {
-    //                             // Found exclusive cmp/jmp pair
-    //                             if *next_use == next_position && uses.next() == None {
-    //                                 // Replace cmp instruction
-    //                                 let updated_cmp = Instruction::Cmp(Cmp::new(
-    //                                     cmp.get_left_src().clone(),
-    //                                     cmp.get_right_src().clone(),
-    //                                     None,
-    //                                     *cmp.get_predicate(),
-    //                                 ));
-    //                                 state.patching.add_update(Update::Replacement(
-    //                                     Replacement::new(position, updated_cmp),
-    //                                 ));
+        for basic_block in function.basic_blocks() {
+            let basic_block_id = basic_block.get_id();
 
-    //                                 // Replace jmp instruction
-    //                                 let updated_jmp = Instruction::Jmp(Jmp::new_conditional(
-    //                                     jmp.get_target().clone(),
-    //                                     None,
-    //                                     *cmp.get_predicate(),
-    //                                 ));
-    //                                 state.patching.add_update(Update::Replacement(
-    //                                     Replacement::new(next_position, updated_jmp),
-    //                                 ));
+            let mut instructions = basic_block.instructions().rev();
+            if let Some(Instruction::Jmp(jmp)) = instructions.next() {
+                if let Some(Instruction::Cmp(cmp)) = instructions.next() {
+                    if let Some(Operand::VirtualRegister(condition)) = jmp.get_condition() {
+                        if let Some(Operand::VirtualRegister(dst)) = cmp.get_dst() {
+                            if condition == dst {
+                                if def_use.get_uses(dst).len() == 1 {
+                                    let position =
+                                        Position::new(symbol_id, basic_block_id, jmp.get_idx());
+                                    let mut updated = jmp.clone();
+                                    updated.set_condition(None);
+                                    match updated.get_predicate() {
+                                        Some(Predicate::True) => {
+                                            updated.set_predicate(Some(*cmp.get_predicate()))
+                                        }
+                                        Some(Predicate::False) => updated
+                                            .set_predicate(Some(cmp.get_predicate().invert())),
+                                        _ => continue,
+                                    };
+                                    state.patching.add_update(Update::Replacement(
+                                        Replacement::new(position, Instruction::Jmp(updated)),
+                                    ));
 
-    //                                 state.stale_virt_regs.insert(dst.clone());
-    //                             }
-    //                         }
-    //                     }
-    //                 }
-    //             }
-    //         }
-    //     }
-    // }
+                                    let position =
+                                        Position::new(symbol_id, basic_block_id, cmp.get_idx());
+                                    let mut updated = cmp.clone();
+                                    updated.set_dst(None);
+                                    state.patching.add_update(Update::Replacement(
+                                        Replacement::new(position, Instruction::Cmp(updated)),
+                                    ));
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
 
 impl Pass for PreSimplificationPass {
@@ -178,13 +172,11 @@ impl Pass for PreSimplificationPass {
     }
 
     fn required_passes(&self) -> &[crate::passes::pass::PassIdentifier] {
-        // &[PassIdentifier::Lowering, PassIdentifier::DefUses]
-        &[PassIdentifier::Lowering]
+        &[PassIdentifier::Lowering, PassIdentifier::DefUses]
     }
 
     fn invalidated_passes(&self) -> &[crate::passes::pass::PassIdentifier] {
-        // &[PassIdentifier::DefUses]
-        &[]
+        &[PassIdentifier::DefUses]
     }
 
     fn invalidate_state(&self, state: &mut CompilerState) {
@@ -211,6 +203,7 @@ impl Pass for PreSimplificationPass {
 
         let mut state = State::new();
         let mut function = compiler_state.take_lowered_function();
+        let def_uses = compiler_state.take_def_uses();
 
         log::debug!(
             "Running {} pass on function '{}'",
@@ -221,13 +214,14 @@ impl Pass for PreSimplificationPass {
         log::trace!("Prepare call statement");
         Self::prepare_call(&mut state, compiler_state, &mut function);
 
-        // log::trace!("Simplify jumps");
-        // Self::simplify_jumps(&mut state, compiler_state, &mut function);
+        log::trace!("Simplify jumps");
+        Self::simplify_jumps(&mut state, compiler_state, &mut function, &def_uses);
 
         log::trace!("Apply prior updates");
         state.patching.apply_updates(&mut function);
 
         // Re-add function
+        compiler_state.set_def_uses(def_uses);
         compiler_state.set_lowered_function(function);
 
         Ok(target)
