@@ -66,6 +66,7 @@ use crate::assembly::pop::Pop;
 use crate::assembly::push::Push;
 use crate::assembly::ret::Ret;
 use crate::assembly::setcc::SetCC;
+use crate::assembly::shift::SAL;
 use crate::assembly::shift::SAR;
 use crate::assembly::shift::SHL;
 use crate::assembly::shift::SHR;
@@ -78,6 +79,7 @@ use crate::compiler::compiler::Compiler;
 use crate::compiler::elf::ELF64Rela;
 use crate::compiler::elf::Section;
 use crate::compiler::elf::ELF;
+use crate::compiler::symbol::Symbol;
 use crate::compiler::symbol::SymbolID;
 use crate::jit::prefix::Prefix;
 
@@ -122,6 +124,18 @@ impl Error for AssemblerError {
 pub struct Assembler {}
 
 impl Assembler {
+    fn require_abs_addressing(symbol: &Symbol) -> bool {
+        if symbol.identifier().starts_with("__jit") {
+            return true;
+        }
+
+        if symbol.external() && !symbol.identifier().starts_with("llvm.") {
+            return true;
+        }
+
+        false
+    }
+
     /// Process a [`GlobalVariable`].
     pub fn global_variable(state: &mut State, global_var: &GlobalVariable) {
         Self::assemble_initializer(state, global_var.initializer());
@@ -175,7 +189,7 @@ impl Assembler {
                     Instruction::Push(push) => Self::assemble_push(state, function, push),
                     Instruction::Ret(ret) => Self::assemble_ret(state, function, ret),
                     Instruction::Sub(sub) => Self::assemble_sub(state, function, sub),
-                    Instruction::SAL(_) => todo!(),
+                    Instruction::SAL(sal) => Self::assemble_sal(state, function, sal),
                     Instruction::SAR(sar) => Self::assemble_sar(state, function, sar),
                     Instruction::SetCC(setcc) => Self::assemble_setcc(state, function, setcc),
                     Instruction::SHL(shl) => Self::assemble_shl(state, function, shl),
@@ -421,10 +435,7 @@ impl Assembler {
         let dst = Self::assemble_operand(state, dst);
 
         match instruction.get_src() {
-            Some(Operand::Symbol(symbol))
-                if symbol.identifier().starts_with("__jit")
-                    || symbol.external() && !symbol.identifier().starts_with("llvm.") =>
-            {
+            Some(Operand::Symbol(symbol)) if Self::require_abs_addressing(symbol) => {
                 let instruction_offset = state.buffer().len();
                 let request = ZydisEncoderRequest::new64(ZydisMnemonic::MOV)
                     .add_operand(dst)
@@ -715,6 +726,49 @@ impl Assembler {
 
     fn assemble_call(state: &mut State, _: &Function, instruction: &Call) {
         match instruction.get_target() {
+            Operand::Symbol(symbol) if Self::require_abs_addressing(symbol) => {
+                // Use absolute addressing
+                let target = Self::assemble_immediate(
+                    state,
+                    &Immediate::Immediate64(0x11_22_33_44_55_66_77_88),
+                );
+                let request = ZydisEncoderRequest::new64(ZydisMnemonic::MOV)
+                    .add_operand(ZydisOperand::reg(ZydisRegister::R10))
+                    .add_operand(target)
+                    .encode()
+                    .unwrap();
+
+                // XXX: Assert expected instruction encoding
+                let len = request.len();
+                assert!(len > 8);
+                assert!(request[len - 8] == 0x88);
+                assert!(request[len - 7] == 0x77);
+                assert!(request[len - 6] == 0x66);
+                assert!(request[len - 5] == 0x55);
+                assert!(request[len - 4] == 0x44);
+                assert!(request[len - 3] == 0x33);
+                assert!(request[len - 2] == 0x22);
+                assert!(request[len - 1] == 0x11);
+
+                let relocation = Relocation::text(
+                    state.get_buffer().len(),
+                    len,
+                    len - 8,
+                    RelocationType::External(symbol.id()),
+                    RelocationWidth::Quad,
+                    0,
+                );
+                log::trace!("Adding internal relocation {} ({})", relocation, symbol);
+                state.add_relocation(relocation);
+
+                state.buffer_add(&request[..]);
+
+                let request = ZydisEncoderRequest::new64(ZydisMnemonic::CALL)
+                    .add_operand(ZydisOperand::reg(ZydisRegister::R10))
+                    .encode()
+                    .unwrap();
+                state.buffer_add(&request[..]);
+            }
             Operand::Symbol(symbol) => {
                 // Use 32bit displacement, just to be sure ;-)
                 let target =
@@ -949,6 +1003,70 @@ impl Assembler {
                     .add_operand(src)
                     .encode()
                     .unwrap();
+                state.buffer_add(&request[..]);
+            }
+            (
+                Operand::Memory(Memory {
+                    base: None,
+                    symbol: Some(symbol),
+                    index: None,
+                    scale: _,
+                    displacement,
+                    ..
+                }),
+                Operand::Register(_),
+            ) if Self::require_abs_addressing(symbol) => {
+                // Use absolute addressing
+                let src = Self::assemble_immediate(
+                    state,
+                    &Immediate::Immediate64(0x11_22_33_44_55_66_77_88),
+                );
+                let dst = Self::assemble_operand(state, dst);
+                let request = ZydisEncoderRequest::new64(ZydisMnemonic::MOV)
+                    .add_operand(dst)
+                    .add_operand(src)
+                    .encode()
+                    .unwrap();
+
+                // XXX: Assert expected instruction encoding
+                let len = request.len();
+                assert!(len > 4);
+                assert!(request[len - 8] == 0x88);
+                assert!(request[len - 7] == 0x77);
+                assert!(request[len - 6] == 0x66);
+                assert!(request[len - 5] == 0x55);
+                assert!(request[len - 4] == 0x44);
+                assert!(request[len - 3] == 0x33);
+                assert!(request[len - 2] == 0x22);
+                assert!(request[len - 1] == 0x11);
+
+                let displacement = match displacement {
+                    None => 0,
+                    Some(Immediate::Immediate8(displacement)) => {
+                        isize::try_from(*displacement).unwrap()
+                    }
+                    Some(Immediate::Immediate16(displacement)) => {
+                        isize::try_from(*displacement).unwrap()
+                    }
+                    Some(Immediate::Immediate32(displacement)) => {
+                        isize::try_from(*displacement).unwrap()
+                    }
+                    Some(Immediate::Immediate64(displacement)) => {
+                        isize::try_from(*displacement).unwrap()
+                    }
+                };
+
+                let relocation = Relocation::text(
+                    state.get_buffer().len(),
+                    len,
+                    len - 8,
+                    RelocationType::External(symbol.id()),
+                    RelocationWidth::Quad,
+                    displacement,
+                );
+                log::trace!("Adding internal relocation {} ({})", relocation, symbol);
+                state.add_relocation(relocation);
+
                 state.buffer_add(&request[..]);
             }
             (
@@ -1360,6 +1478,21 @@ impl Assembler {
             .unwrap();
         state.buffer_add(&request[..]);
     }
+
+    fn assemble_sal(state: &mut State, _: &Function, instruction: &SAL) {
+        let src = instruction.get_src().unwrap();
+        let src = Self::assemble_operand(state, src);
+
+        let dst = instruction.get_dst().unwrap();
+        let dst = Self::assemble_operand(state, dst);
+
+        let request = ZydisEncoderRequest::new64(ZydisMnemonic::SHL)
+            .add_operand(dst)
+            .add_operand(src)
+            .encode()
+            .unwrap();
+        state.buffer_add(&request[..]);
+    }
 }
 
 /// [`Assembler`] to create object files in the [`ELF`] format.
@@ -1576,7 +1709,20 @@ impl ObjAssembler {
                         return true;
                     }
                 },
-                RelocationType::External(_) => todo!(),
+                RelocationType::External(target) => match self.text_offsets.get(target) {
+                    Some(target) => *target,
+                    None => {
+                        let target = compiler.symbols.get_by_id(*target);
+
+                        let elf64rela = ELF64Rela {
+                            r_offset: offset as _,
+                            r_info: ELF64Rela::R_X86_64_64 as _,
+                            r_addend: 0,
+                        };
+                        self.elf.add_text_relocation(&target, elf64rela);
+                        return true;
+                    }
+                },
             };
 
             let mut value = isize::try_from(target).unwrap() - isize::try_from(base).unwrap();
