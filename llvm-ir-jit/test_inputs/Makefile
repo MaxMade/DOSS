@@ -76,7 +76,9 @@ C_SRCS = \
 	var_args \
 	var_args_stack_alignment \
 	\
-	segmented_tls
+	segmented_tls \
+	\
+	livepatching
 
 LL_SRCS = \
 	main_spilling
@@ -89,7 +91,10 @@ OUTPUT_FILES = \
 	${LL_SRCS:%=%/test.bc}
 
 
-all: $(OUTPUT_FILES)
+all: $(OUTPUT_FILES) livepatching/trace_output.livepatch.bc livepatching/trace_variable.livepatch.bc
+
+../utils/livepatching_pass/livepatching.so: ../utils/livepatching_pass/livepatching.cpp
+	$(MAKE) -C $(dir $@)
 
 %.o: %.c
 	$(CC) $(CFLAGS) -c $^ -o $@
@@ -111,6 +116,9 @@ all: $(OUTPUT_FILES)
 
 %-opt.bc: %-opt.ll
 	$(CC) $(CFLAGS) -emit-llvm -O2 -c $^ -o $@
+
+%.livepatch.bc: %.bc ../utils/livepatching_pass/livepatching.so
+	opt --load-pass-plugin=$(word 2, $^) --passes="prefix-symbols" $< -o $@
 
 clean:
 	rm -f $(OUTPUT_FILES)

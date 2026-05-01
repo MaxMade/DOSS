@@ -1,4 +1,5 @@
 test_outputs
 **/target
 *.o
+*.so
 *.elf
