@@ -1260,7 +1260,7 @@ impl Pass for CodeGenerationPass {
                                             operands.next().unwrap(),
                                         ) {
                                             AsmOperand::Register(asm_base) => asm_base,
-                                            _ => todo!()
+                                            _ => todo!(),
                                         };
 
                                         let asm_src = AsmOperand::Memory(AsmMemory {
@@ -1517,7 +1517,6 @@ impl Pass for CodeGenerationPass {
                                 AsmInstruction::Lea(AsmLea::new(src, dst.clone()))
                             }
                             (AsmOperand::Symbol(symbol) , None, None, None) => {
-                                let symbol = compiler.symbols.get_by_id(symbol.id());
                                 let src = AsmOperand::Memory(AsmMemory::symbol(symbol.size(), symbol.clone()));
                                 AsmInstruction::Lea(AsmLea::new(src, dst.clone()))
                             }

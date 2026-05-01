@@ -1440,14 +1440,30 @@ impl PartialEq for VirtualRegisterIndirect {
 impl Eq for VirtualRegisterIndirect {}
 
 impl PartialOrd for VirtualRegisterIndirect {
-    fn partial_cmp(&self, _other: &Self) -> Option<core::cmp::Ordering> {
-        panic!("PartialEq is not supported by VirtualRegisterIndirect");
+    fn partial_cmp(&self, other: &Self) -> Option<core::cmp::Ordering> {
+        if self.virt_reg == other.virt_reg {
+            if self.size != other.size {
+                panic!();
+            }
+
+            return Some(core::cmp::Ordering::Equal);
+        }
+
+        self.virt_reg.partial_cmp(&other.virt_reg)
     }
 }
 
 impl Ord for VirtualRegisterIndirect {
-    fn cmp(&self, _other: &Self) -> core::cmp::Ordering {
-        panic!("PartialEq is not supported by VirtualRegisterIndirect");
+    fn cmp(&self, other: &Self) -> core::cmp::Ordering {
+        if self.virt_reg == other.virt_reg {
+            if self.size != other.size {
+                panic!();
+            }
+
+            return core::cmp::Ordering::Equal;
+        }
+
+        self.virt_reg.cmp(&other.virt_reg)
     }
 }
 

@@ -227,8 +227,25 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
         // Add external symbols
         if cfg!(feature = "std") {
             for (identifier, addr) in crate::env::libc::SYMBOLS.iter() {
-                if let Some(symbol) = self.compiler.symbols.get_by_identifier(identifier) {
-                    self.symbol_table.get_mut().insert(symbol.id(), *addr);
+                match self.compiler.symbols.get_by_identifier(identifier) {
+                    Some(symbol) => {
+                        self.symbol_table.get_mut().insert(symbol.id(), *addr);
+                    }
+                    None => {
+                        use alloc::string::ToString;
+
+                        use crate::compiler::symbol::TemporarySymbol;
+
+                        let tmp_symbol = TemporarySymbol::create(
+                            SymbolType::Function,
+                            identifier.to_string(),
+                            16,
+                            0,
+                            false,
+                        );
+                        let symbol = self.symbols.get_mut().promote_temporary(tmp_symbol);
+                        self.symbol_table.get_mut().insert(symbol.id(), *addr);
+                    }
                 }
             }
 
@@ -576,6 +593,18 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
         }
 
         Ok(())
+    }
+
+    /// Perform callback for each live patch
+    pub fn for_each_live_patch<F: FnMut(&LoweredFunction)>(&self, symbol_id: SymbolID, f: F) {
+        let mut f = f;
+        self.live_patches.cs_shared(|live_patches| {
+            if let Some(live_patches) = live_patches.get(&symbol_id) {
+                for live_patch in live_patches {
+                    f(live_patch);
+                }
+            }
+        });
     }
 
     fn assemble(&self, function: &Function) -> Result<ExecutableBuffer, JITError> {
@@ -1441,6 +1470,13 @@ pub extern "C" fn __jit_trace(
         }
     };
     log::info!("Live-patch \"{}\" for tracing", identifier);
+    let target = match JIT.compiler.symbols.get_by_identifier(identifier) {
+        Some(symbol) => symbol,
+        None => {
+            log::error!("Unable to find target for tracing: \"{}\"", identifier);
+            return -1;
+        }
+    };
 
     // Parse bitcode
     let bitcode: &[u8] = unsafe { core::slice::from_raw_parts(bitcode.cast(), bitcode_size as _) };
@@ -1467,7 +1503,7 @@ pub extern "C" fn __jit_trace(
     for global_var in bitcode.global_variables.iter().cloned() {
         symbols.register_global_variable(global_var);
     }
-    for function in bitcode.declared_functions.iter().cloned() {
+    for function in bitcode.functions.iter().cloned() {
         symbols.register_function(function);
     }
 
@@ -1581,11 +1617,14 @@ pub extern "C" fn __jit_trace(
                 None => {
                     let mut initial = BTreeSet::new();
                     initial.insert(compiler_state.take_lowered_function());
-                    live_patches.insert(symbol.id(), initial);
+                    live_patches.insert(target.id(), initial);
                 }
             };
         })
     }
+
+    // Trigger Recompilation
+    JIT.recompile(target);
 
     return 0;
 }

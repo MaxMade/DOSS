@@ -121,6 +121,8 @@ pub enum PassIdentifier {
     SpectreV1Mitigation,
     /// Transformation pass to write GNU assembly to output file
     Assembly,
+    /// Live Patching
+    LivePatching,
 }
 
 impl Display for PassIdentifier {
@@ -142,6 +144,7 @@ impl Display for PassIdentifier {
             PassIdentifier::CodeGeneration => write!(f, "Code Generation"),
             PassIdentifier::SpectreV1Mitigation => write!(f, "SpectreV1 Mitigation"),
             PassIdentifier::Assembly => write!(f, "Assembly"),
+            PassIdentifier::LivePatching => write!(f, "Live-Patching"),
         }
     }
 }
