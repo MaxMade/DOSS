@@ -9,9 +9,9 @@ use alloc::vec::Vec;
 
 use crate::arch::arch;
 use crate::assembly::basic_block::BasicBlock;
+use crate::assembly::call::Call;
 use crate::assembly::call::StaticCallSource;
 use crate::assembly::cmp::Cmp;
-use crate::assembly::call::Call;
 use crate::assembly::condition::Condition;
 use crate::assembly::function::Function;
 use crate::assembly::instruction::Instruction;
@@ -214,9 +214,9 @@ impl StaticCall {
                 Operand::Register(Register::RAX),
             )));
 
-            basic_block_0.append_instruction(Instruction::Call(Call::new(
-                Operand::Register(Register::RAX),
-            )));
+            basic_block_0.append_instruction(Instruction::Call(Call::new(Operand::Register(
+                Register::RAX,
+            ))));
 
             function.insert_basic_block(0, basic_block_0);
 

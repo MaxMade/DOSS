@@ -22,6 +22,7 @@ use crate::passes::transformations::calling_convention::CallingConventionPass;
 use crate::passes::transformations::code_generation::CodeGenerationPass;
 use crate::passes::transformations::dce::DCEPass;
 use crate::passes::transformations::linear_scan::LinearScanPass;
+use crate::passes::transformations::live_patching::LivePatchingPass;
 use crate::passes::transformations::lowering::LoweringPass;
 use crate::passes::transformations::post_simplifications::PostSimplificationPass;
 use crate::passes::transformations::pre_simplifications::PreSimplificationPass;
@@ -128,6 +129,9 @@ impl PassManager {
         let lowering_pass = LoweringPass::new();
         pass_manager.register_pass(lowering_pass);
 
+        let live_patching_pass = LivePatchingPass::new();
+        pass_manager.register_pass(live_patching_pass);
+
         let def_uses_pass = DefinitionUsesPass::new();
         pass_manager.register_pass(def_uses_pass);
 
@@ -200,10 +204,7 @@ impl PassManager {
     }
 
     /// Cleanup volatile [`CompilerState`].
-    pub fn cleanup_state(
-        &self,
-        compiler_state: &mut CompilerState,
-    ) {
+    pub fn cleanup_state(&self, compiler_state: &mut CompilerState) {
         for pass in self.passes.iter() {
             pass.cleanup_state(compiler_state);
         }

@@ -3,8 +3,12 @@
 use core::alloc::Layout;
 use core::borrow::Borrow;
 use core::error::Error;
+use core::ffi::c_char;
+use core::ffi::c_int;
+use core::ffi::c_ulong;
 use core::ffi::c_ulonglong;
 use core::ffi::c_void;
+use core::ffi::CStr;
 use core::sync::atomic::Ordering as AtomicOrdering;
 
 use alloc::collections::btree_map::BTreeMap;
@@ -14,6 +18,8 @@ use alloc::fmt;
 use alloc::format;
 use alloc::slice;
 use alloc::string::String;
+use llvm_ir_parser::parser::bit_reader::BitReader;
+use llvm_ir_parser::parser::bitcode_reader::BitcodeReader;
 
 use crate::arch::arch;
 use crate::assembler::assembler::Assembler;
@@ -23,6 +29,7 @@ use crate::assembler::relocation::RelocationWidth;
 use crate::assembler::state::State;
 use crate::assembly::function::Function;
 use crate::compiler::compiler::Compiler;
+use crate::compiler::compiler::CompilerConfiguration;
 use crate::compiler::compiler::CompilerState;
 use crate::compiler::symbol::Symbol;
 use crate::compiler::symbol::SymbolID;
@@ -42,6 +49,10 @@ use crate::jit::gfp::State as GFPState;
 use crate::jit::interpreter::interpreter::interpret;
 use crate::jit::ticketlock::RWTicketLock;
 use crate::jit::ticketlock::TicketLock;
+use crate::lowered::function::Function as LoweredFunction;
+use crate::passes::pass::Pass;
+use crate::passes::transformations::code_generation::CodeGenerationPass;
+use crate::passes::transformations::lowering::LoweringPass;
 use crate::utils::addr::Address;
 use crate::utils::bump_allocator::BumpAllocatorFactory;
 
@@ -185,6 +196,9 @@ pub struct JIT<CBs: Callbacks, Alloc: Allocator> {
     /// `Buffer` for Constant Global Sybmols
     const_global_symbols: TicketLock<BTreeMap<SymbolID, ReadOnlyBuffer>, CBs>,
 
+    // `Global Function Pointer` table
+    live_patches: RWTicketLock<BTreeMap<SymbolID, BTreeSet<LoweredFunction>>, CBs>,
+
     /// GDB Interface
     gdb_interface: TicketLock<GDBInterface, CBs>,
 }
@@ -257,6 +271,13 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
             );
             let symbol = self.symbols.get_mut().promote_temporary(tmp_symbol);
             let ptr = __jit_deoptimize as *const c_void;
+            self.symbol_table
+                .get_mut()
+                .insert(symbol.id(), Address::new(ptr));
+        }
+
+        if let Some(symbol) = self.compiler.symbols.get_by_identifier("__jit_trace") {
+            let ptr = __jit_trace as *const c_void;
             self.symbol_table
                 .get_mut()
                 .insert(symbol.id(), Address::new(ptr));
@@ -560,6 +581,18 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
         }
 
         Ok(())
+    }
+
+    /// Perform callback for each live patch
+    pub fn for_each_live_patch<F: FnMut(&LoweredFunction)>(&self, symbol_id: SymbolID, f: F) {
+        let mut f = f;
+        self.live_patches.cs_shared(|live_patches| {
+            if let Some(live_patches) = live_patches.get(&symbol_id) {
+                for live_patch in live_patches {
+                    f(live_patch);
+                }
+            }
+        });
     }
 
     fn assemble(&self, function: &Function) -> Result<ExecutableBuffer, JITError> {
@@ -1336,6 +1369,7 @@ pub mod userspace {
 
                     global_symbols: TicketLock::new(BTreeMap::new()),
                     const_global_symbols: TicketLock::new(BTreeMap::new()),
+                    live_patches: RWTicketLock::new(BTreeMap::new()),
                     gdb_interface: TicketLock::new(GDBInterface::new()),
                 });
 
@@ -1484,6 +1518,7 @@ unsafe extern "C" {
 
     /// Trigger recompilation to deoptimize calling function.
     pub fn __jit_deoptimize();
+
 }
 
 /// Helper to trigger recompilation to optimize calling function
@@ -1515,6 +1550,170 @@ pub extern "C" fn __jit_deoptimize_helper(ip: *const c_void) -> *const c_void {
     address.as_ptr()
 }
 
+/// Trace target function by identifier by inlining tracing function
+#[unsafe(no_mangle)]
+pub extern "C" fn __jit_trace(
+    identifier: *const c_char,
+    bitcode: *const c_void,
+    bitcode_size: c_ulong,
+) -> c_int {
+    let identifier = match unsafe { CStr::from_ptr(identifier).to_str() } {
+        Ok(identifier) => identifier,
+        Err(error) => {
+            log::error!("Invalid tracing target: {}", error);
+            return -1;
+        }
+    };
+    log::info!("Live-patch \"{}\" for tracing", identifier);
+
+    // Parse bitcode
+    let bitcode: &[u8] = unsafe { core::slice::from_raw_parts(bitcode.cast(), bitcode_size as _) };
+    let bitreader = BitReader::new(&bitcode[..]);
+    let mut bitcode_reader = BitcodeReader::new(bitreader, true);
+    let bitcode = match bitcode_reader.parse() {
+        Ok(bitcode) => bitcode,
+        Err(error) => {
+            log::error!("Unable to create module from bitcode reader: {}", error);
+            return -1;
+        }
+    };
+
+    // Initialise symbol map
+    let mut symbols = Symbols::new();
+    for symbol in JIT.compiler.symbols.iter() {
+        symbols.promote_temporary(symbol.clone().downgrade());
+    }
+    JIT.symbols.cs_shared(|jit_symbols| {
+        for symbol in jit_symbols.iter() {
+            symbols.promote_temporary(symbol.clone().downgrade());
+        }
+    });
+    for global_var in bitcode.global_variables.iter().cloned() {
+        symbols.register_global_variable(global_var);
+    }
+    for function in bitcode.declared_functions.iter().cloned() {
+        symbols.register_function(function);
+    }
+
+    // Create compiler configuration
+    let mut compiler_config = CompilerConfiguration::default();
+    compiler_config.spectrev1_mitigation = JIT.compiler.is_spectrev1_mitigation_enabled();
+    let mut compiler = Compiler::new(bitcode, &compiler_config);
+    compiler.symbols = symbols;
+
+    // Process Global Variables
+    for llvm_global_var in compiler.bitcode.global_variables.iter().cloned() {
+        let symbol = compiler
+            .symbols
+            .get_by_identifier(&llvm_global_var.identifier)
+            .unwrap();
+
+        // Skip all non-relevant entries
+        if !symbol.identifier().starts_with("__live_patching_") {
+            continue;
+        }
+
+        log::debug!("Process global variable \"{}\"", symbol.identifier());
+
+        // Lower global variable
+        let lir_global_var = LoweringPass::lower_global_variable(&compiler, llvm_global_var);
+
+        // Assemble global variable
+        let asm_global_var =
+            CodeGenerationPass::assemble_global_variable(&compiler, lir_global_var);
+
+        // Prepare assembler state
+        let mut state = State::new();
+        Assembler::global_variable(&mut state, &asm_global_var);
+
+        // TODO: Resolve relocation(s)?
+
+        // Allocate buffer
+        let layout = Layout::from_size_align(symbol.size(), symbol.alignment()).unwrap();
+        let buffer = match symbol.constant() {
+            true => JIT.allocator.allocate_read_only_buffer(layout),
+            false => JIT.allocator.allocate_read_write_buffer(layout),
+        };
+        let mut buffer = match buffer {
+            Ok(buffer) => buffer,
+            Err(error) => {
+                log::error!("Unable to allocate buffer for global variable: {}", error);
+                return -1;
+            }
+        };
+
+        // Commit changes
+        buffer.set_cursor_position(0);
+        buffer.write_bytes(state.buffer());
+
+        JIT.symbols
+            .cs_exclusive(|symbols| symbols.promote_temporary(symbol.clone().downgrade()));
+
+        JIT.symbol_table.cs_exclusive(|symbol_table| {
+            symbol_table.insert(symbol.id(), Address::new(buffer.get_start().as_ptr()));
+        });
+
+        match symbol.constant() {
+            true => {
+                let buffer = JIT.allocator.promote_read_only(buffer);
+                let previous = JIT
+                    .const_global_symbols
+                    .cs(|symbols| symbols.insert(symbol.id(), buffer));
+                assert!(previous.is_none());
+            }
+            false => {
+                let previous = JIT
+                    .global_symbols
+                    .cs(|symbols| symbols.insert(symbol.id(), buffer));
+                assert!(previous.is_none());
+            }
+        };
+    }
+    // Process Functions
+    for llvm_function in compiler.bitcode.functions.iter().cloned() {
+        let symbol = compiler
+            .symbols
+            .get_by_identifier(&llvm_function.identifier)
+            .unwrap();
+
+        // Skip all non-relevant entries
+        if !symbol.identifier().starts_with("__live_patching_") {
+            continue;
+        }
+
+        log::debug!("Process function \"{}\"", symbol.identifier());
+
+        // Lower function
+        let lowering_pass = LoweringPass::new();
+        let mut compiler_state = CompilerState::new();
+        if let Err(error) =
+            LoweringPass::run_pass(&lowering_pass, symbol.id(), &compiler, &mut compiler_state)
+        {
+            log::error!("Unable to lower function: {}", error);
+            return -1;
+        }
+
+        // Commit changes
+        JIT.symbols
+            .cs_exclusive(|symbols| symbols.promote_temporary(symbol.clone().downgrade()));
+
+        JIT.live_patches.cs_exclusive(|live_patches| {
+            match live_patches.get_mut(&symbol.id()) {
+                Some(live_patches) => {
+                    live_patches.insert(compiler_state.take_lowered_function());
+                }
+                None => {
+                    let mut initial = BTreeSet::new();
+                    initial.insert(compiler_state.take_lowered_function());
+                    live_patches.insert(symbol.id(), initial);
+                }
+            };
+        })
+    }
+
+    return 0;
+}
+
 /// Helper to get current epoch.
 #[unsafe(no_mangle)]
 pub extern "C" fn __jit_current_epoch() -> c_ulonglong {
@@ -1523,11 +1722,12 @@ pub extern "C" fn __jit_current_epoch() -> c_ulonglong {
 }
 
 /// List of export [`struct@JIT`] symbols.
-pub const JIT_SYMBOLS: [&'static str; 4] = [
+pub const JIT_SYMBOLS: [&'static str; 5] = [
     "__jit_enable_static_call",
     "__jit_enable_spectrev1_mitigation",
     "__jit_optimize",
     "__jit_deoptimize",
+    "__jit_trace",
 ];
 
 /// Freestanding implementation of [`struct@JIT`].
@@ -1615,6 +1815,7 @@ pub mod freestanding {
                     gfp: RWTicketLock::new(BTreeMap::new()),
                     global_symbols: TicketLock::new(BTreeMap::new()),
                     const_global_symbols: TicketLock::new(BTreeMap::new()),
+                    live_patches: RWTicketLock::new(BTreeMap::new()),
                     gdb_interface: TicketLock::new(GDBInterface::new()),
                 });
 
