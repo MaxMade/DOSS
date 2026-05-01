@@ -76,7 +76,7 @@ pub mod test_output {
 #[cfg(feature = "std")]
 lazy_static! {
     /// Export symbols from libc
-    pub static ref SYMBOLS: [(&'static str, Address<c_void>); 21] = [
+    pub static ref SYMBOLS: [(&'static str, Address<c_void>); 25] = [
         ("atoi", Address::from(libc::atoi as *const c_void)),
         ("clock_gettime", Address::from(libc::clock_gettime as *const c_void)),
 
@@ -119,6 +119,11 @@ lazy_static! {
         }),
         #[cfg(all(test, feature = "std"))]
         ("stdout", Address::from(core::ptr::null_mut())),
+
+        ("open", Address::from(libc::open as *const c_void)),
+        ("read", Address::from(libc::read as *const c_void)),
+        ("fstat", Address::from(libc::fstat as *const c_void)),
+        ("close", Address::from(libc::close as *const c_void)),
 
         ("malloc", Address::from(libc::malloc as *const c_void)),
         ("free", Address::from(libc::free as *const c_void)),

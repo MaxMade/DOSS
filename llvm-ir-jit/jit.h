@@ -22,6 +22,12 @@ void __jit_optimize(void);
  */
 void __jit_deoptimize(void);
 
+/**
+ * Trace target function by identifier by inlining tracing function
+ */
+int __jit_trace(const char *identifier, const void *bitcode, unsigned long bitcode_size);
+
+
 #ifdef __cplusplus
 }  // extern "C"
 #endif  // __cplusplus
