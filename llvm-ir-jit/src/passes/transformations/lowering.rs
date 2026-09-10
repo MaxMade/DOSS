@@ -1647,6 +1647,35 @@ impl Pass for LoweringPass {
                                 mov.set_debug_loc(location.clone());
                                 lir_function.append_instruction(mov);
                             }                           // }
+                            (LirOperand::VirtualRegisterIndirect(src), LirOperand::VirtualRegisterPair(dst_a, dst_b)) => {
+                                let mut mov = LirInstruction::Mov(LirMov::new(LirOperand::VirtualRegisterIndirect(LirVirtualRegisterIndirect { virt_reg: src.virt_reg.clone(), size: dst_a.size() as _}), LirOperand::VirtualRegister(dst_a.clone())));
+                                log::trace!(
+                                    "Lowered '{}' to '{}' (part 1)",
+                                    instruction,
+                                    mov
+                                );
+                                mov.set_debug_loc(location.clone());
+                                lir_function.append_instruction(mov);
+
+                                let tmp = lir_function.allocate_virtual_register(arch::WORD_SIZE as u32);
+                                let mut lea = LirInstruction::Add(LirAdd::new(LirOperand::VirtualRegister(src.virt_reg), LirOperand::Immediate(LirImmediate::Imm8(dst_a.size() as _)), LirOperand::VirtualRegister(tmp.clone())));
+                                log::trace!(
+                                    "Lowered '{}' to '{}' (as preparation)",
+                                    instruction,
+                                    lea
+                                );
+                                lea.set_debug_loc(location.clone());
+                                lir_function.append_instruction(lea);
+
+                                let mut mov = LirInstruction::Mov(LirMov::new(LirOperand::VirtualRegisterIndirect(LirVirtualRegisterIndirect { virt_reg: tmp, size: dst_b.size() as _}), LirOperand::VirtualRegister(dst_b.clone())));
+                                log::trace!(
+                                    "Lowered '{}' to '{}' (part 2)",
+                                    instruction,
+                                    mov
+                                );
+                                mov.set_debug_loc(location.clone());
+                                lir_function.append_instruction(mov);
+                            }
                             (src, dst) => panic!("Unexpected source/destination combination for MOV: {}/{} ({})", src, dst, instruction),
                         }
                     }
