@@ -456,5 +456,5 @@ where
 
 /// Perform serializing instruction
 pub fn serialize() {
-    unsafe { core::arch::x86_64::__cpuid(0x80000001) };
+    core::arch::x86_64::__cpuid(0x80000001);
 }

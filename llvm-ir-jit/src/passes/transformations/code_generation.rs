@@ -1260,7 +1260,7 @@ impl Pass for CodeGenerationPass {
                                             operands.next().unwrap(),
                                         ) {
                                             AsmOperand::Register(asm_base) => asm_base,
-                                            _ => todo!()
+                                            _ => todo!(),
                                         };
 
                                         let asm_src = AsmOperand::Memory(AsmMemory {
