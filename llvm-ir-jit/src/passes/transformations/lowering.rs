@@ -1779,6 +1779,8 @@ impl Pass for LoweringPass {
                             // correctly.
                             let src = if let LLVMOperand::GlobalVariable(global_var) = src_operand {
                                 Self::resolve_static_global_variable(compiler, global_var.clone())
+                            } else if let LLVMOperand::Constant(constant) = src_operand {
+                                Self::resolve_static_constant(compiler, constant.clone())
                             } else {
                                 Self::resolve_operand(&mut state, compiler, compiler_state, src_operand.clone(), &mut lir_function)
                             };
