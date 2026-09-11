@@ -948,6 +948,9 @@ pub struct CompareExchange {
     /// Ordering
     ordering: Ordering,
 
+    /// Success
+    success: Operand,
+
     debug_loc: Option<Location>,
 }
 
@@ -958,8 +961,8 @@ impl Display for CompareExchange {
         }
         write!(
             f,
-            "{} = exchange {}, {}, {}, {}",
-            self.dst, self.src, self.expected, self.desired, self.ordering
+            "{} = exchange {}, {}, {}, {} (with success: {})",
+            self.dst, self.src, self.expected, self.desired, self.ordering, self.success
         )
     }
 }
@@ -971,6 +974,7 @@ impl CompareExchange {
         src: Operand,
         expected: Operand,
         desired: Operand,
+        success: Operand,
         ordering: Ordering,
     ) -> Self {
         Self {
@@ -981,6 +985,7 @@ impl CompareExchange {
             dst,
             ordering,
             debug_loc: None,
+            success,
         }
     }
 
@@ -1022,6 +1027,16 @@ impl CompareExchange {
     /// Get destination [`Operand`].
     pub fn get_dst(&self) -> &Operand {
         &self.dst
+    }
+
+    /// Set success [`Operand`].
+    pub fn set_success(&mut self, old: Operand) {
+        self.success = old;
+    }
+
+    /// Get destination [`Operand`].
+    pub fn get_success(&self) -> &Operand {
+        &self.success
     }
 
     /// Set [`Ordering`].
@@ -1066,6 +1081,7 @@ impl LoweredInstruction for CompareExchange {
     fn for_each_output_operand<F: FnMut(&Operand)>(&self, f: F) {
         let mut f = f;
         f(&self.dst);
+        f(&self.success);
     }
 
     fn for_each_input_operand_mut<F: FnMut(&mut Operand)>(&mut self, f: F) {
@@ -1078,6 +1094,7 @@ impl LoweredInstruction for CompareExchange {
     fn for_each_output_operand_mut<F: FnMut(&mut Operand)>(&mut self, f: F) {
         let mut f = f;
         f(&mut self.dst);
+        f(&mut self.success);
     }
 }
 

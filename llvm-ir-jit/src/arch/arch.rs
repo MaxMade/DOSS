@@ -299,7 +299,18 @@ where
         Instruction::AtomicFence(atomic_fence) => {
             no_register_hints(atomic_fence, callback);
         }
-        Instruction::AtomicCompareExchange(_) => todo!(),
+        Instruction::AtomicCompareExchange(atomic_cmpxchg) => {
+            no_register_hint(&atomic_cmpxchg.get_src(), &mut callback, false);
+            no_register_hint(&atomic_cmpxchg.get_expected(), &mut callback, false);
+            no_register_hint(&atomic_cmpxchg.get_desired(), &mut callback, false);
+            no_register_hint(&atomic_cmpxchg.get_success(), &mut callback, true);
+            register_hint(
+                &atomic_cmpxchg.get_dst(),
+                PhysicalRegister::RAX,
+                &mut callback,
+                true,
+            );
+        }
         Instruction::AtomicExchangeAdd(atomic_xadd) => {
             no_register_hints(atomic_xadd, callback);
         }

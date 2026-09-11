@@ -1024,9 +1024,7 @@ jit!(var_args, "var_args", Version::Default, &[], 36, false);
 
 jit!(var_args_dbg, "var_args", Version::Debug, &[], 36, false);
 
-// TODO: Error in Linear Scan
-//
-// jit!(var_args_opt, "var_args", Version::Optimized, &[], 36, false);
+jit!(var_args_opt, "var_args", Version::Optimized, &[], 36, false);
 
 jit!(
     jitty_ticketlock,
@@ -2628,6 +2626,7 @@ mod interpreter_only {
     );
 
     // TODO:
+    // jit!(
     //     parameter_on_stack,
     //     "parameter_on_stack",
     // Version::Default,

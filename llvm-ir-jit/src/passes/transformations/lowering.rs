@@ -16,6 +16,7 @@ use crate::debug::state::State as DebugInfo;
 
 use crate::lowered::add::Add as LirAdd;
 use crate::lowered::and::And as LirAnd;
+use crate::lowered::atomics::CompareExchange as LirAtomicCompareExchange;
 use crate::lowered::atomics::Exchange as LirAtomicExchange;
 use crate::lowered::atomics::ExchangeAdd as LirAtomicExchangeAdd;
 use crate::lowered::atomics::ExchangeAnd as LirAtomicExchangeAnd;
@@ -2114,8 +2115,7 @@ impl Pass for LoweringPass {
                         for parameter in instruction.parameters.iter().skip(arch::NUM_PARAM_REGS) {
                             let parameter = match parameter {
                                 LLVMOperand::Constant(constant) => Self::resolve_static_constant(compiler, constant.clone()),
-                                LLVMOperand::Function(_) => todo!(),
-                                LLVMOperand::GlobalVariable(_) | LLVMOperand::LocalVariable(_) => {
+                                LLVMOperand::Function(_) | LLVMOperand::GlobalVariable(_) | LLVMOperand::LocalVariable(_) => {
                                     let parameter = Self::resolve_operand(&mut state, compiler, compiler_state, parameter.clone(), &mut lir_function);
                                     match parameter {
                                         LirOperand::LocalVariable(_) => {
@@ -2777,8 +2777,98 @@ impl Pass for LoweringPass {
                         atomic_store.set_debug_loc(location.clone());
                         lir_function.append_instruction(atomic_store);
                     }
-                    instruction => {
-                        panic!("Unsupported instruction: {}", instruction);
+                    llvm_ir_parser::bitcode::instructions::instruction::Instruction::CompareExchange(instruction) => {
+                        let success_ordering = Self::reslove_ordering(instruction.success_ordering);
+                        let failure_ordering = Self::reslove_ordering(instruction.failure_ordering);
+
+                        let ordering = match (success_ordering, failure_ordering) {
+                            (LirOrdering::Relaxed, LirOrdering::Relaxed) => LirOrdering::Relaxed,
+                            (LirOrdering::Relaxed, LirOrdering::Acquire) => todo!(),
+                            (LirOrdering::Relaxed, LirOrdering::Release) => todo!(),
+                            (LirOrdering::Relaxed, LirOrdering::AcquireRelease) => todo!(),
+                            (LirOrdering::Relaxed, LirOrdering::SeqentialConsistency) => LirOrdering::SeqentialConsistency,
+                            (LirOrdering::Acquire, LirOrdering::Relaxed) => LirOrdering::Acquire,
+                            (LirOrdering::Acquire, LirOrdering::Acquire) => todo!(),
+                            (LirOrdering::Acquire, LirOrdering::Release) => todo!(),
+                            (LirOrdering::Acquire, LirOrdering::AcquireRelease) => todo!(),
+                            (LirOrdering::Acquire, LirOrdering::SeqentialConsistency) => LirOrdering::SeqentialConsistency,
+                            (LirOrdering::Release, LirOrdering::Relaxed) => LirOrdering::Release,
+                            (LirOrdering::Release, LirOrdering::Acquire) => todo!(),
+                            (LirOrdering::Release, LirOrdering::Release) => todo!(),
+                            (LirOrdering::Release, LirOrdering::AcquireRelease) => todo!(),
+                            (LirOrdering::Release, LirOrdering::SeqentialConsistency) => LirOrdering::SeqentialConsistency,
+                            (LirOrdering::AcquireRelease, LirOrdering::Relaxed) => LirOrdering::AcquireRelease,
+                            (LirOrdering::AcquireRelease, LirOrdering::Acquire) => todo!(),
+                            (LirOrdering::AcquireRelease, LirOrdering::Release) => todo!(),
+                            (LirOrdering::AcquireRelease, LirOrdering::AcquireRelease) => todo!(),
+                            (LirOrdering::AcquireRelease, LirOrdering::SeqentialConsistency) => LirOrdering::SeqentialConsistency,
+                            (LirOrdering::SeqentialConsistency, LirOrdering::Relaxed) => LirOrdering::SeqentialConsistency,
+                            (LirOrdering::SeqentialConsistency, LirOrdering::Acquire) => LirOrdering::SeqentialConsistency,
+                            (LirOrdering::SeqentialConsistency, LirOrdering::Release) => LirOrdering::SeqentialConsistency,
+                            (LirOrdering::SeqentialConsistency, LirOrdering::AcquireRelease) => LirOrdering::SeqentialConsistency,
+                            (LirOrdering::SeqentialConsistency, LirOrdering::SeqentialConsistency) => LirOrdering::SeqentialConsistency,
+                        };
+
+                        let src = Self::resolve_operand(&mut state, compiler, compiler_state, instruction.src_operand.clone(), &mut lir_function);
+                        let (dst, success) = match Self::resolve_operand(&mut state, compiler, compiler_state, instruction.dst_operand.clone(), &mut lir_function) {
+                            LirOperand::VirtualRegisterPair(dst, success) => {
+                                let dst = LirOperand::VirtualRegister(dst);
+                                let success = LirOperand::VirtualRegister(success);
+                                (dst, success)
+                            }
+                            dst => panic!("Unexpected destination operand: {} ({})", dst, instruction),
+                        };
+                        let expected = match Self::resolve_operand(&mut state, compiler, compiler_state, instruction.expected_value.clone(), &mut lir_function) {
+                            expected @ LirOperand::Immediate(_) => {
+                                let tmp = LirOperand::VirtualRegister(
+                                    lir_function.allocate_virtual_register(expected.try_size().unwrap() as u32),
+                                );
+
+                                let mut mov = LirInstruction::Mov(LirMov::new(expected, tmp.clone()));
+                                log::trace!(
+                                    "Lowered '{}' to '{}' (as preparation)",
+                                    instruction,
+                                    mov
+                                );
+                                mov.set_debug_loc(location.clone());
+                                lir_function.append_instruction(mov);
+
+                                tmp
+                            },
+                            expected @ LirOperand::VirtualRegister(_) => expected,
+                            expected => panic!("Unexpected expected operand: {} ({})", expected, instruction),
+                        };
+                        let desired = match Self::resolve_operand(&mut state, compiler, compiler_state, instruction.next_value.clone(), &mut lir_function) {
+                            expected @ LirOperand::Immediate(_) => {
+                                let tmp = LirOperand::VirtualRegister(
+                                    lir_function.allocate_virtual_register(expected.try_size().unwrap() as u32),
+                                );
+
+                                let mut mov = LirInstruction::Mov(LirMov::new(expected, tmp.clone()));
+                                log::trace!(
+                                    "Lowered '{}' to '{}' (as preparation)",
+                                    instruction,
+                                    mov
+                                );
+                                mov.set_debug_loc(location.clone());
+                                lir_function.append_instruction(mov);
+
+                                tmp
+                            },
+                            expected @ LirOperand::VirtualRegister(_) => expected,
+                            expected => panic!("Unexpected expected operand: {} ({})", expected, instruction),
+                        };
+
+                        let mut atomic_cmpxchg = LirInstruction::AtomicCompareExchange(LirAtomicCompareExchange::new(dst, src, expected, desired, success, ordering));
+
+                        log::trace!(
+                            "Lowered '{}' to '{}'",
+                            instruction,
+                            atomic_cmpxchg
+                        );
+
+                        atomic_cmpxchg.set_debug_loc(location.clone());
+                        lir_function.append_instruction(atomic_cmpxchg);
                     }
                 }
             }

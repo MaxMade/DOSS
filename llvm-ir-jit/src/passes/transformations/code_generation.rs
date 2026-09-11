@@ -2158,7 +2158,121 @@ impl Pass for CodeGenerationPass {
                     crate::lowered::instruction::Instruction::AtomicCompareExchange(
                         lir_cmpxchg,
                     ) => {
-                        todo!("{}", lir_cmpxchg);
+                        // CMPXCHG r/m64, r64
+
+                        // Mapping:
+                        // r/m64: %src (<pointer>)
+                        // rax: %expected (<cmp>)
+                        // r64: %desired (<new>)
+
+                        // x86_64:
+                        // if r/m64 == rax {
+                        // 	r/m64 = r64;
+                        // 	EFLAGS.ZF = 1;
+                        // } else {
+                        // 	rax = r/m64
+                        // 	EFLAGS.ZF = 0;
+                        // }
+
+                        // LLVM:
+                        // tmp = *pointer;
+                        // if tmp == cmp {
+                        // 	*pointer = new;
+                        // 	return {cmp, true};
+                        // } else {
+                        // 	return {tmp, false };
+                        // }
+
+                        // Generated sequence:
+                        // xor %success, %success
+                        // mov %expected, %dst
+                        // cmpxchg (%src), %desired
+                        // seteq %success
+                        // with %dst = %rax
+
+                        let dst = match Self::assemble_lir_operand(
+                            &mut state,
+                            compiler_state,
+                            lir_cmpxchg.get_dst(),
+                        ) {
+                            dst @ AsmOperand::Register(_) => dst,
+                            src => panic!(
+                                "Unexpected destination operand ({}) for {}",
+                                src, lir_cmpxchg
+                            ),
+                        };
+
+                        let src = match Self::assemble_lir_operand(
+                            &mut state,
+                            compiler_state,
+                            lir_cmpxchg.get_src(),
+                        ) {
+                            AsmOperand::Register(register) => {
+                                AsmOperand::Memory(AsmMemory::base(dst.size(), register))
+                            }
+                            src => {
+                                panic!("Unexpected source operand ({}) for {}", src, lir_cmpxchg)
+                            }
+                        };
+
+                        let success = match Self::assemble_lir_operand(
+                            &mut state,
+                            compiler_state,
+                            lir_cmpxchg.get_success(),
+                        ) {
+                            success @ AsmOperand::Register(_) => success,
+                            src => {
+                                panic!("Unexpected success operand ({}) for {}", src, lir_cmpxchg)
+                            }
+                        };
+
+                        let expected = match Self::assemble_lir_operand(
+                            &mut state,
+                            compiler_state,
+                            lir_cmpxchg.get_expected(),
+                        ) {
+                            expected @ AsmOperand::Register(_) => expected,
+                            src => {
+                                panic!("Unexpected expected operand ({}) for {}", src, lir_cmpxchg)
+                            }
+                        };
+
+                        let desired = match Self::assemble_lir_operand(
+                            &mut state,
+                            compiler_state,
+                            lir_cmpxchg.get_desired(),
+                        ) {
+                            desired @ AsmOperand::Register(_) => desired,
+                            src => {
+                                panic!("Unexpected desired operand ({}) for {}", src, lir_cmpxchg)
+                            }
+                        };
+
+                        // xor %success, %success
+                        let mut asm_xor =
+                            AsmInstruction::Xor(AsmXor::new(success.clone(), success.clone()));
+                        asm_xor.set_debug_loc(lir_cmpxchg.get_debug_loc().cloned());
+                        asm_basic_block.append_instruction(asm_xor);
+
+                        // mov %expected, %dst
+                        let mut asm_mov = AsmInstruction::Mov(AsmMov::new(expected, dst));
+                        asm_mov.set_debug_loc(lir_cmpxchg.get_debug_loc().cloned());
+                        asm_basic_block.append_instruction(asm_mov);
+
+                        // cmpxchg (%src), %desired
+                        let mut asm_cmpxchg = AsmInstruction::CmpXChg(AsmCmpXchg::new_with_prefix(
+                            src,
+                            desired,
+                            AsmPrefix::Lock,
+                        ));
+                        asm_cmpxchg.set_debug_loc(lir_cmpxchg.get_debug_loc().cloned());
+                        asm_basic_block.append_instruction(asm_cmpxchg);
+
+                        // seteq $1, %success
+                        let mut asm_seteq =
+                            AsmInstruction::SetCC(AsmSetCC::new(AsmCondition::Z, success));
+                        asm_seteq.set_debug_loc(lir_cmpxchg.get_debug_loc().cloned());
+                        asm_basic_block.append_instruction(asm_seteq);
                     }
                     crate::lowered::instruction::Instruction::AtomicFence(lir_fence) => {
                         // See https://marabos.nl/atomics/hardware.html
