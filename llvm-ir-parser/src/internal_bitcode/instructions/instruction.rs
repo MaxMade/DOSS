@@ -812,12 +812,14 @@ pub trait TerminatorInstruction {
 }
 
 /// Trait to identify atomic instructions.
+#[allow(unused)]
 pub trait AtomicInstruction {
     /// Check if instruction is atomic instruction.
     fn is_atomic(&self) -> bool;
 }
 
 /// Trait to identify binary instructions.
+#[allow(unused)]
 pub trait BinaryInstruction {
     /// Check if instruction is binary instruction.
     fn is_binary(&self) -> bool;
@@ -836,6 +838,7 @@ pub trait BinaryInstruction {
 }
 
 /// Trait to identify unary instructions.
+#[allow(unused)]
 pub trait UnaryInstruction {
     /// Check if instruction is unary instruction.
     fn is_unary(&self) -> bool;

@@ -67,7 +67,7 @@ impl<const MIN: usize, const MAX: usize> AdaptiverCounter<MIN, MAX> {
         }
 
         // Update interval if necessary
-        let _ = self.interval.fetch_update(
+        let _ = self.interval.try_update(
             AtomicOrdering::Relaxed,
             AtomicOrdering::Relaxed,
             |interval| match self.strategy {

@@ -257,7 +257,11 @@ impl Function {
         &'a self,
         basic_block: &'a basic_block::BasicBlockRef,
     ) -> impl Iterator<Item = basic_block::BasicBlockRef> + 'a {
-        assert!(self.basic_blocks.iter().find(|other| basic_block == *other).is_some());
+        assert!(self
+            .basic_blocks
+            .iter()
+            .find(|other| basic_block == *other)
+            .is_some());
 
         let ret = self
             .basic_blocks
@@ -274,7 +278,11 @@ impl Function {
         &'a self,
         basic_block: &'a basic_block::BasicBlockRef,
     ) -> impl Iterator<Item = basic_block::BasicBlockRef> + 'a {
-        assert!(self.basic_blocks.iter().find(|other| basic_block == *other).is_some());
+        assert!(self
+            .basic_blocks
+            .iter()
+            .find(|other| basic_block == *other)
+            .is_some());
 
         let ret = self
             .basic_blocks

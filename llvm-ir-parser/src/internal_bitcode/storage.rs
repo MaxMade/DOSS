@@ -99,12 +99,12 @@ impl<T> Storage<T> {
     }
 
     /// Return an [`Iterator`] over all elements.
-    pub fn iter(&self) -> Iter<T> {
+    pub fn iter(&self) -> Iter<'_, T> {
         self.0.iter()
     }
 
     /// Return an [`Iterator`] over all elements.
-    pub fn iter_mut(&mut self) -> IterMut<T> {
+    pub fn iter_mut(&mut self) -> IterMut<'_, T> {
         self.0.iter_mut()
     }
 

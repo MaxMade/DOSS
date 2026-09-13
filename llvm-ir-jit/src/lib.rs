@@ -3,10 +3,9 @@
 #![no_std]
 #![warn(missing_docs)]
 #![feature(allocator_api)]
-#![feature(vec_into_raw_parts)]
 #![feature(btreemap_alloc)]
 #![feature(step_trait)]
-#![feature(c_size_t)]
+#![cfg_attr(test, feature(c_size_t))]
 
 extern crate alloc;
 

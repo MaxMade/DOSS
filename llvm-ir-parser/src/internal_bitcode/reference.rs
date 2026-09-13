@@ -55,7 +55,7 @@ where
     ///
     /// # Panics
     /// Panics if the value is currently borrowed.
-    pub fn as_mut(&self) -> RefMut<T> {
+    pub fn as_mut(&self) -> RefMut<'_, T> {
         self.0.borrow_mut()
     }
 
@@ -94,9 +94,7 @@ impl<T: PartialEq> PartialEq for InternalReference<T> {
     }
 }
 
-impl<T: Eq> Eq for InternalReference<T> {
-    fn assert_receiver_is_total_eq(&self) {}
-}
+impl<T: Eq> Eq for InternalReference<T> {}
 
 impl<T: PartialOrd> PartialOrd for InternalReference<T> {
     fn partial_cmp(&self, other: &Self) -> Option<core::cmp::Ordering> {
@@ -180,9 +178,7 @@ impl<T: PartialEq> PartialEq for InternalWeakReference<T> {
     }
 }
 
-impl<T: Eq> Eq for InternalWeakReference<T> {
-    fn assert_receiver_is_total_eq(&self) {}
-}
+impl<T: Eq> Eq for InternalWeakReference<T> {}
 
 impl<T: PartialOrd> PartialOrd for InternalWeakReference<T> {
     fn partial_cmp(&self, other: &Self) -> Option<core::cmp::Ordering> {

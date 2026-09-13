@@ -94,6 +94,16 @@ impl Step for TID {
     fn backward_checked(start: Self, count: usize) -> Option<Self> {
         Some(TID(start.0.checked_sub(count as _)?))
     }
+
+    fn forward_overflowing(start: Self, count: usize) -> (Self, bool) {
+        let (value, overflow) = start.0.overflowing_add(count as _);
+        (Self(value), overflow)
+    }
+
+    fn backward_overflowing(start: Self, count: usize) -> (Self, bool) {
+        let (value, overflow) = start.0.overflowing_add(count as _);
+        (Self(value), overflow)
+    }
 }
 
 /// Callbacks for Just-in-Time compiler

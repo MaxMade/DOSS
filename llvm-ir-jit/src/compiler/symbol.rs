@@ -30,7 +30,7 @@ impl SymbolID {
     fn new() -> Self {
         static ID: AtomicUsize = AtomicUsize::new(0);
 
-        let id = match ID.fetch_update(AtomicOrdering::Relaxed, AtomicOrdering::Relaxed, |id| {
+        let id = match ID.try_update(AtomicOrdering::Relaxed, AtomicOrdering::Relaxed, |id| {
             let result = id + 1;
             if result != usize::MAX {
                 Some(result)

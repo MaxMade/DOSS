@@ -3,7 +3,6 @@
 #![no_std]
 #![warn(missing_docs)]
 #![allow(internal_features)]
-#![feature(lang_items)]
 
 extern crate alloc;
 

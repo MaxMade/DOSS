@@ -3261,6 +3261,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
 pub type MetadataIndex = Index<Metadata>;
 
 /// Trait to receive debugging information.
+#[allow(dead_code)]
 pub trait DebugInformation {
     /// Receive debug information.
     fn get_debug_info(&self) -> Option<MetadataIndex>;
