@@ -1,0 +1,17 @@
+[workspace]
+resolver = "2"
+members = [
+    "llvm-ir-parser",
+    "llvm-ir-jit",
+]
+
+# Cargo only honours [profile.*] in the workspace root, so the settings that
+# used to live in the two member manifests are hoisted here.
+[profile.dev]
+panic = "abort"
+opt-level = 1
+debug-assertions = false
+overflow-checks = false
+
+[profile.release]
+panic = "abort"

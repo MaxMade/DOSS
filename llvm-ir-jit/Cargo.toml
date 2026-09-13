@@ -28,12 +28,3 @@ bin = [ "std" ]
 freestanding = []
 precompile-all = []
 precompile-init = []
-
-[profile.dev]
-panic = "abort"
-opt-level = 1
-debug-assertions = false
-overflow-checks = false
-
-[profile.release]
-panic = "abort"
