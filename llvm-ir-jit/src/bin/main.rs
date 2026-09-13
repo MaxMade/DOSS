@@ -1,5 +1,3 @@
-#![feature(c_size_t)]
-
 use std::path;
 use std::process;
 use std::process::ExitCode;
