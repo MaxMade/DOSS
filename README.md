@@ -89,8 +89,40 @@ replaces indirect calls whose targets profiling has shown to be stable.
 
 `cargo` covers almost every aspect of the development workflow and may be invoked from
 the repository root, which is where the workspace manifest lives.
-A nightly toolchain is required; the pinned channel is declared in each member's
-`rust-toolchain.toml`.
+
+### Toolchain
+
+Both members are `#![no_std]` crates that rely on unstable language and library
+features, so a **nightly** toolchain is mandatory.
+At least `1.100.0-nightly` is required, as the sources use `Step::forward_overflowing`
+and the `try_update` method of the atomic types.
+
+Each member pins the channel in its own `rust-toolchain.toml`, but `rustup` selects a
+toolchain from the directory `cargo` is invoked in, and the workspace root carries no
+such file.
+Running `cargo` from the repository root therefore falls back to the default toolchain,
+and a stable default fails before any code is compiled.
+
+```
+error[E0554]: `#![feature]` may not be used on the stable release channel
+ --> llvm-ir-parser/src/lib.rs:6:1
+  |
+6 | #![feature(lang_items)]
+  | ^^^^^^^^^^^^^^^^^^^^^^^
+```
+
+Either name the channel on every invocation, or set an override for the checkout once.
+
+```sh
+rustup toolchain install nightly
+
+# Select nightly for a single invocation
+cargo +nightly build --workspace
+# ... or once for every later invocation made from this directory
+rustup override set nightly
+```
+
+The remaining examples assume that nightly is in effect.
 
 ### Building the Project
 
@@ -222,7 +254,7 @@ cd llvm-ir-jit
 # Build the binary
 cargo build
 # Run it against a generated test input
-cargo run -- -v --dump-ir ./test_inputs/main_return_42/test.bc
+cargo run -- -v ./test_inputs/main_return_42/test.bc
 ```
 
 ### `doss-dev`

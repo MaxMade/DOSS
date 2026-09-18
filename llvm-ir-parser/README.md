@@ -27,6 +27,34 @@ The *LLVM IR Parser* relies heavily on `cargo` as being the default package mana
 `cargo` will cover almost every aspect of the development workflow.
 Therefore, the following should serve as a short introduction.
 
+### Toolchain
+
+The crate is `#![no_std]` and relies on unstable language and library features, so a
+**nightly** toolchain is mandatory.
+A stable compiler rejects the crate before any code is compiled.
+
+```
+error[E0554]: `#![feature]` may not be used on the stable release channel
+ --> src/lib.rs:6:1
+  |
+6 | #![feature(lang_items)]
+  | ^^^^^^^^^^^^^^^^^^^^^^^
+```
+
+The `rust-toolchain.toml` next to this file pins the channel, and `rustup` honours it
+for every `cargo` invocation made from this directory.
+It is not consulted when `cargo` runs from a directory further up, such as a workspace
+root, so the channel has to be named explicitly there.
+
+```sh
+rustup toolchain install nightly
+
+# From this directory the pin applies
+cargo build
+# From anywhere else the channel has to be named
+cargo +nightly build
+```
+
 ### Building the Project
 
 To comfortably build the *LLVM IR Parser* project, the `cargo build` subcommand may be invoked.

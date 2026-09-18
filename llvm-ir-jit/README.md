@@ -40,6 +40,36 @@ The *LLVM IR JIT* relies heavily on `cargo` as being the default package manager
 `cargo` will cover almost every aspect of the development workflow.
 Therefore, the following should serve as a short introduction.
 
+### Toolchain
+
+The crate is `#![no_std]` and relies on unstable language and library features, so a
+**nightly** toolchain is mandatory.
+At least `1.100.0-nightly` is required, as the sources use `Step::forward_overflowing`
+and the `try_update` method of the atomic types.
+A stable compiler rejects the crate before any code is compiled.
+
+```
+error[E0554]: `#![feature]` may not be used on the stable release channel
+ --> src/lib.rs:5:1
+  |
+5 | #![feature(allocator_api)]
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^
+```
+
+The `rust-toolchain.toml` next to this file pins the channel, and `rustup` honours it
+for every `cargo` invocation made from this directory.
+It is not consulted when `cargo` runs from a directory further up, such as a workspace
+root, so the channel has to be named explicitly there.
+
+```sh
+rustup toolchain install nightly
+
+# From this directory the pin applies
+cargo build
+# From anywhere else the channel has to be named
+cargo +nightly build
+```
+
 ### Building the Project
 
 To comfortably build the *LLVM IR JIT* project, the `cargo build` subcommand may be invoked.
@@ -62,7 +92,7 @@ Either the output file (e.g. `target/debug/llvm-ir-jit`) may be invoked directly
 The second approach has the major advantage that any change to the sources will automatically trigger a new build process.
 
 ```sh
-cargo run -- -v --dump-ir test_inputs/main_return_argc/test.bc
+cargo run -- -v test_inputs/main_return_argc/test.bc
 ```
 
 ### Running the Tests
