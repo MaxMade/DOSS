@@ -15,6 +15,15 @@ implemented in Rust and does not depend on the LLVM project itself.
 This keeps the resource requirements low enough to run inside a kernel, where
 allocation and preemption are restricted.
 
+## Publication
+
+*DOSS* is described in the following paper.
+
+> Maximilian Ott, Phillip Raffeck, Volkmar Sieh, Wolfgang Schröder-Preikschat,
+> Rüdiger Kapitza, Henriette Herzog, and Timo Hönig. 2026.
+> DOSS: A Framework for Dynamic Operating-System Specialisation that came Just-in-Time.
+> In *Proceedings of 27th ACM International Middleware Conference (MW ’26)*.
+
 ## Overview
 
 An operating system that embeds *DOSS* is split into two parts.
