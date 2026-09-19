@@ -79,8 +79,34 @@ C_SRCS = \
 	btree \
 	kv_store
 
+
+
 LL_SRCS = \
-	main_spilling
+	main_spilling \
+	\
+	tacle_adpcm_dec \
+	tacle_adpcm_enc \
+	tacle_ammunition \
+	tacle_anagram \
+	tacle_audiobeam \
+	tacle_cjpeg_transupp \
+	tacle_cjpeg_wrbmp \
+	tacle_dijkstra \
+	tacle_epic \
+	tacle_fmref \
+	tacle_g723_enc \
+	tacle_gsm_dec \
+	tacle_gsm_enc \
+	tacle_h264_dec \
+	tacle_huff_dec \
+	tacle_huff_enc \
+	tacle_mpeg2 \
+	tacle_ndes \
+	tacle_petrinet \
+	tacle_rijndael_dec \
+	tacle_rijndael_enc \
+	tacle_statemate \
+	tacle_susan
 
 OUTPUT_FILES = \
 	${C_SRCS:%=%/test.o} \

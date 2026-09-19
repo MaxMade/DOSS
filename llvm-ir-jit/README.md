@@ -75,9 +75,9 @@ For more details on testing in Rust, see the chapter [Writing Automated Tests](h
 
 ```sh
 # Running the test suite
-cargo nextest run # Use next-generation test runner for Rust projects
+cargo nextest run --no-default-features --features="std" # Use next-generation test runner for Rust projects
 # Running tests embedded in the documentation
-cargo test --doc
+cargo test --doc --no-default-features --features="std"
 ```
 
 ### Building the Documentation
