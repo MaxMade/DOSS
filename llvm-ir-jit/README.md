@@ -28,6 +28,9 @@ simplification, dead-code elimination, register allocation by linear scan and co
 generation through the assembler in `src/assembler/`.
 Optimisations that specialise a function for the workload it currently serves are
 written as ordinary passes too.
+Two of them are covered by the test suite: one turns an indirect call into a guarded direct
+call to the target observed at runtime, the other fences the speculative targets of
+conditional branches to mitigate SpectreV1.
 
 Everything the surrounding system has to supply is declared in `src/jit/callbacks.rs`.
 
