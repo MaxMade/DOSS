@@ -2,7 +2,7 @@
 
 # Compiler options
 CC=clang
-CFLAGS=-mno-mmx -mno-sse -mno-sse2 -fno-inline  -fdebug-prefix-map=$(shell pwd)=.
+CFLAGS=-mno-mmx -mno-sse -mno-sse2 -fno-inline -fdebug-prefix-map=$(shell pwd)=. -fdebug-prefix-map=$(shell clang -print-resource-dir)=.
 
 C_SRCS = \
 	main_128_byte_reg \
